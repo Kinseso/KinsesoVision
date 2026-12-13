@@ -32,6 +32,7 @@ export default function RegisterPage() {
 
     if(res.ok){
       router.push("/login");
+    } else { window.alert((await res.json()).error);
     }
 
     setLoading(false);
@@ -67,7 +68,7 @@ export default function RegisterPage() {
       />
 
       <input
-        placeholder="Password"
+        placeholder="Password (12+ characters)" minLength={12}
         type="password"
         value={password}
         onChange={(e)=>setPassword(e.target.value)}

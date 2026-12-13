@@ -1,0 +1,1279 @@
+import { keys } from "./rights.ts";
+import { z } from "zod";
+type Env = {
+  DB: D1Database;
+  BUCKET: R2Bucket;
+  STRIPE_KEY?: string;
+  STRIPE_SECRET?: string;
+  PRICES?: string;
+  ADMIN_ID?: string;
+  WORKER_KEY?: string;
+  WORKER_OWNER?: string;
+};
+type Row = Record<string, any>;
+export const hash = async (b: string | ArrayBuffer) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        typeof b === "string" ? new TextEncoder().encode(b) : b,
+      ),
+    ),
+    (x) => x.toString(16).padStart(2, "0"),
+  ).join("");
+const uid = () => crypto.randomUUID(),
+  token = () => uid() + uid();
+const fail = (status: number, message: string): never => {
+  throw { status, message };
+};
+const str = z.string().trim().min(1).max(300),
+  uuid = z.string().uuid();
+export const plans = ["Personal", "Home", "Business", "Estate", "Fleet"];
+export async function handle(r: Request, e: Env) {
+  const requestId = uid(),
+    now = Date.now(),
+    url = new URL(r.url),
+    [k, id, a, sub] = url.pathname.split("/").slice(3),
+    m = r.method,
+    get = m === "GET",
+    post = m === "POST",
+    del = m === "DELETE";
+  const json = (data: any, status = 200) =>
+    Response.json(
+      status === 200
+        ? { data, requestId }
+        : { code: status, message: data, requestId },
+      { status, headers: { "Cache-Control": "no-store" } },
+    );
+  let t = r.headers.get("oai-authenticated-user-id") || "";
+  const q = (s: string, ...v: any[]) => e.DB.prepare(s).bind(...v);
+  const read = async (kind: string, i: string): Promise<Row | null> => {
+    const x = await q(
+      "SELECT * FROM records WHERE tenant=? AND kind=? AND id=?",
+      t,
+      kind,
+      i,
+    ).first<Row>();
+    return x
+      ? { ...JSON.parse(x.body), id: i, created: x.created, rev: x.revision }
+      : null;
+  };
+  const need = async (kind: string, i: string) =>
+    (await read(kind, i)) || fail(404, "Record unavailable");
+  const list = async (kind: string) =>
+    (
+      await q(
+        "SELECT * FROM records WHERE tenant=? AND kind=? AND created<? ORDER BY created DESC LIMIT 100",
+        t,
+        kind,
+        Number(url.searchParams.get("before") || now + 1000),
+      ).all<Row>()
+    ).results.map(
+      (x) => ({ ...JSON.parse(x.body), id: x.id, created: x.created }) as Row,
+    );
+  const insert = (kind: string, i: string, b: Row) =>
+    q(
+      "INSERT OR IGNORE INTO records(tenant,kind,id,body,created) VALUES(?,?,?,?,?)",
+      t,
+      kind,
+      i,
+      JSON.stringify(b),
+      now,
+    );
+  const audit = (action: string, i: string) =>
+    insert("audit", uid(), { action, resource: i, requestId });
+  const add = async (kind: string, b: Row, i: string = uid()) => {
+    const [x] = await e.DB.batch([
+      insert(kind, i, b),
+      audit(kind + ".create", i),
+    ]);
+    if (!x.meta.changes) fail(409, "Already saved");
+    return { id: i, ...b };
+  };
+  const edit = async (kind: string, x: Row, b: Row) => {
+    const y = { ...x, ...b };
+    const [v] = await e.DB.batch([
+      q(
+        "UPDATE records SET body=?,revision=revision+1 WHERE tenant=? AND kind=? AND id=? AND revision=?",
+        JSON.stringify(y),
+        t,
+        kind,
+        x.id,
+        x.rev,
+      ),
+      audit(kind + ".update", x.id),
+    ]);
+    if (!v.meta.changes) fail(409, "Refresh and retry");
+    return y;
+  };
+  const put = async (kind: string, i: string, b: Row) => {
+    const x = await read(kind, i);
+    return x ? edit(kind, x, b) : add(kind, b, i);
+  };
+  try {
+    if (get && k === "health") return json({ ok: true });
+    if (!e.DB || !e.BUCKET) fail(503, "Storage unavailable");
+    if (get && k === "ready") {
+      await q("SELECT count(*) FROM records").first();
+      await e.BUCKET.head("ready");
+      return json(true);
+    }
+    if (
+      !get &&
+      r.headers.get("origin") &&
+      r.headers.get("origin") !== url.origin
+    )
+      fail(403, "Origin mismatch");
+    if (k === "webhooks") {
+      if (!post || id !== "billing" || !e.STRIPE_SECRET)
+        fail(503, "Provider disabled");
+      const raw = await r.text(),
+        sig = r.headers.get("stripe-signature") || "",
+        stamp = sig.match(/t=(\d+)/)?.[1] || "0";
+      const enc = new TextEncoder(),
+        key = await crypto.subtle.importKey(
+          "raw",
+          enc.encode(e.STRIPE_SECRET!),
+          { name: "HMAC", hash: "SHA-256" },
+          false,
+          ["verify"],
+        );
+      if (
+        Math.abs(now - Number(stamp) * 1000) > 300000 ||
+        !(await crypto.subtle.verify(
+          "HMAC",
+          key,
+          Uint8Array.from(
+            (sig.match(/v1=([a-f0-9]{64})/)?.[1] || "").match(/../g) || [],
+            (s) => parseInt(s, 16),
+          ),
+          enc.encode(stamp + "." + raw),
+        ))
+      )
+        fail(403, "Invalid signature");
+      const event = JSON.parse(raw),
+        o = event.data.object;
+      if (
+        event.livemode ||
+        event.type !== "checkout.session.completed" ||
+        o.payment_status !== "paid" ||
+        !plans.includes(o.metadata?.plan)
+      )
+        return json(false);
+      t = str.parse(o.client_reference_id);
+      const res = await insert("billing_events", str.parse(event.id), {
+        plan: o.metadata.plan,
+        customer: o.customer,
+        amount: o.amount_total,
+        currency: o.currency,
+      }).run();
+      return json({ received: !!res.meta.changes });
+    }
+    if (
+      !t &&
+      post &&
+      ["jobs", "maintenance"].includes(k) &&
+      e.WORKER_OWNER &&
+      e.WORKER_KEY &&
+      e.WORKER_KEY.length >= 32 &&
+      (await hash(r.headers.get("x-worker-key") || "")) ===
+        (await hash(e.WORKER_KEY))
+    )
+      t = e.WORKER_OWNER;
+    if (!t && k !== "contact") fail(401, "Sign in required");
+    if (!t)
+      t = "guest:" + (await hash(r.headers.get("cf-connecting-ip") || "local"));
+    if (!get) {
+      const n = await q(
+        "INSERT INTO limits VALUES(?,1) ON CONFLICT(actor) DO UPDATE SET n=n+1 RETURNING n",
+        t + ":" + k + ":" + Math.floor(now / 60000),
+      ).first<number>("n");
+      if (Number(n) > (k === "contact" ? 4 : k === "uploads" ? 400 : 150))
+        fail(429, "Please try later");
+    }
+    const data =
+      (k === "uploads" && a === "bytes") || get || del
+        ? {}
+        : JSON.parse((await r.text()) || "{}");
+    if (
+      !data ||
+      typeof data !== "object" ||
+      JSON.stringify(data).length > 12000
+    )
+      fail(400, "Invalid request");
+    if (k === "creators") {
+      const actor = await q(
+        "SELECT id,name,bio,shop FROM creators WHERE owner=?",
+        t,
+      ).first<Row>();
+      const text = (n: number) => z.string().trim().min(1).max(n);
+      const external = (v: unknown, shop = false) => {
+        if (!v) return "";
+        const u = new URL(z.string().url().max(1000).parse(v));
+        const domains = shop
+          ? [
+              "ko-fi.com",
+              "buymeacoffee.com",
+              "patreon.com",
+              "gumroad.com",
+              "shopify.com",
+              "etsy.com",
+              "myshopify.com",
+              "stan.store",
+            ]
+          : [
+              "youtube.com",
+              "youtu.be",
+              "instagram.com",
+              "facebook.com",
+              "tiktok.com",
+              "x.com",
+              "linkedin.com",
+              "vimeo.com",
+              "twitch.tv",
+              "soundcloud.com",
+              "threads.net",
+              "threads.com",
+              "pinterest.com",
+              "spotify.com",
+            ];
+        if (
+          u.protocol !== "https:" ||
+          u.username ||
+          u.password ||
+          u.port ||
+          !domains.some((x) => u.hostname === x || u.hostname.endsWith("." + x))
+        )
+          fail(400, "Use an HTTPS link from a listed platform");
+        return u.href;
+      };
+      if (post && id === "profile") {
+        const name = text(42).parse(data.name),
+          bio = z
+            .string()
+            .trim()
+            .max(180)
+            .parse(data.bio ?? ""),
+          shop = external(data.shop, true);
+        const r = await q(
+          "INSERT OR IGNORE INTO creators VALUES(?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET name=excluded.name,bio=excluded.bio,shop=excluded.shop",
+          uid(),
+          t,
+          name,
+          bio,
+          shop,
+          now,
+        ).run();
+        if (!r.meta.changes) fail(409, "Choose another creator name");
+        return json(true);
+      }
+      if (!actor) {
+        if (get) return json({ profile: null });
+        fail(403, "Join the creator community first");
+      }
+      const me = actor!.id;
+      const enrolled = !!(await q(
+        "SELECT creator FROM partners WHERE creator=?",
+        me,
+      ).first());
+      const pennies = z.number().int().min(50).max(10000);
+      if (id === "studio" && post) {
+        if (a === "join") {
+          await q("INSERT OR IGNORE INTO partners VALUES(?,?)", me, now).run();
+          return json(true);
+        }
+        if (a === "campaign") {
+          const campaign = uid();
+          await q(
+            "INSERT INTO campaigns VALUES(?,?,?,?,?,1,?)",
+            campaign,
+            me,
+            text(50).parse(data.brand),
+            text(180).parse(data.copy),
+            pennies.parse(data.budget),
+            now,
+          ).run();
+          return json({ id: campaign });
+        }
+        if (a === "toggle") {
+          const result = await q(
+            "UPDATE campaigns SET active=? WHERE id=? AND sponsor=?",
+            z.boolean().parse(data.active) ? 1 : 0,
+            uuid.parse(data.id),
+            me,
+          ).run();
+          if (!result.meta.changes) fail(404, "Campaign unavailable");
+          return json(true);
+        }
+        if (a === "payout" && enrolled) {
+          const result = await q(
+            `INSERT INTO sandbox_ledger SELECT ?,?,?,'request','','',0,-sum(net),? FROM sandbox_ledger WHERE recipient=? HAVING sum(net)>0`,
+            uid(),
+            me,
+            me,
+            now,
+            me,
+          ).run();
+          if (!result.meta.changes) fail(409, "No test earnings available");
+          return json({ status: "Simulation only" });
+        }
+        fail(403, "Unsupported studio action");
+      }
+      if (get && !id) {
+        const wallId = url.searchParams.get("wall");
+        const wall = wallId
+          ? (await q(
+              "SELECT id,name,bio FROM creators WHERE id=?",
+              uuid.parse(wallId),
+            ).first<Row>()) || fail(404, "Member wall unavailable")
+          : null;
+        const directory = await q(
+          "SELECT c.id,c.name,(SELECT count(*) FROM wall_shares WHERE wall=c.id) AS shares FROM creators c WHERE c.id<>? ORDER BY joined DESC LIMIT 100",
+          me,
+        ).all();
+        const items = await q(
+          `SELECT p.*,EXISTS(SELECT 1 FROM helpful_replies h JOIN comments m ON m.id=h.reply WHERE m.creator=? AND m.post=p.id) AS recognised,r.byline,r.receipt,w.shared,EXISTS(SELECT 1 FROM wall_shares WHERE post=p.id AND wall=?) AS onWall,(SELECT count(*) FROM wall_shares WHERE post=p.id) AS shares, c.name,c.shop,c.bio,EXISTS(SELECT 1 FROM partners WHERE creator=p.creator) AS monetised,coalesce(o.price,0) AS price,coalesce(o.ads,0) AS ads,CASE WHEN p.creator=? OR EXISTS(SELECT 1 FROM sandbox_ledger WHERE payer=? AND post=p.id AND kind='unlock') THEN o.premium ELSE NULL END AS premium,(SELECT count(*) FROM reactions WHERE post=p.id AND kind='like') AS likes,(SELECT count(*) FROM comments WHERE post=p.id) AS replies,EXISTS(SELECT 1 FROM reactions WHERE post=p.id AND creator=? AND kind='like') AS liked,EXISTS(SELECT 1 FROM follows WHERE target=p.creator AND creator=?) AS following FROM posts p JOIN creators c ON c.id=p.creator LEFT JOIN offers o ON o.post=p.id LEFT JOIN credits r ON r.post=p.id LEFT JOIN wall_shares w ON w.post=p.id AND w.wall=? WHERE ? IS NULL OR p.creator=? OR w.shared IS NOT NULL ORDER BY coalesce(w.shared,p.created) DESC LIMIT 100`,
+          me,
+          me,
+          me,
+          me,
+          me,
+          me,
+          wallId,
+          wallId,
+          wallId,
+        ).all();
+        const stats = await q(
+          `SELECT (SELECT count(*) FROM wall_shares s JOIN posts original ON original.id=s.post WHERE original.creator=?) AS shares,(SELECT count(*) FROM follows WHERE target=?) AS followers, count(distinct p.id) AS published,sum(CASE WHEN r.kind='like' THEN 1 ELSE 0 END) AS likes,count(distinct CASE WHEN r.kind='click' THEN r.creator END) AS visitors FROM posts p LEFT JOIN reactions r ON r.post=p.id WHERE p.creator=?`,
+          me,
+          me,
+          me,
+        ).first();
+        const totals = await q(
+          `SELECT kind,sum(net) AS net,sum(gross) AS gross,count(*) AS n FROM sandbox_ledger WHERE recipient=? GROUP BY kind`,
+          me,
+        ).all();
+        const history = await q(
+          "SELECT kind,net,created,post FROM sandbox_ledger WHERE recipient=? ORDER BY created DESC LIMIT 15",
+          me,
+        ).all();
+        const campaigns = await q(
+          `SELECT c.id,c.brand,c.copy,c.budget,c.active,c.sponsor,coalesce(sum(l.gross),0) AS spent FROM campaigns c LEFT JOIN sandbox_ledger l ON l.campaign=c.id WHERE c.sponsor=? GROUP BY c.id ORDER BY c.created DESC LIMIT 50`,
+          me,
+        ).all();
+        const ad = await q(
+          `SELECT c.id,c.brand,c.copy,c.sponsor FROM campaigns c WHERE c.active=1 AND c.sponsor<>? AND c.budget>=5+coalesce((SELECT sum(gross) FROM sandbox_ledger WHERE campaign=c.id),0) ORDER BY random() LIMIT 1`,
+          me,
+        ).first();
+        return json({
+          profile: actor,
+          wall,
+          directory: directory.results,
+          items: items.results,
+          stats,
+          studio: {
+            enrolled,
+            history: history.results,
+            totals: totals.results,
+            campaigns: campaigns.results,
+            ad: ad ?? null,
+          },
+        });
+      }
+      if (post && id === "posts" && !a) {
+        const pid = uid();
+        const price = data.price ? pennies.parse(data.price) : 0;
+        const premium = price ? text(6000).parse(data.premium) : "";
+        const ads = data.ads === true ? 1 : 0;
+        if ((ads || price) && !enrolled)
+          fail(403, "Join test monetisation first");
+        if (data.original !== true)
+          fail(400, "Confirm that you own this original work.");
+        const caption = text(1800).parse(data.caption),
+          link = external(data.link);
+        const raw = keys(caption, premium, link);
+        if (!raw.length || raw.length > 12)
+          fail(400, "Add original text and use fewer links.");
+        const digests = await Promise.all(raw.map((x) => hash(x)));
+        const conflict = () =>
+          fail(
+            409,
+            "This content matches an existing post. Share the original to your wall or report an ownership issue.",
+          );
+        if (
+          await q(
+            "SELECT post FROM fingerprints WHERE digest IN (" +
+              digests.map(() => "?").join(",") +
+              ") LIMIT 1",
+            ...digests,
+          ).first()
+        )
+          conflict();
+        // Pre-update posts remain protected without changing their stored author or date.
+        const older = await q(
+          "SELECT p.caption,p.link,o.premium FROM posts p LEFT JOIN offers o ON o.post=p.id LEFT JOIN credits c ON c.post=p.id WHERE c.post IS NULL",
+        ).all<Row>();
+        if (
+          older.results.some((x) =>
+            keys(x.caption, x.premium || "", x.link).some((v) =>
+              raw.includes(v),
+            ),
+          )
+        )
+          conflict();
+        const receipt = await hash(
+          JSON.stringify([pid, me, now, caption, link, premium]),
+        );
+        try {
+          await e.DB.batch([
+            q(
+              "INSERT INTO posts VALUES(?,?,?,?,?,?)",
+              pid,
+              me,
+              caption,
+              link,
+              text(30).parse(data.topic),
+              now,
+            ),
+            q("INSERT INTO offers VALUES(?,?,?,?)", pid, price, premium, ads),
+            q("INSERT INTO credits VALUES(?,?,?)", pid, actor!.name, receipt),
+            ...digests.map((d) =>
+              q("INSERT INTO fingerprints VALUES(?,?)", d, pid),
+            ),
+          ]);
+        } catch (err) {
+          if (String(err).includes("fingerprints.digest")) conflict();
+          throw err;
+        }
+        return json({ id: pid });
+      }
+      if (id === "posts") {
+        const pid = uuid.parse(a),
+          item =
+            (await q(
+              "SELECT creator FROM posts WHERE id=?",
+              pid,
+            ).first<Row>()) || fail(404, "Post unavailable");
+        if (sub === "wall" && (post || del)) {
+          if (item.creator === me)
+            fail(409, "Your original is already on your wall");
+          if (post)
+            await q(
+              "INSERT OR IGNORE INTO wall_shares VALUES(?,?,?)",
+              me,
+              pid,
+              now,
+            ).run();
+          else
+            await q(
+              "DELETE FROM wall_shares WHERE wall=? AND post=?",
+              me,
+              pid,
+            ).run();
+          return json({ post: pid, wall: me, original: item.creator });
+        }
+        if (sub === "copyright" && post) {
+          await q(
+            "INSERT INTO rights_reports VALUES(?,?,?,?) ON CONFLICT(post,reporter) DO UPDATE SET details=excluded.details,created=excluded.created",
+            pid,
+            me,
+            text(1000).parse(data.details),
+            now,
+          ).run();
+          return json({ recorded: true });
+        }
+        if (sub === "helpful" && (post || del)) {
+          if (me !== item.creator)
+            fail(403, "Only the original author can recognise replies");
+          const reply = uuid.parse(
+            post ? data.reply : url.searchParams.get("reply"),
+          );
+          const comment = await q(
+            "SELECT creator FROM comments WHERE id=? AND post=?",
+            reply,
+            pid,
+          ).first<Row>();
+          if (!comment || comment.creator === me)
+            fail(400, "Select another member’s reply");
+          await (
+            post
+              ? q(
+                  "INSERT OR IGNORE INTO helpful_replies VALUES(?,?)",
+                  reply,
+                  now,
+                )
+              : q("DELETE FROM helpful_replies WHERE reply=?", reply)
+          ).run();
+          return json(true);
+        }
+        // Each event is created once. A rejected purchase or read leaves no matching
+        // event ID, so the rest of this atomic D1 batch writes nothing.
+        const settle = async (event: string, source: D1PreparedStatement) => {
+          const eligible = `eligible AS (
+            SELECT DISTINCT 'share' AS role,w.wall AS person FROM wall_shares w JOIN partners p ON p.creator=w.wall JOIN sale s ON s.post=w.post
+            WHERE w.wall NOT IN (s.payer,s.recipient,s.sponsor)
+            UNION
+            SELECT DISTINCT 'engage',m.creator FROM comments m JOIN helpful_replies h ON h.reply=m.id JOIN partners p ON p.creator=m.creator JOIN sale s ON s.post=m.post
+            WHERE m.creator NOT IN (s.payer,s.recipient,s.sponsor)
+          )`;
+          const sale = `sale AS (SELECT l.*,coalesce(c.sponsor,'') AS sponsor FROM sandbox_ledger l LEFT JOIN campaigns c ON c.id=l.campaign WHERE l.id=?)`;
+          // Rotate fractional pennies across four 5p reads so 20p pays 10/5/3/2.
+          const split = q(
+            `INSERT INTO reward_events
+            WITH ${sale},${eligible},
+            step AS (SELECT count(*)%4 AS idx FROM reward_events r JOIN sandbox_ledger l ON r.event=l.id JOIN sale s ON s.post=r.post WHERE l.kind='ad'),
+            amounts AS (SELECT id,post,gross,
+              CASE WHEN kind='ad' THEN CASE idx WHEN 2 THEN 0 ELSE 1 END ELSE (gross*15+50)/100 END AS author,
+              CASE WHEN kind='ad' THEN idx IN(1,3) ELSE (gross*10+50)/100 END AS fee,
+              CASE WHEN kind='ad' THEN CASE WHEN idx IN(0,2) THEN 3 ELSE 2 END ELSE gross/2 END AS base,
+              EXISTS(SELECT 1 FROM eligible WHERE role='share') AS a,
+              EXISTS(SELECT 1 FROM eligible WHERE role='engage') AS b
+              FROM sale CROSS JOIN step),
+            pools AS (SELECT *,gross-author-fee AS pool FROM amounts)
+            SELECT id,post,CASE WHEN a=0 THEN 0 WHEN b=0 THEN pool ELSE base END,
+            CASE WHEN b=0 THEN 0 WHEN a=0 THEN pool ELSE pool-base END,author,fee,CASE WHEN a+b=0 THEN pool ELSE 0 END FROM pools`,
+            event,
+          );
+          const distribute = q(
+            `INSERT INTO sandbox_ledger
+            WITH ${sale},${eligible},ranked AS (
+            SELECT role,person,row_number() OVER(PARTITION BY role ORDER BY random()) AS pos,count(*) OVER(PARTITION BY role) AS n FROM eligible),
+            portions AS (SELECT ranked.*,sale.id,sale.payer,sale.post,sale.created,CASE role WHEN 'share' THEN sharing ELSE discussion END AS amount
+            FROM ranked CROSS JOIN sale JOIN reward_events r ON r.event=sale.id),
+            awards AS (SELECT *,amount/n+(pos<=amount%n) AS credit FROM portions)
+            SELECT id||':'||role||':'||person,person,payer,role,post,'',0,credit,created FROM awards WHERE credit>0`,
+            event,
+          );
+          const results = await e.DB.batch([
+            source,
+            split,
+            q(
+              "UPDATE sandbox_ledger SET net=(SELECT author FROM reward_events WHERE event=?) WHERE id=?",
+              event,
+              event,
+            ),
+            distribute,
+          ]);
+          return json({ credited: !!results[0].meta.changes });
+        };
+        if (post && ["tip", "unlock", "start", "read"].includes(sub)) {
+          if (item.creator === me) fail(403, "Self payments are unavailable");
+          if (
+            !(await q(
+              "SELECT creator FROM partners WHERE creator=?",
+              item.creator,
+            ).first())
+          )
+            fail(403, "Creator not enrolled");
+          const offer = await q(
+            "SELECT price,ads FROM offers WHERE post=?",
+            pid,
+          ).first<Row>();
+          if (sub === "start" || sub === "read") {
+            if (!offer?.ads) fail(403, "Ads disabled for this post");
+            const campaign = uuid.parse(data.campaign);
+            const active = await q(
+              "SELECT id FROM campaigns WHERE id=? AND active=1 AND sponsor NOT IN (?,?)",
+              campaign,
+              me,
+              item.creator,
+            ).first();
+            if (!active) fail(403, "Ad unavailable");
+            if (sub === "start") {
+              await q(
+                "INSERT INTO impressions VALUES(?,?,?,?) ON CONFLICT(campaign,viewer,post) DO UPDATE SET started=excluded.started",
+                campaign,
+                me,
+                pid,
+                now,
+              ).run();
+              return json(true);
+            }
+            const event = uid();
+            return settle(
+              event,
+              q(
+                `INSERT OR IGNORE INTO sandbox_ledger SELECT ?,?,?,'ad',?,c.id,5,0,? FROM campaigns c JOIN impressions i ON i.campaign=c.id WHERE c.active=1 AND c.id=? AND i.viewer=? AND i.post=? AND i.started BETWEEN ? AND ? AND c.budget>=5+coalesce((SELECT sum(gross) FROM sandbox_ledger WHERE campaign=c.id),0)`,
+                event,
+                item.creator,
+                me,
+                pid,
+                now,
+                campaign,
+                me,
+                pid,
+                now - 60000,
+                now - 8000,
+              ),
+            );
+          }
+          if (sub === "unlock") {
+            if (!offer?.price) fail(400, "No paid content");
+            const event = uid();
+            return settle(
+              event,
+              q(
+                "INSERT OR IGNORE INTO sandbox_ledger VALUES(?,?,?,'unlock',?,'',?,0,?)",
+                event,
+                item.creator,
+                me,
+                pid,
+                offer!.price,
+                now,
+              ),
+            );
+          }
+          const amount =
+            sub === "tip" ? pennies.parse(data.amount) : offer?.price;
+          if (!amount) fail(400, "No paid content");
+          const payment = sub === "tip" ? uuid.parse(data.token) : uid();
+          const result = await q(
+            "INSERT OR IGNORE INTO sandbox_ledger VALUES(?,?,?,?,?,?,?,?,?)",
+            payment,
+            item.creator,
+            me,
+            sub,
+            pid,
+            "",
+            amount,
+            Math.floor(amount * 0.8),
+            now,
+          ).run();
+          return json({ credited: !!result.meta.changes });
+        }
+        if (del && !sub) {
+          if (item.creator !== me)
+            fail(403, "Only the author can remove this post");
+          await q("DELETE FROM posts WHERE id=? AND creator=?", pid, me).run();
+          return json(true);
+        }
+        if (sub === "comments") {
+          if (get)
+            return json(
+              (
+                await q(
+                  "SELECT m.id,c.name,m.body,m.created,m.creator,EXISTS(SELECT 1 FROM helpful_replies WHERE reply=m.id) AS helpful,pc.name AS responding FROM comments m JOIN creators c ON c.id=m.creator LEFT JOIN reply_parent rp ON rp.reply=m.id LEFT JOIN comments pm ON rp.parent=pm.id LEFT JOIN creators pc ON pm.creator=pc.id WHERE m.post=? ORDER BY m.created DESC LIMIT 50",
+                  pid,
+                ).all()
+              ).results,
+            );
+          if (post) {
+            const comment = uid();
+            const ops = [
+              q(
+                "INSERT INTO comments VALUES(?,?,?,?,?)",
+                comment,
+                pid,
+                me,
+                text(500).parse(data.body),
+                now,
+              ),
+            ];
+            if (data.parent) {
+              if (
+                !(await q(
+                  "SELECT id FROM comments WHERE post=? AND id=?",
+                  pid,
+                  uuid.parse(data.parent),
+                ).first())
+              )
+                fail(404, "Reply unavailable");
+              ops.push(
+                q("INSERT INTO reply_parent VALUES(?,?)", comment, data.parent),
+              );
+            }
+            await e.DB.batch(ops);
+            return json(true);
+          }
+        }
+        if ((post || del) && sub === "follow" && me !== item.creator) {
+          await q(
+            post
+              ? "INSERT OR IGNORE INTO follows VALUES(?,?)"
+              : "DELETE FROM follows WHERE creator=? AND target=?",
+            me,
+            item.creator,
+          ).run();
+          return json(true);
+        }
+        if ((post || del) && ["like", "report", "click"].includes(sub)) {
+          if (me === item.creator) fail(400, "Choose another creator’s post");
+          await q(
+            post
+              ? "INSERT OR IGNORE INTO reactions VALUES(?,?,?)"
+              : "DELETE FROM reactions WHERE creator=? AND post=? AND kind=?",
+            me,
+            pid,
+            sub,
+          ).run();
+          return json(true);
+        }
+      }
+      return json("Unknown community action", 404);
+    }
+    if (k === "contact" && post)
+      return json(
+        await add(
+          "enquiries",
+          z.object({ email: str.email(), message: str }).parse(data),
+        ),
+      );
+    if (k === "admin") {
+      if (!e.ADMIN_ID || t !== e.ADMIN_ID) fail(403, "Administrator only");
+      return json(
+        (
+          await q(
+            "SELECT kind,count(*) AS total FROM records WHERE kind IN ('devices','enquiries','uploads','billing_events','audit','deletion') GROUP BY kind",
+          ).all()
+        ).results,
+      );
+    }
+    const alarm = async (d: Row, reason: string) => {
+      if (!d.armed || !d.episode || d.revoked) return false;
+      const latest = await q(
+        "SELECT id FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.device')=? AND json_extract(body,'$.until')>? AND json_extract(body,'$.status')='Verified' ORDER BY json_extract(body,'$.capture') DESC LIMIT 1",
+        t,
+        d.id,
+        now,
+      ).first<string>("id");
+      const alert = {
+        device: d.id,
+        title: reason + " • " + d.label,
+        status: "Review",
+        clip: latest || undefined,
+        lastSeen: d.lastSeen,
+        interruption: true,
+      };
+      const result = await e.DB.batch([
+        insert("incidents", d.episode, alert),
+        insert("notifications", d.episode, alert),
+        q(
+          "UPDATE records SET body=json_set(body,'$.until',max(json_extract(body,'$.until'),?),'$.saved',1) WHERE tenant=? AND kind='uploads' AND id=? AND json_extract(body,'$.until')>?",
+          now + 30 * 86400000,
+          t,
+          latest || "",
+          now,
+        ),
+        q(
+          "UPDATE records SET body=json_set(body,'$.armed',0,'$.status','Interrupted'), revision=revision+1 WHERE tenant=? AND kind='devices' AND id=? AND json_extract(body,'$.episode')=?",
+          t,
+          d.id,
+          d.episode,
+        ),
+      ]);
+      return !!result[0].meta.changes;
+    };
+    if ((k === "watch" || k === "maintenance") && post) {
+      const devices = await list("devices");
+      for (const d of devices)
+        if (d.armed && now - d.lastSeen > 30000)
+          await alarm(d, "Connection lost");
+      if (k === "watch") return json(await list("notifications"));
+    }
+    if (k === "maintenance" && post) {
+      const expired = await q(
+        "SELECT id FROM records WHERE tenant=? AND kind='uploads' AND (json_extract(body,'$.until')<=? OR (json_extract(body,'$.status')='Pending' AND json_extract(body,'$.expires')<=?) OR json_extract(body,'$.status')='Deleted') LIMIT 15",
+        t,
+        now,
+        now,
+      ).all<Row>();
+      for (const { id: i } of expired.results) {
+        await e.BUCKET.delete("clips/" + i);
+        await e.DB.batch([
+          q(
+            "DELETE FROM records WHERE tenant=? AND kind IN ('uploads','jobs') AND id=?",
+            t,
+            i,
+          ),
+          audit("purged", i),
+        ]);
+      }
+      await q(
+        "DELETE FROM records WHERE tenant=? AND kind IN ('shares','playback') AND json_extract(body,'$.expires')<=?",
+        t,
+        now,
+      ).run();
+      return json({ purged: expired.results.length });
+    }
+    if (k === "account" && get)
+      return json({
+        usage: await q(
+          "SELECT coalesce(sum(json_extract(body,'$.bytes')),0) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
+          t,
+        ).first<number>("total"),
+        registered: !!(await read("profiles", "me")),
+        tenant: await hash(t),
+      });
+    if (k === "account" && post)
+      return json(await put("profiles", "me", { accepted: true }));
+    if (k === "settings" && post)
+      return json(
+        data.delete
+          ? await put("deletion", "me", { requested: now })
+          : await put("settings", "me", {
+              alerts: z.boolean().parse(data.alerts),
+            }),
+      );
+    if (k === "settings" && get)
+      return json((await read("settings", "me")) || { alerts: true });
+    if (k === "devices") {
+      if (get) return json((await list(k)).map(({ secret, ...x }) => x));
+      if (post && !id) {
+        if ((await list(k)).filter((x) => !x.revoked).length >= 5)
+          fail(409, "Pilot device limit reached");
+        return json(
+          await add(k, {
+            label: str.parse(data.label),
+            model: "Browser • WebM",
+            status: "Registered",
+          }),
+        );
+      }
+      const d = await need(k, id);
+      if (post && a === "revoke")
+        return json(
+          await edit(k, d, { revoked: true, secret: null, status: "Revoked" }),
+        );
+      if (d.revoked) fail(403, "Device revoked");
+      if (post && a === "simulate") {
+        const event = z
+          .enum(["Removal", "Power cut", "Impact"])
+          .parse(data.event);
+        const eventId = uid(),
+          title = "Simulation • " + event + " • " + d.label;
+        await e.DB.batch([
+          insert("notifications", eventId, { title }),
+          insert("incidents", eventId, {
+            title,
+            device: id,
+            status: "Review",
+            simulation: true,
+          }),
+          audit("simulate", eventId),
+        ]);
+        return json({ id: eventId, title });
+      }
+      if (post && a === "pair") {
+        const key = token();
+        await edit(k, d, {
+          secret: await hash(key),
+          status: "Paired",
+          armed: false,
+          episode: null,
+          expires: now + 3600000,
+        });
+        return json({ key });
+      }
+      if (
+        post &&
+        ["heartbeat", "stop", "interruption"].includes(a) &&
+        d.secret === (await hash(String(data.key))) &&
+        d.expires > now
+      ) {
+        if (a === "interruption")
+          return json(await alarm(d, "Camera feed interrupted"));
+        if (a === "stop") {
+          await edit(k, d, { armed: false, status: "Stopped" });
+          return json(true);
+        }
+        if (d.armed && now - d.lastSeen > 30000)
+          await alarm(d, "Connection lost");
+        const current = await need(k, id);
+        if (current.secret !== d.secret || current.revoked)
+          fail(403, "Pair device again");
+        await edit(k, current, {
+          lastSeen: now,
+          status: "Connected",
+          armed: true,
+          episode: current.armed ? current.episode : uid(),
+          expires: now + 3600000,
+        });
+        return json(true);
+      }
+      fail(403, "Pair device again");
+    }
+    const valid = async (i: string, key: string) => {
+      const d = await need("devices", i);
+      if (
+        d.revoked ||
+        !d.secret ||
+        d.expires <= now ||
+        d.secret !== (await hash(String(key)))
+      )
+        fail(403, "Pair device again");
+    };
+    if (k === "uploads") {
+      if (post && id === "init") {
+        const b = z
+          .object({
+            device: uuid,
+            sequence: z.number().int().nonnegative(),
+            bytes: z.number().int().positive().max(8000000),
+            sha256: z.string().regex(/^[a-f0-9]{64}$/),
+            capture: z.number().positive(),
+            motion: z.number().min(0).max(1).optional(),
+          })
+          .parse(data);
+        await valid(b.device, data.key);
+        const old = await q(
+          "SELECT id FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.device')=? AND json_extract(body,'$.sequence')=?",
+          t,
+          b.device,
+          b.sequence,
+        ).first<string>("id");
+        if (old) {
+          const x = await need(k, old);
+          if (x.sha256 !== b.sha256) fail(409, "Sequence conflict");
+          if (x.status === "Pending" && x.expires <= now)
+            return json(
+              await edit(k, x, { ticket: token(), expires: now + 900000 }),
+            );
+          return json(x);
+        }
+        const used = await q(
+          "SELECT sum(json_extract(body,'$.bytes')) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
+          t,
+        ).first<number>("total");
+        if (Number(used) + b.bytes > 250000000) fail(409, "Storage full");
+        return json(
+          await add(k, {
+            ...b,
+            status: "Pending",
+            ticket: token(),
+            expires: now + 900000,
+          }),
+        );
+      }
+      const x = await need(k, id);
+      if (get) return json(x);
+      if (x.status === "Verified" && a === "complete") return json(x);
+      if (x.status !== "Pending" || x.expires < now)
+        fail(409, "Upload expired or closed");
+      const key = "clips/" + id;
+      if (m === "PUT" && a === "bytes") {
+        await valid(x.device, r.headers.get("x-device") || "");
+        if (
+          x.ticket !== r.headers.get("x-ticket") ||
+          r.headers.get("content-type") !== "video/webm" ||
+          Number(r.headers.get("content-length")) !== x.bytes
+        )
+          fail(400, "Upload mismatch");
+        const buf = await r.arrayBuffer();
+        if (buf.byteLength < 4 || new DataView(buf).getUint32(0) !== 0x1a45dfa3)
+          fail(400, "WebM required");
+        await e.BUCKET.put(key, buf, { onlyIf: { etagDoesNotMatch: "*" } });
+        return json(true);
+      }
+      if (post && a === "complete") {
+        await valid(x.device, data.key);
+        const obj = (await e.BUCKET.get(key)) || fail(409, "Upload first");
+        const ok =
+          obj.size === x.bytes &&
+          (await hash(await obj.arrayBuffer())) === x.sha256;
+        const out = await edit(k, x, {
+          ticket: null,
+          received: obj.uploaded.getTime(),
+          verified: ok ? Date.now() : null,
+          until: now + (ok ? 7 : 1) * 86400000,
+          status: ok ? "Verified" : "Quarantined",
+        });
+        if (ok)
+          await insert("jobs", id, {
+            motion: x.motion,
+            capture: x.capture,
+          }).run();
+        return json(out);
+      }
+    }
+    if (k === "jobs" && post) {
+      await q(
+        "INSERT OR IGNORE INTO records(tenant,kind,id,body,created) SELECT tenant,'jobs',id,json_object('motion',json_extract(body,'$.motion'),'capture',json_extract(body,'$.capture')),created FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND json_extract(body,'$.analysed') IS NULL AND json_extract(body,'$.until')>? LIMIT 20",
+        t,
+        now,
+      ).run();
+      for (const j of await list("jobs")) {
+        if (j.motion >= 0.18) {
+          await e.DB.batch([
+            insert("incidents", j.id, {
+              title: "KSEE • Motion suggestion",
+              model: "Frame delta v1",
+              score: j.motion,
+              capture: j.capture,
+              status: "Review",
+              clip: j.id,
+            }),
+            insert("notifications", j.id, { title: "Review possible motion" }),
+          ]);
+        }
+        await e.DB.batch([
+          q(
+            "UPDATE records SET body=json_set(body,'$.analysed',?) WHERE tenant=? AND kind='uploads' AND id=?",
+            now,
+            t,
+            j.id,
+          ),
+          q(
+            "DELETE FROM records WHERE tenant=? AND kind='jobs' AND id=?",
+            t,
+            j.id,
+          ),
+        ]);
+      }
+      return json(true);
+    }
+    if (k === "notifications" && get) return json(await list(k));
+    const clip = async (i: string) => {
+      const x = await need("uploads", i);
+      if (x.status !== "Verified" || x.until <= now)
+        fail(404, "Clip unavailable");
+      return x;
+    };
+    const stream = async (i: string) => {
+      await clip(i);
+      const obj =
+        (await e.BUCKET.get("clips/" + i)) || fail(404, "Clip unavailable");
+      await audit("playback", i).run();
+      return new Response(obj.body, {
+        headers: {
+          "Content-Type": "video/webm",
+          "Cache-Control": "private,no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    };
+    if (k === "shares") {
+      const code = await hash(id || "");
+      if (del) return json(await edit(k, await need(k, id), { revoked: true }));
+      if (get && !id) return json(await list(k));
+      if (get) {
+        const recipient = await hash(t),
+          grant = await q(
+            "SELECT tenant FROM records WHERE kind='shares' AND id=? AND json_extract(body,'$.recipient')=?",
+            code,
+            recipient,
+          ).first<string>("tenant");
+        t = grant || fail(404, "Share unavailable");
+        const g = await need(k, code);
+        if (g.revoked || g.expires <= now) fail(404, "Share expired");
+        return stream(g.clip);
+      }
+    }
+    if (k === "evidence") {
+      if (get && !id)
+        return json(
+          (
+            await q(
+              "SELECT * FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND json_extract(body,'$.until')>? AND created<? ORDER BY created DESC LIMIT 100",
+              t,
+              now,
+              Number(url.searchParams.get("before") || now + 1000),
+            ).all<Row>()
+          ).results.map((row) => ({
+            ...JSON.parse(row.body),
+            id: row.id,
+            created: row.created,
+          })),
+        );
+      if (del) {
+        const x = await need("uploads", id);
+        await edit("uploads", x, { status: "Deleted", ticket: null });
+        await e.BUCKET.delete("clips/" + id);
+        return json(true);
+      }
+      const x = await clip(id);
+      if (post && a === "save")
+        return json(
+          await edit("uploads", x, {
+            saved: true,
+            until: Math.max(x.until, now + 30 * 86400000),
+          }),
+        );
+      if (get && a === "media") {
+        const g = await need(
+          "playback",
+          await hash(url.searchParams.get("token") || ""),
+        );
+        if (g.clip !== id || g.expires <= now) fail(403, "Expired");
+        return stream(id);
+      }
+      if (get) return json(x);
+      if (post && a === "export")
+        return json({
+          ...x,
+          audit: (await list("audit")).filter((y) => y.resource === id),
+        });
+      if (post && (a === "playback" || a === "share")) {
+        const key = token(),
+          code = await hash(key),
+          share = a === "share";
+        await add(
+          share ? "shares" : "playback",
+          {
+            clip: id,
+            expires: now + (share ? 3600000 : 300000),
+            recipient: share
+              ? z
+                  .string()
+                  .regex(/^[a-f0-9]{64}$/)
+                  .parse(data.recipient)
+              : null,
+          },
+          code,
+        );
+        return json({
+          url:
+            "/api/v1/" +
+            (share
+              ? "shares/" + key
+              : "evidence/" + id + "/media?token=" + key),
+          id: code,
+        });
+      }
+    }
+    if (k === "incidents") {
+      if (get) return json(await list(k));
+      const b = z
+        .object({
+          title: str.optional(),
+          notes: z.string().max(1500).optional(),
+          status: z.enum(["Review", "Confirmed", "Rejected"]).optional(),
+          clip: uuid.optional(),
+          severity: z.enum(["Low", "Medium", "High"]).optional(),
+        })
+        .parse(data);
+      if (b.clip) await clip(b.clip);
+      if (post && !id)
+        return json(
+          await add(k, { status: "Review", ...b, title: str.parse(b.title) }),
+        );
+      if (m === "PATCH" || (post && a === "evidence"))
+        return json(await edit(k, await need(k, id), b));
+    }
+    if (k === "arrival-id") {
+      if (get && id === "profile") return json(await read("arrival", "me"));
+      if (m === "PUT" && id === "profile")
+        return json(
+          await put("arrival", "me", {
+            name: str.parse(data.name),
+            status: "Unverified",
+          }),
+        );
+      const profile = await need("arrival", "me");
+      if (post && id === "documents") {
+        await e.BUCKET.put("synthetic/" + (await hash(t)), "DEMO DOCUMENT");
+        return json(await edit("arrival", profile, { document: true }));
+      }
+      if (post && id === "verification" && profile.document)
+        return json(await edit("arrival", profile, { status: "Pending" }));
+      if (id === "consents") {
+        if (get) return json(await list(id));
+        if (del)
+          return json(await edit(id, await need(id, a), { withdrawn: true }));
+        if (post)
+          return json(
+            await add(id, {
+              recipient: str.parse(data.recipient),
+              purpose: "Gateway referral",
+              attributes: z
+                .array(
+                  z.enum([
+                    "alias",
+                    "check status",
+                    "synthetic document present",
+                  ]),
+                )
+                .min(1)
+                .max(3)
+                .parse(data.attributes ?? ["alias"]),
+              expires:
+                now +
+                z
+                  .union([z.literal(1), z.literal(24), z.literal(168)])
+                  .parse(data.hours ?? 24) *
+                  3600000,
+            }),
+          );
+      }
+    }
+    if (k === "gateway") {
+      if (get) return json(await list(id === "tasks" ? "tasks" : "referrals"));
+      if (id === "tasks" && m === "PATCH")
+        return json(
+          await put("tasks", str.parse(data.task), {
+            done: z.boolean().parse(data.done),
+          }),
+        );
+      if (post && id === "referrals") {
+        const g = await need("consents", uuid.parse(data.consent));
+        if (g.withdrawn || g.expires <= now)
+          fail(403, "Consent expired or withdrawn");
+        return json(
+          await add("referrals", {
+            recipient: g.recipient,
+            attributes: g.attributes,
+            status: "Sandbox only",
+          }),
+        );
+      }
+    }
+    if (k === "billing") {
+      if (get)
+        return json({
+          plans,
+          selection: await read("selection", "me"),
+          invoices: await list("billing_events"),
+        });
+      const plan = z
+        .enum(["Personal", "Home", "Business", "Estate", "Fleet"])
+        .parse(data.plan || "Personal");
+      if (data.cancel)
+        return json(await put("selection", "me", { plan: "Cancelled" }));
+      if (!e.STRIPE_KEY?.startsWith("sk_test_"))
+        return json(
+          await put("selection", "me", { plan, status: "Simulation only" }),
+        );
+      const back = url.origin + "/trust/app/billing",
+        portal = id === "portal",
+        price = JSON.parse(e.PRICES || "{}")[plan],
+        customer = (await list("billing_events"))[0]?.customer;
+      if (portal ? !customer : !price)
+        fail(409, "Configure test customer or price");
+      const body = new URLSearchParams(
+        portal
+          ? { customer, return_url: back }
+          : {
+              mode: "subscription",
+              "line_items[0][price]": price,
+              "line_items[0][quantity]": "1",
+              success_url: back,
+              cancel_url: back,
+              client_reference_id: t,
+              "metadata[plan]": plan,
+            },
+      );
+      const res = await fetch(
+        "https://api.stripe.com/v1/" +
+          (portal ? "billing_portal" : "checkout") +
+          "/sessions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + e.STRIPE_KEY,
+            "Idempotency-Key": r.headers.get("idempotency-key") || uid(),
+          },
+          body,
+        },
+      );
+      if (!res.ok) fail(503, "Stripe test unavailable");
+      return json({ url: ((await res.json()) as Row).url });
+    }
+    return json("Unknown route", 404);
+  } catch (err: any) {
+    return err instanceof z.ZodError || err instanceof SyntaxError
+      ? json("Check the supplied fields", 400)
+      : json(
+          err.status ? err.message : "Temporary service error",
+          err.status || 503,
+        );
+  }
+}

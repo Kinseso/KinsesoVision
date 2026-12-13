@@ -25,7 +25,7 @@ redirect:false
 });
 
 if(!res?.error){
-router.push("/cloud");
+router.push("/trust/app");
 }
 
 setLoading(false);

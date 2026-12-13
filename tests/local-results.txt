@@ -1,0 +1,19 @@
+/ 200
+/trust/app 200
+/trust/creators 200
+/trust/app/evidence 200
+/trust/app/arrival-id 200
+/login 200
+/register 200
+register 200
+login 200
+creators 200 
+creators/profile 200 
+creators 200 
+devices 200 
+evidence 200 
+arrival-id/profile 200 
+gateway 200 
+WebM upload, checksum and vault list passed
+Playback matches uploaded bytes
+Environment: disposable PostgreSQL 19 beta on loopback, Node 24.24, Next 15.5.29. Next server started with a local test shim returning an empty OS network-interface list due to sandbox limits. Lint skipped. No hosted database, browser camera or real payment test.

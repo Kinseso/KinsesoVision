@@ -1,0 +1,805 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { handle, hash } from "../trust/lib/api.ts";
+import { retry } from "../trust/lib/retry.ts";
+const db = new DatabaseSync(":memory:"),
+  objects = new Map();
+db.exec(readFileSync("drizzle/0001_pilot.sql", "utf8"));
+const env = {
+  STRIPE_SECRET: crypto.randomUUID(),
+  DB: {
+    prepare(sql) {
+      const q = db.prepare(sql);
+      return {
+        bind(...args) {
+          return {
+            first(k) {
+              const v = q.get(...args);
+              return k ? v?.[k] : v;
+            },
+            all() {
+              return { results: q.all(...args) };
+            },
+            run() {
+              return { meta: q.run(...args) };
+            },
+          };
+        },
+      };
+    },
+    batch(items) {
+      return items.map((x) => x.run());
+    },
+  },
+  BUCKET: {
+    head() {},
+    put(k, b) {
+      if (!objects.has(k))
+        objects.set(k, {
+          uploaded: new Date(),
+          size: b.byteLength,
+          arrayBuffer: () => b,
+          body: b,
+        });
+    },
+    get: (k) => objects.get(k),
+    delete: (k) => objects.delete(k),
+  },
+};
+async function call(
+  path,
+  body,
+  user = "a",
+  status = 200,
+  method = body ? "POST" : "GET",
+  headers = {},
+) {
+  const r = await handle(
+    new Request("https://pilot.test/api/v1/" + path, {
+      method,
+      body: Buffer.isBuffer(body) ? body : JSON.stringify(body),
+      headers: { "oai-authenticated-user-id": user, ...headers },
+    }),
+    env,
+  );
+  assert.equal(r.status, status, path + " " + r.status);
+  if (r.headers.get("content-type") === "video/webm") return r.arrayBuffer();
+  const j = await r.json();
+  assert.ok(j.requestId);
+  return j.data;
+}
+test("SHA-256 known vector", async () =>
+  assert.equal(
+    await hash("abc"),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  ));
+test("readiness, anonymous denial, origin and privileged boundaries", async () => {
+  await call("ready");
+  await call("devices", undefined, "", 401);
+  await call("admin", undefined, "a", 403);
+  await call("devices", {}, "a", 403, "POST", { origin: "https://other.test" });
+  await call("account", {});
+  assert.ok((await call("account")).registered);
+  await call("settings", { alerts: false });
+  assert.equal((await call("settings")).alerts, false);
+  await call("settings", { delete: true });
+});
+test("contact validation and rate limit", async () => {
+  await call("contact", {}, "a", 400);
+  for (let i = 0; i < 3; i++)
+    await call("contact", { email: "x@example.org", message: "test" });
+  await call("contact", {}, "a", 429);
+});
+test("synthetic identity isolation, consent, checklist and withdrawal", async () => {
+  await call("arrival-id/profile", { name: "Demo" }, "a", 200, "PUT");
+  assert.equal(await call("arrival-id/profile", undefined, "b"), null);
+  await call("arrival-id/documents", {});
+  assert.equal((await call("arrival-id/verification", {})).status, "Pending");
+  const g = await call("arrival-id/consents", { recipient: "Demo" });
+  await call(
+    "gateway/tasks",
+    { task: "Travel", done: true },
+    "a",
+    200,
+    "PATCH",
+  );
+  assert.ok((await call("gateway/tasks"))[0].done);
+  await call("gateway/referrals", { consent: g.id });
+  await call("arrival-id/consents/" + g.id, undefined, "a", 200, "DELETE");
+  await call("gateway/referrals", { consent: g.id }, "a", 403);
+});
+test("test plan cancellation and signed billing replay", async () => {
+  await call("billing/checkout", { plan: "Fleet" });
+  await call("billing/checkout", { cancel: true });
+  assert.equal((await call("billing/plans")).selection.plan, "Cancelled");
+  const body = {
+      id: "event1",
+      type: "checkout.session.completed",
+      livemode: false,
+      data: {
+        object: {
+          payment_status: "paid",
+          metadata: { plan: "Fleet" },
+          client_reference_id: "a",
+        },
+      },
+    },
+    t = Math.floor(Date.now() / 1000),
+    sig = createHmac("sha256", env.STRIPE_SECRET)
+      .update(t + "." + JSON.stringify(body))
+      .digest("hex");
+  await call("webhooks/billing", body, "", 403);
+  for (const received of [true, false])
+    assert.equal(
+      (
+        await call("webhooks/billing", body, "", 200, "POST", {
+          "stripe-signature": "t=" + t + ",v1=" + sig,
+        })
+      ).received,
+      received,
+    );
+  assert.equal((await call("billing/plans")).invoices.length, 1);
+});
+test("API journey with real WebM bytes", async (t) => {
+  const { id: device } = await call("devices", { label: "test" }),
+    { key } = await call("devices/" + device + "/pair", {});
+  await call("devices/" + device + "/heartbeat", { key });
+  const bytes = readFileSync("tests/test.webm"),
+    sha256 = await hash(bytes);
+  const input = {
+    device,
+    key,
+    sequence: 1,
+    bytes: bytes.length,
+    sha256,
+    capture: Date.now(),
+    motion: 0.5,
+  };
+  async function upload(b) {
+    const x = await call("uploads/init", b);
+    await call("uploads/" + x.id + "/bytes", bytes, "a", 200, "PUT", {
+      "x-ticket": x.ticket,
+      "x-device": key,
+      "content-length": String(bytes.length),
+      "content-type": "video/webm",
+    });
+    return call("uploads/" + x.id + "/complete", { key });
+  }
+  let x;
+  await t.test("offline retry followed by duplicate sequence", async () => {
+    let attempts = 0;
+    await retry(
+      async () => {
+        if (++attempts < 3) throw Error("offline");
+        x = await upload(input);
+      },
+      async () => {},
+    );
+    assert.equal(x.status, "Verified");
+    assert.equal((await call("uploads/init", input)).id, x.id);
+    assert.equal((await call("evidence")).length, 1);
+  });
+  await t.test("corrupted checksum quarantined", async () => {
+    const y = await upload({ ...input, sequence: 2, sha256: "0".repeat(64) });
+    assert.equal(y.status, "Quarantined");
+    await call("evidence/" + y.id, undefined, "a", 404);
+  });
+  const path = "evidence/" + x.id;
+  await t.test(
+    "tenant B denied, revoked device blocked, export matches after disconnect",
+    async () => {
+      await call(path, undefined, "b", 404);
+      await call("devices/" + device + "/revoke", {});
+      await call("uploads/init", { ...input, sequence: 3 }, "a", 403);
+      const manifest = await call(path + "/export", {}),
+        link = await call(path + "/playback", {});
+      assert.equal(await hash(await call(link.url.slice(8))), manifest.sha256);
+    },
+  );
+  await t.test(
+    "KSEE review, alerts, manual incident and attachment",
+    async () => {
+      await call("jobs", {});
+      const [i] = await call("incidents");
+      assert.equal(i.model, "Frame delta v1");
+      assert.equal(
+        (
+          await call(
+            "incidents/" + i.id,
+            { status: "Confirmed" },
+            "a",
+            200,
+            "PATCH",
+          )
+        ).status,
+        "Confirmed",
+      );
+      assert.equal((await call("notifications")).length, 1);
+      const j = await call("incidents", { title: "Review" });
+      await call("incidents/" + j.id + "/evidence", { clip: x.id });
+    },
+  );
+  await t.test("recipient restriction, revocation, expiry", async () => {
+    const g = await call(path + "/share", { recipient: await hash("b") });
+    await call(g.url.slice(8), undefined, "c", 404);
+    await call(g.url.slice(8), undefined, "b");
+    await call("shares/" + g.id, undefined, "a", 200, "DELETE");
+    await call(g.url.slice(8), undefined, "b", 404);
+    const h = await call(path + "/share", { recipient: await hash("b") });
+    db.exec(
+      "UPDATE records SET body=json_set(body,'$.expires',0) WHERE kind='shares'",
+    );
+    await call(h.url.slice(8), undefined, "b", 404);
+  });
+  await t.test(
+    "retention denies access and manual deletion removes bytes",
+    async () => {
+      db.exec(
+        "UPDATE records SET body=json_set(body,'$.until',0) WHERE kind='uploads'",
+      );
+      await call(path, undefined, "a", 404);
+      await call(path, undefined, "a", 200, "DELETE");
+      assert.ok(!objects.has("clips/" + x.id));
+    },
+  );
+});
+test("maintenance purges expired objects", async () => {
+  db.exec(
+    "UPDATE records SET body=json_set(body,'$.until',0) WHERE kind='uploads'",
+  );
+  assert.ok((await call("maintenance", {})).purged);
+  assert.equal(
+    db.prepare("SELECT count(*) AS n FROM records WHERE kind='uploads'").get()
+      .n,
+    0,
+  );
+});
+import { archive } from "../trust/lib/archive.ts";
+import { execFileSync } from "node:child_process";
+test("ZIP original bytes and manifest survive extraction", async () => {
+  const data = readFileSync("tests/test.webm"),
+    json = JSON.stringify({ sha256: await hash(data) }),
+    zip = archive([
+      ["original.webm", data],
+      ["manifest.json", Buffer.from(json)],
+    ]);
+  const input = Buffer.from(await zip.arrayBuffer());
+  execFileSync(
+    "python3",
+    [
+      "-c",
+      "import zipfile,sys,io,json,hashlib; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()));assert hashlib.sha256(z.read('original.webm')).hexdigest()==json.loads(z.read('manifest.json'))['sha256']",
+    ],
+    { input },
+  );
+});
+test("simulated device alarms and granular grant scope", async () => {
+  const d = await call("devices", { label: "Test" });
+  for (const event of ["Removal", "Power cut", "Impact"]) {
+    const alert = await call("devices/" + d.id + "/simulate", { event });
+    assert.ok(
+      (await call("notifications")).some(
+        (x) => x.id === alert.id && x.title.includes("Simulation"),
+      ),
+    );
+  }
+  const g = await call("arrival-id/consents", {
+    recipient: "Demo",
+    attributes: ["check status"],
+    hours: 1,
+  });
+  assert.deepEqual(
+    (await call("gateway/referrals", { consent: g.id })).attributes,
+    ["check status"],
+  );
+  await call(
+    "arrival-id/consents",
+    { recipient: "test", attributes: ["camera use"] },
+    "a",
+    400,
+  );
+});
+test("camera interruption preserves last clip and creates a single alert", async () => {
+  const who = "loss",
+    device = (await call("devices", { label: "Dashcam" }, who)).id,
+    root = "devices/" + device + "/";
+  const { key } = await call(root + "pair", {}, who);
+  await call(root + "heartbeat", { key }, who);
+  const bytes = readFileSync("tests/test.webm"),
+    sha256 = await hash(bytes);
+  const x = await call(
+    "uploads/init",
+    {
+      device,
+      key,
+      sequence: 4,
+      capture: Date.now(),
+      sha256,
+      bytes: bytes.length,
+    },
+    who,
+  );
+  await call("uploads/" + x.id + "/bytes", bytes, who, 200, "PUT", {
+    "content-length": String(bytes.length),
+    "x-ticket": x.ticket,
+    "content-type": "video/webm",
+    "x-device": key,
+  });
+  await call("uploads/" + x.id + "/complete", { key }, who);
+  await call(root + "interruption", { key: "wrong" }, who, 403);
+  assert.equal(await call(root + "interruption", { key }, who), true);
+  assert.equal(await call(root + "interruption", { key }, who), false);
+  const alerts = await call("watch", {}, who);
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].clip, x.id);
+  const saved = await call("evidence/" + x.id, undefined, who);
+  assert.ok(saved.until > Date.now() + 29 * 86400000);
+  await call(root + "revoke", {}, who);
+  const link = await call("evidence/" + x.id + "/playback", {}, who);
+  assert.equal(
+    await hash(await call(link.url.slice(8), undefined, who)),
+    sha256,
+  );
+  await call("evidence/" + x.id + "/save", {}, who);
+  assert.deepEqual(await call("watch", {}, "other"), []);
+});
+test("watchdog detects missing heartbeat once, ignores ordinary stops and rearms", async () => {
+  const who = "watcher",
+    device = (await call("devices", { label: "Test" }, who)).id,
+    root = "devices/" + device + "/";
+  const { key } = await call(root + "pair", {}, who);
+  const age = () =>
+    db
+      .prepare(
+        "UPDATE records SET body=json_set(body,'$.lastSeen',?) WHERE tenant=? AND kind='devices'",
+      )
+      .run(Date.now() - 35000, who);
+  await call(root + "heartbeat", { key }, who);
+  await call(root + "stop", { key }, who);
+  age();
+  assert.equal((await call("watch", {}, who)).length, 0);
+  await call(root + "heartbeat", { key }, who);
+  age();
+  for (let i = 0; i < 2; i++)
+    assert.equal((await call("watch", {}, who)).length, 1);
+  await call(root + "heartbeat", { key }, who);
+  age();
+  await call("maintenance", {}, who);
+  assert.equal((await call("incidents", undefined, who)).length, 2);
+});
+import { advise } from "../trust/lib/copilot.ts";
+db.exec(readFileSync("drizzle/0002_creators.sql", "utf8"));
+db.exec(readFileSync("drizzle/0003_social.sql", "utf8"));
+db.exec(readFileSync("drizzle/0004_rights.sql", "utf8"));
+db.exec(readFileSync("drizzle/0005_rewards.sql", "utf8"));
+test("creator profiles require membership and unique names", async () => {
+  await call("creators", undefined, "", 401);
+  await call("creators/posts", { caption: "spam" }, "outsider", 403);
+  await call(
+    "creators/profile",
+    { name: "Owner", shop: "https://ko-fi.com/demo" },
+    "author",
+  );
+  await call("creators/profile", { name: "owner" }, "fan", 409);
+  await call("creators/profile", { name: "Reader" }, "fan");
+  await call(
+    "creators/profile",
+    { name: "Reader", shop: "javascript:alert(1)" },
+    "fan",
+    400,
+  );
+  await call(
+    "creators/profile",
+    { name: "Reader", shop: "https://ko-fi.com.evil.example/" },
+    "fan",
+    400,
+  );
+  await call(
+    "creators/profile",
+    { name: "Reader", bio: "test profile" },
+    "fan",
+  );
+  assert.equal(
+    (await call("creators", undefined, "fan")).profile.bio,
+    "test profile",
+  );
+});
+test("community feed, follows, organic likes, replies and shop clicks are isolated", async () => {
+  const draft = {
+    caption: "My cooking video",
+    original: true,
+    link: "https://youtu.be/demo",
+    topic: "Food",
+  };
+  await call(
+    "creators/posts",
+    { ...draft, link: "https://example.org/api/v1/evidence/private" },
+    "author",
+    400,
+  );
+  const x = await call("creators/posts", draft, "author"),
+    base = "creators/posts/" + x.id;
+  const feed = await call("creators", undefined, "fan");
+  assert.equal(feed.items[0].caption, draft.caption);
+  assert.equal(feed.items[0].owner, undefined);
+  assert.equal(
+    (await call("creators", undefined, "outsider")).items,
+    undefined,
+  );
+  await call(base + "/like", {}, "author", 400);
+  for (const action of ["like", "like", "follow", "click", "click", "report"])
+    await call(base + "/" + action, {}, "fan");
+  const me = await call("creators", undefined, "author");
+  assert.equal(me.stats.likes, 1);
+  assert.equal(me.stats.followers, 1);
+  assert.equal(me.stats.visitors, 1);
+  await call(base + "/comments", { body: "Great recipe" }, "fan");
+  assert.equal(
+    (await call(base + "/comments", undefined, "author"))[0].body,
+    "Great recipe",
+  );
+  await call(base + "/like", undefined, "fan", 200, "DELETE");
+  assert.equal((await call("creators", undefined, "fan")).items[0].liked, 0);
+  await call(base, undefined, "fan", 403, "DELETE");
+  await call(base, undefined, "author", 200, "DELETE");
+  assert.equal((await call("creators", undefined, "fan")).items.length, 0);
+});
+test("local creator suggestions adapt to topic and platform", () => {
+  assert.equal(
+    advise("Cooking an easy recipe in the kitchen", "YouTube").topic,
+    "Food",
+  );
+  assert.equal(advise("Camera tech review", "LinkedIn").topic, "Technology");
+  assert.ok(advise("A new song and music video", "X").caption.length <= 280);
+});
+import { recommend } from "../trust/lib/copilot.ts";
+test("personal ranking prioritises relevant creators and excludes self", () => {
+  const item = {
+    creator: "a",
+    topic: "Food",
+    liked: 1,
+    following: 1,
+    created: 1,
+  };
+  const posts = [
+    item,
+    { ...item, creator: "self" },
+    { ...item, creator: "b", topic: "Music", liked: 0, following: 0 },
+    { ...item, creator: "c", liked: 0 },
+  ];
+  const ranked = recommend(posts, "self", 1);
+  assert.equal(ranked.length, 3);
+  assert.equal(ranked[0].creator, "c");
+});
+test("Social Hub premium access and payment isolation", async () => {
+  const draft = {
+    topic: "Food",
+    caption: "Public preview",
+    original: true,
+    price: 200,
+    premium: "Secret recipe",
+    ads: true,
+  };
+  await call("creators/posts", draft, "author", 403);
+  await call("creators/studio/join", {}, "author");
+  const { id } = await call("creators/posts", draft, "author");
+  const p = "creators/posts/" + id;
+  const feed = async (who) => await call("creators", undefined, who);
+  assert.equal((await feed("fan")).items[0].premium, null);
+  await call(p + "/unlock", {}, "author", 403);
+  await call(
+    p + "/tip",
+    { amount: -500, token: crypto.randomUUID() },
+    "fan",
+    400,
+  );
+  for (const expected of [true, false])
+    assert.equal(
+      (await call(p + "/unlock", { price: 1 }, "fan")).credited,
+      expected,
+    );
+  assert.equal((await feed("fan")).items[0].premium, "Secret recipe");
+  const token = crypto.randomUUID();
+  for (const expected of [true, false])
+    assert.equal(
+      (await call(p + "/tip", { amount: 100, token }, "fan")).credited,
+      expected,
+    );
+  const totals = (await feed("author")).studio.totals;
+  assert.equal(
+    totals.reduce((a, x) => a + x.net, 0),
+    110,
+  );
+  assert.equal((await feed("fan")).studio.totals.length, 0);
+  await call("creators/studio/payout", {}, "author");
+  await call("creators/studio/payout", {}, "author", 409);
+  await call(p + "/comments", { body: "Can you explain?" }, "fan");
+  const parent = (await call(p + "/comments", undefined, "author"))[0].id;
+  await call(p + "/comments", { body: "Yes", parent }, "author");
+  assert.ok(
+    (await call(p + "/comments", undefined, "fan")).some(
+      (x) => x.responding === "Reader",
+    ),
+  );
+});
+test("Sponsored reads exclude owners, duplicates and fast views, honour pauses and budget", async () => {
+  await call("creators/profile", { name: "Sponsor" }, "brand");
+  const root = "creators/studio/";
+  const campaign = (
+    await call(
+      root + "campaign",
+      { brand: "Test", copy: "Demo", budget: 50 },
+      "brand",
+    )
+  ).id;
+  const x = (await call("creators", undefined, "brand")).items[0];
+  assert.equal(x.premium, null);
+  const p = "creators/posts/" + x.id;
+  for (const who of ["author", "brand"])
+    await call(p + "/start", { campaign }, who, 403);
+  await call(root + "toggle", { id: campaign, active: false }, "author", 404);
+  await call(root + "toggle", { id: campaign, active: false }, "brand");
+  await call(p + "/start", { campaign }, "fan", 403);
+  await call(root + "toggle", { id: campaign, active: true }, "brand");
+  for (let i = 0; i < 11; i++) {
+    const who = "guest" + i;
+    await call("creators/profile", { name: who }, who);
+    await call(p + "/start", { campaign }, who);
+    assert.equal((await call(p + "/read", { campaign }, who)).credited, false);
+    db.prepare("UPDATE impressions SET started=? WHERE campaign=?").run(
+      Date.now() - 9000,
+      campaign,
+    );
+    assert.equal((await call(p + "/read", { campaign }, who)).credited, i < 10);
+    assert.equal((await call(p + "/read", { campaign }, who)).credited, false);
+  }
+  assert.equal(
+    (await call("creators", undefined, "brand")).studio.campaigns[0].spent,
+    50,
+  );
+  assert.equal(
+    (await call("creators", undefined, "author")).studio.totals.find(
+      (x) => x.kind === "ad",
+    ).net,
+    8,
+  );
+  assert.equal((await call("creators", undefined, "fan")).studio.ad, null);
+});
+test("Originals keep credit across walls, premium unlocks, tips and sponsor revenue", async () => {
+  for (const who of ["maker", "sharer", "customer", "sponsor"])
+    await call("creators/profile", { name: "wall-" + who }, who);
+  await call("creators/studio/join", {}, "maker");
+  await call("creators/studio/join", {}, "sharer");
+  const draft = {
+    caption: "My own   Studio Tour!",
+    topic: "Video",
+    premium: "My secret studio filming trick",
+    price: 300,
+    link: "https://youtu.be/abcde12345?si=1",
+    ads: true,
+    original: true,
+  };
+  const { id } = await call("creators/posts", draft, "maker");
+  const path = "creators/posts/" + id;
+  await call(path + "/wall", {}, "maker", 409);
+  const ref = await call(
+    path + "/wall",
+    { creator: "sharer", caption: "stolen" },
+    "sharer",
+  );
+  await call(path + "/wall", {}, "sharer");
+  const wall = "creators?wall=" + ref.wall;
+  const view = async (viewer) => (await call(wall, undefined, viewer)).items;
+  const [entry] = await view("customer");
+  assert.equal(entry.creator, ref.original);
+  assert.equal(entry.caption, draft.caption);
+  assert.equal(entry.premium, null);
+  assert.equal(entry.shares, 1);
+  assert.equal(entry.receipt.length, 64);
+  assert.equal((await view("sharer"))[0].onWall, 1);
+  await call(path, undefined, "sharer", 403, "DELETE");
+  await call("creators/profile", { name: "New maker alias" }, "maker");
+  assert.equal((await view("customer"))[0].byline, "wall-maker");
+  await call(
+    path + "/tip",
+    { token: crypto.randomUUID(), amount: 100, recipient: ref.wall },
+    "customer",
+  );
+  await call(path + "/unlock", { recipient: ref.wall }, "customer");
+  assert.equal((await view("customer"))[0].premium, draft.premium);
+  assert.equal((await view("sharer"))[0].premium, null);
+  const { id: campaign } = await call(
+    "creators/studio/campaign",
+    { brand: "Test", copy: "Demo", budget: 100 },
+    "sponsor",
+  );
+  await call(path + "/start", { campaign }, "customer");
+  db.prepare("UPDATE impressions SET started=? WHERE campaign=?").run(
+    Date.now() - 9000,
+    campaign,
+  );
+  await call(path + "/read", { campaign, recipient: ref.wall }, "customer");
+  const total = async (viewer) =>
+    (await call(wall, undefined, viewer)).studio.totals.reduce(
+      (n, r) => n + r.net,
+      0,
+    );
+  assert.equal(await total("maker"), 126);
+  assert.equal(await total("sharer"), 229);
+  await call(path + "/copyright", { details: "Ownership dispute" }, "customer");
+  assert.equal((await view("sharer"))[0].details, undefined);
+  await call(path + "/wall", undefined, "sharer", 200, "DELETE");
+  assert.equal((await view("customer")).length, 0);
+  await call(path + "/wall", {}, "sharer");
+  await call(path, undefined, "maker", 200, "DELETE");
+  assert.equal((await view("customer")).length, 0);
+  assert.equal(await total("maker"), 126);
+});
+test("Originality checks reject copied captions, duplicate video links and paid text", async () => {
+  const d = {
+    original: true,
+    topic: "Other",
+    caption: "Copyright trial from Bradford!",
+    link: "https://www.youtube.com/watch?v=trialId123",
+    price: 120,
+    premium: "Bonus page with protected tips",
+  };
+  await call("creators/posts", d, "maker");
+  const attempt = (caption, link = "", original = true, status = 409) =>
+    call(
+      "creators/posts",
+      { caption, link, original, topic: "Test" },
+      "sharer",
+      status,
+    );
+  await attempt("COPYRIGHT trial  from Bradford");
+  await attempt("My version", "https://youtu.be/trialId123?t=40");
+  await attempt("Copied video https://youtube.com/shorts/trialId123");
+  await attempt(d.premium);
+  await attempt("A different post", "", false, 400);
+  await attempt("Another original post", "", true, 200);
+});
+test("Member-first rewards split 50/25/15/10, protect attribution and deduplicate participation", async () => {
+  const author = "artist5",
+    buyer = "reader5",
+    a = "one5",
+    b = "two5",
+    helper = "helper5";
+  for (const user of [author, buyer, a, b, helper]) {
+    await call("creators/profile", { name: user }, user);
+    await call("creators/studio/join", {}, user);
+  }
+  const draft = {
+    caption: "A unique story from the studio",
+    original: true,
+    price: 1000,
+    topic: "Arts",
+    premium: "An original interview about creativity",
+    ads: true,
+  };
+  const { id } = await call("creators/posts", draft, author),
+    p = "creators/posts/" + id;
+  const earned = async (user) =>
+    (await call("creators", undefined, user)).studio.totals.reduce(
+      (s, x) => s + x.net,
+      0,
+    );
+  for (const user of [a, b, buyer, a]) await call(p + "/wall", {}, user);
+  for (const user of [author, helper, helper, buyer])
+    await call(
+      p + "/comments",
+      { body: "A detailed contribution by " + user },
+      user,
+    );
+  for (const c of await call(p + "/comments", undefined, author)) {
+    await call(p + "/helpful", { reply: c.id }, a, 403);
+    await call(
+      p + "/helpful",
+      { reply: c.id },
+      author,
+      c.name === author ? 400 : 200,
+    );
+  }
+  await call(p + "/like", {}, helper);
+  assert.equal(await earned(helper), 0);
+  for (const expected of [true, false])
+    assert.equal((await call(p + "/unlock", {}, buyer)).credited, expected);
+  assert.equal(await earned(a), 250);
+  assert.equal(await earned(b), 250);
+  assert.equal(await earned(helper), 250);
+  assert.equal(await earned(author), 150);
+  assert.equal(await earned(buyer), 0);
+  const split = db.prepare("SELECT * FROM reward_events WHERE post=?").get(id);
+  assert.deepEqual(
+    [
+      split.sharing,
+      split.discussion,
+      split.author,
+      split.platform,
+      split.reserve,
+    ],
+    [500, 250, 150, 100, 0],
+  );
+  await call("creators/studio/payout", {}, helper);
+  assert.equal(await earned(helper), 0);
+  await call("creators/studio/payout", {}, helper, 409);
+  for (const user of [a, b, buyer])
+    await call(p + "/wall", undefined, user, 200, "DELETE");
+  await call(p + "/unlock", {}, a);
+  assert.equal(await earned(buyer), 375);
+  assert.equal(await earned(helper), 375);
+  assert.equal(await earned(a), 250);
+  for (const c of await call(p + "/comments", undefined, author))
+    if (c.helpful)
+      await call(
+        p + "/helpful?reply=" + c.id,
+        undefined,
+        author,
+        200,
+        "DELETE",
+      );
+  await call(p + "/unlock", {}, b);
+  assert.equal(await earned(helper), 375);
+  assert.equal(
+    db
+      .prepare("SELECT sum(reserve) AS res FROM reward_events WHERE post=?")
+      .get(id).res,
+    750,
+  );
+});
+test("Sponsor accounting conserves every penny and excludes sponsor, viewer and owner", async () => {
+  const author = "artist5",
+    helper = "helper5",
+    sharer = "one5",
+    brand = "brand";
+  const x = (await call("creators", undefined, author)).items.find(
+    (v) => v.caption === "A unique story from the studio",
+  );
+  const p = "creators/posts/" + x.id;
+  await call("creators/studio/join", {}, brand);
+  const { id: campaign } = await call(
+    "creators/studio/campaign",
+    { brand: "Reward demo", copy: "Test ad", budget: 100 },
+    brand,
+  );
+  for (const user of [brand, sharer]) await call(p + "/wall", {}, user);
+  const comment = (await call(p + "/comments", undefined, author)).find(
+    (x) => x.name === helper,
+  );
+  await call(p + "/helpful", { reply: comment.id }, author);
+  for (let i = 0; i < 4; i++) {
+    const who = "guest" + i;
+    await call(p + "/start", { campaign }, who);
+    db.prepare("UPDATE impressions SET started=? WHERE campaign=?").run(
+      Date.now() - 9000,
+      campaign,
+    );
+    for (const ok of [true, false])
+      assert.equal((await call(p + "/read", { campaign }, who)).credited, ok);
+  }
+  const r = db
+    .prepare(
+      "SELECT sum(sharing) AS a,sum(discussion) AS b,sum(author) AS c,sum(platform) AS d FROM reward_events JOIN sandbox_ledger ON event=id WHERE campaign=?",
+    )
+    .get(campaign);
+  assert.deepEqual([r.a, r.b, r.c, r.d], [10, 5, 3, 2]);
+  assert.equal(
+    (await call("creators", undefined, brand)).studio.totals.length,
+    0,
+  );
+  for (const row of db.prepare("SELECT * FROM reward_events").all()) {
+    const event = db
+      .prepare("SELECT gross,net FROM sandbox_ledger WHERE id=?")
+      .get(row.event);
+    const sum = db
+      .prepare(
+        "SELECT coalesce(sum(net),0) AS n FROM sandbox_ledger WHERE id LIKE ?",
+      )
+      .get(row.event + ":%").n;
+    assert.equal(sum, row.sharing + row.discussion);
+    assert.equal(event.net + sum + row.reserve + row.platform, event.gross);
+  }
+});

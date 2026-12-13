@@ -1,0 +1,18 @@
+import {preview} from "@/trust/storage"
+import {getServerSession} from "next-auth"
+import {authOptions} from "@/app/lib/auth"
+export const runtime="nodejs"
+export const dynamic="force-dynamic"
+async function route(req:Request){
+ const fail=(message:string,status:number)=>Response.json({message},{status})
+ const session=await getServerSession(authOptions)
+ const id=(session?.user as {id?:string})?.id
+ if(!id)return fail("Sign in required",401)
+ if(req.method!=="GET" && req.headers.get("origin")!==new URL(req.url).origin)return fail("Invalid origin",403)
+ const headers=new Headers(req.headers)
+ headers.set("oai-authenticated-user-id",id)
+ headers.delete("x-worker-key")
+ try{return await preview(new Request(req.url,{headers,method:req.method,body:req.method==="GET"?undefined:await req.arrayBuffer()}))}
+ catch{return fail("Preview storage unavailable. Check database and preview capacity.",503)}
+}
+export {route as GET,route as POST,route as DELETE,route as PUT,route as PATCH}

@@ -41,12 +41,12 @@ Kinseso Vision
 <Icons.Camera size={16}/> Devices
 </Link>
 
-<Link href="/cloud/files" className="flex items-center gap-1 hover:text-blue-400">
+<Link href="/trust/app/evidence" className="flex items-center gap-1 hover:text-blue-400">
 <Icons.Cloud size={16}/> Cloud
 </Link>
 
-<Link href="/social/feed" className="flex items-center gap-1 hover:text-blue-400">
-<Icons.Share2 size={16}/> Social
+<Link href="/trust/creators" className="flex items-center gap-1 hover:text-blue-400">
+<Icons.Share2 size={16}/> Social Hub
 </Link>
 
 {/* Dating Module */}
@@ -159,8 +159,8 @@ Register
 <ul className="space-y-2 text-zinc-400">
 
 <li><Link href="/devices">DashCam Devices</Link></li>
-<li><Link href="/cloud/files">Cloud Storage</Link></li>
-<li><Link href="/social/feed">Community Feed</Link></li>
+<li><Link href="/trust/app/evidence">Cloud Storage</Link></li>
+<li><Link href="/trust/creators">Community Feed</Link></li>
 <li><Link href="/dating">Dating Platform</Link></li>
 
 </ul>

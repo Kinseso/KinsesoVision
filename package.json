@@ -9,26 +9,32 @@
     "lint": "next lint",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "test": "node --test tests/pilot.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",
-    "bcrypt": "^5.1.0",
-    "lucide-react": "^0.344.0",
-    "next": "14.1.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "bcrypt": "^6.0.0",
+    "lucide-react": "^0.552.0",
+    "next": "^15.5.29",
     "next-auth": "^4.24.13",
-    "react": "^18",
-    "react-dom": "^18",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "socket.io": "^4.7.5",
     "socket.io-client": "^4.7.5",
+    "tailwindcss": "^4.3.5",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.0",
-    "@types/node": "^20",
-    "@types/react": "^18",
-    "@types/react-dom": "^18",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "prisma": "^6.1.0",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

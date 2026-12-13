@@ -22,8 +22,8 @@ export const authOptions: AuthOptions = {
           return null
         }
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
+        const user = await prisma.user.findFirst({
+          where: { email: {equals: credentials.email.trim(), mode:"insensitive"} },
           select: {
             id: true,
             email: true,
@@ -61,6 +61,7 @@ export const authOptions: AuthOptions = {
     strategy: "jwt"
   },
 
-  secret: process.env.NEXTAUTH_SECRET
+  callbacks: { async session({session,token}) { if(session.user && token.sub) Object.assign(session.user,{id:token.sub}); return session } },
+  secret: process.env.VERCEL ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 
 }

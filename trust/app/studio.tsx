@@ -1,0 +1,515 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  Coins,
+  Megaphone,
+  Wallet,
+  LockKeyhole,
+  MessagesSquare,
+} from "lucide-react";
+import { api } from "./site";
+export type Ad = { id: string; brand: string; copy: string; sponsor: string };
+type Kind = "share" | "engage" | "ad" | "unlock" | "tip" | "request";
+export type StudioData = {
+  enrolled: boolean;
+  totals: { kind: Kind; net: number; gross: number; n: number }[];
+  history: { kind: Kind; net: number; created: number }[];
+  campaigns: (Ad & { active: number; budget: number; spent: number })[];
+  ad: Ad | null;
+};
+export const money = (n: number) =>
+  new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(
+    n / 100,
+  );
+type Run = (action: () => Promise<void>, notice?: string) => Promise<void>;
+const labels = {
+  share: "Wall sharing",
+  engage: "Helpful replies",
+  ad: "Original · sponsored reads",
+  unlock: "Original · unlocks",
+  tip: "Tips",
+  request: "Test payout requests",
+};
+export function Studio({
+  s,
+  run,
+  busy,
+}: {
+  s: StudioData;
+  run: Run;
+  busy: boolean;
+}) {
+  const [view, select] = useState("Feed"),
+    [amount, budget] = useState(100),
+    [brand, name] = useState(""),
+    [copy, body] = useState(""),
+    [example, estimate] = useState(100),
+    [sharers, split] = useState(1),
+    [helpers, discuss] = useState(1);
+  const gross = Math.round(example * 100),
+    author = Math.round(gross * 0.15),
+    fee = Math.round(gross * 0.1),
+    pool = gross - author - fee;
+  const sharing = !sharers ? 0 : helpers ? Math.floor(gross / 2) : pool;
+  const engaged = helpers ? pool - sharing : 0;
+  const balance = s.totals.reduce((sum, x) => sum + x.net, 0);
+  const action = (path: string, args: object, msg: string) =>
+    run(async () => {
+      await api("creators/studio/" + path, args);
+    }, msg);
+  return (
+    <div className="studio">
+      <div className="row">
+        {[
+          ["Feed", MessagesSquare],
+          ["Earnings", Wallet],
+          ["Advertise", Megaphone],
+        ].map(([title, Icon]) => (
+          <button
+            key={String(title)}
+            className="pill"
+            aria-pressed={view === title}
+            type="button"
+            onClick={() => select(String(title))}
+          >
+            <Icon size={18} />
+            {String(title)}
+          </button>
+        ))}
+        <small>Test mode · No real payments</small>
+      </div>
+      {view === "Feed" && !s.enrolled && (
+        <div className="paybanner">
+          <div>
+            <h3>Earn by sharing and helping</h3>
+            <small>
+              Members share 75% of eligible test revenue. You can join without
+              publishing your own post.
+            </small>
+          </div>
+          <button type="button" onClick={() => select("Earnings")}>
+            Explore earnings
+          </button>
+        </div>
+      )}
+      {view === "Earnings" && (
+        <div className="economy">
+          <section className="panel">
+            <h3>
+              <Wallet />
+              Community earnings
+            </h3>
+            <p>
+              Share another member’s monetised post to your wall or write a
+              reply the author marks helpful. Future eligible sponsored reads
+              and premium unlocks fund the simulated rewards. No cash is
+              available.
+            </p>
+            {!s.enrolled ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  action(
+                    "join",
+                    {},
+                    "Test rewards enabled. Share a post or contribute a helpful reply.",
+                  )
+                }
+              >
+                Enable test monetisation
+              </button>
+            ) : (
+              <strong>Test monetisation enabled</strong>
+            )}
+            <div className="balance">
+              <small>Available test balance</small>
+              <h2>{money(balance)}</h2>
+              <button
+                type="button"
+                disabled={!balance || busy}
+                onClick={() =>
+                  action(
+                    "payout",
+                    {},
+                    "Test request recorded. No money was transferred.",
+                  )
+                }
+              >
+                Request test payout
+              </button>
+            </div>
+            {(
+              ["share", "engage", "ad", "unlock", "tip", "request"] as Kind[]
+            ).map((k) => (
+              <div className="metric" key={k}>
+                {labels[k]}
+                <b>
+                  {money(
+                    Math.abs(s.totals.find((x) => x.kind === k)?.net || 0),
+                  )}
+                </b>
+              </div>
+            ))}
+          </section>
+          <section className="panel">
+            <h3>
+              <Coins />
+              Try the revenue split
+            </h3>
+            <p>Example only. Changes here do not affect your balance.</p>
+            <label>
+              Eligible test revenue (£)
+              <input
+                type="number"
+                min="0"
+                max="100000"
+                step=".01"
+                value={example || ""}
+                onChange={(e) =>
+                  estimate(Math.max(0, Math.min(100000, +e.target.value)))
+                }
+              />
+            </label>
+            <div className="splitnumbers">
+              <label>
+                Sharers
+                <input
+                  type="number"
+                  min="0"
+                  max="10000"
+                  value={sharers}
+                  onChange={(e) =>
+                    split(
+                      Math.min(10000, Math.max(0, Math.floor(+e.target.value))),
+                    )
+                  }
+                />
+              </label>
+              <label>
+                Helpful members
+                <input
+                  type="number"
+                  min="0"
+                  max="10000"
+                  value={helpers}
+                  onChange={(e) =>
+                    discuss(
+                      Math.min(10000, Math.max(0, Math.floor(+e.target.value))),
+                    )
+                  }
+                />
+              </label>
+            </div>
+            <div className="sharescale" aria-hidden="true">
+              {[sharing, engaged, author, fee, pool - sharing - engaged].map(
+                (v, i) => (
+                  <span
+                    key={
+                      ["shares", "replies", "author", "platform", "reserve"][i]
+                    }
+                    style={{ flex: v }}
+                  />
+                ),
+              )}
+            </div>
+            <div className="metric">
+              <div>
+                Wall sharers
+                <small>
+                  {sharers
+                    ? "About " + money(sharing / sharers) + " each"
+                    : "No eligible sharers"}
+                </small>
+              </div>
+              <b>{money(sharing)}</b>
+            </div>
+            <div className="metric">
+              <div>
+                Helpful members
+                <small>
+                  {helpers
+                    ? "About " + money(engaged / helpers) + " each"
+                    : "No eligible replies"}
+                </small>
+              </div>
+              <b>{money(engaged)}</b>
+            </div>
+            <div className="metric">
+              Original creator<b>{money(author)}</b>
+            </div>
+            <div className="metric">
+              Kinseso<b>{money(fee)}</b>
+            </div>
+            {!sharers && !helpers && (
+              <div className="metric">
+                Unallocated<b>{money(pool)}</b>
+              </div>
+            )}
+            <p>
+              50% for sharing, 25% for helpful discussion, 15% for authors and
+              10% for Kinseso. If only one member group qualifies, it shares all
+              75%. If neither qualifies, that portion stays unallocated.
+            </p>
+            <details>
+              <summary>Eligibility and rounding</summary>
+              <p>
+                Enable test monetisation first. An active wall share or an
+                author-recognised reply qualifies once per member per group.
+                Removing it stops future eligibility. Likes, repeated comments
+                and ad clicks do not pay. The creator, paying member, viewer and
+                relevant advertiser cannot earn member credits on their own
+                event.
+              </p>
+              <p>
+                One sponsored read costs 5p of test budget. It requires eight
+                seconds of visibility and counts once per viewer, campaign and
+                author. Pennies rotate across four reads. Within a group,
+                leftover pennies go to randomly selected eligible members.
+                Direct tips keep the existing split of 80% for the recipient and
+                20% for Kinseso.
+              </p>
+            </details>
+            <h4>Recent test activity</h4>
+            {s.history.length === 0 && <small>No earnings recorded yet.</small>}
+            {s.history.map((x) => (
+              <div key={x.created + x.kind} className="metric">
+                <div>
+                  {labels[x.kind]}
+                  <small>{new Date(x.created).toLocaleString("en-GB")}</small>
+                </div>
+                <b>{money(x.net)}</b>
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+      {view === "Advertise" && (
+        <div className="economy">
+          <form
+            className="panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(async () => {
+                await api("creators/studio/campaign", {
+                  brand,
+                  copy,
+                  budget: Math.round(amount * 100),
+                });
+                name("");
+                body("");
+              }, "Test campaign created. No charge was made.");
+            }}
+          >
+            <h3>
+              <Megaphone />
+              Sponsor a post
+            </h3>
+            <p>
+              Create a text placement for other members’ ad-enabled posts. Only
+              use your own brand. This pilot uses test budgets.
+            </p>
+            <label>
+              Brand
+              <input
+                required
+                maxLength={50}
+                value={brand}
+                onChange={(e) => name(e.target.value)}
+              />
+            </label>
+            <label>
+              Advert text
+              <textarea
+                required
+                maxLength={180}
+                value={copy}
+                onChange={(e) => body(e.target.value)}
+              />
+            </label>
+            <label>
+              Test budget (£)
+              <input
+                type="number"
+                required
+                min="0.50"
+                max="100"
+                step=".05"
+                value={amount || ""}
+                onChange={(e) => budget(+e.target.value)}
+              />
+            </label>
+            <button disabled={busy} type="submit">
+              Start test campaign
+            </button>
+          </form>
+          <section className="panel">
+            <h3>Placement preview</h3>
+            <div className="sponsor">
+              <small>ADVERTISEMENT · TEST</small>
+              <b>{brand || "Your brand"}</b>
+              <p>{copy || "Your message will appear here."}</p>
+            </div>
+            <small>
+              Up to {Math.floor(Math.round(amount * 100) / 5)} eligible reads.
+              Ads appear only to other members.
+            </small>
+            <h4>My campaigns</h4>
+            {!s.campaigns.length && <p>No campaigns yet.</p>}
+            {s.campaigns.map((c) => (
+              <div key={c.id} className="sponsor">
+                <b>{c.brand}</b>
+                <p>{c.copy}</p>
+                <small>
+                  {money(c.spent)} of {money(c.budget)} · {c.spent / 5} eligible
+                  reads
+                </small>
+                {c.budget - c.spent < 5 ? (
+                  <strong>Budget used</strong>
+                ) : (
+                  <button
+                    className="pill"
+                    disabled={busy}
+                    type="button"
+                    onClick={() =>
+                      action(
+                        "toggle",
+                        { id: c.id, active: !c.active },
+                        "Campaign updated",
+                      )
+                    }
+                  >
+                    {c.active ? "Pause" : "Resume"}
+                  </button>
+                )}
+              </div>
+            ))}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+export function Placement({ ad, path }: { ad: Ad; path: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let timer = 0,
+      visible = false,
+      version = 0,
+      done = false;
+    function sync() {
+      clearTimeout(timer);
+      const v = ++version;
+      if (!visible || document.hidden || done) return;
+      const args = { campaign: ad.id };
+      void api(path + "/start", args)
+        .then(() => {
+          if (v !== version) return;
+          timer = window.setTimeout(() => {
+            if (v === version && !document.hidden && visible) {
+              done = true;
+              void api(path + "/read", args).catch(() => {});
+            }
+          }, 8200);
+        })
+        .catch(() => {});
+    }
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.intersectionRatio >= 0.75;
+        sync();
+      },
+      { threshold: [0.75] },
+    );
+    watch.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      version++;
+      clearTimeout(timer);
+      watch.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [path, ad.id]);
+  return (
+    <div ref={ref} className="sponsor">
+      <small>ADVERTISEMENT · TEST</small>
+      <b>{ad.brand}</b>
+      <p>{ad.copy}</p>
+    </div>
+  );
+}
+export function Support({
+  price,
+  premium,
+  path,
+  mine,
+  run,
+  busy,
+}: {
+  price: number;
+  premium: string | null;
+  path: string;
+  mine: boolean;
+  run: Run;
+  busy: boolean;
+}) {
+  const [tip, set] = useState(200);
+  return (
+    <div className="support">
+      {price > 0 && (
+        <div className="sponsor">
+          <strong>
+            <LockKeyhole size={16} /> Premium extra · {money(price)}
+          </strong>
+          {premium ? (
+            <p className="posttext">{premium}</p>
+          ) : (
+            <button
+              disabled={busy}
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  await api(path + "/unlock", {});
+                }, "Test unlock complete. No charge.")
+              }
+            >
+              Unlock for {money(price)} · Test
+            </button>
+          )}
+        </div>
+      )}
+      {!mine && (
+        <div className="row">
+          <select
+            aria-label="Test tip"
+            value={tip}
+            onChange={(e) => set(+e.target.value)}
+          >
+            {[100, 200, 500, 1000].map((n) => (
+              <option key={n} value={n}>
+                {money(n)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="pill"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api(path + "/tip", {
+                  amount: tip,
+                  token: crypto.randomUUID(),
+                });
+              }, "Test tip sent. No charge.")
+            }
+          >
+            Send test tip
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,45 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> kinsesovision-v14@0.1.0 test
+> node --test tests/pilot.test.mjs
+
+(node:130) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f82b0afc28c8/work/KinsesoVision-trustcloud-development/trust/lib/api.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f82b0afc28c8/work/KinsesoVision-trustcloud-development/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ SHA-256 known vector (11.068573ms)
+✔ readiness, anonymous denial, origin and privileged boundaries (16.591555ms)
+✔ contact validation and rate limit (10.702867ms)
+✔ synthetic identity isolation, consent, checklist and withdrawal (12.482022ms)
+✔ test plan cancellation and signed billing replay (7.315895ms)
+▶ API journey with real WebM bytes
+  ✔ offline retry followed by duplicate sequence (11.309661ms)
+  ✔ corrupted checksum quarantined (3.940296ms)
+  ✔ tenant B denied, revoked device blocked, export matches after disconnect (5.468662ms)
+  ✔ KSEE review, alerts, manual incident and attachment (6.224204ms)
+  ✔ recipient restriction, revocation, expiry (5.080967ms)
+  ✔ retention denies access and manual deletion removes bytes (0.890565ms)
+✔ API journey with real WebM bytes (37.534132ms)
+✔ maintenance purges expired objects (0.983188ms)
+✔ ZIP original bytes and manifest survive extraction (42.482302ms)
+✔ simulated device alarms and granular grant scope (10.120558ms)
+✔ camera interruption preserves last clip and creates a single alert (9.635922ms)
+✔ watchdog detects missing heartbeat once, ignores ordinary stops and rearms (6.734409ms)
+✔ creator profiles require membership and unique names (7.02936ms)
+✔ community feed, follows, organic likes, replies and shop clicks are isolated (15.891827ms)
+✔ local creator suggestions adapt to topic and platform (0.735385ms)
+✔ personal ranking prioritises relevant creators and excludes self (0.230962ms)
+✔ Social Hub premium access and payment isolation (18.842182ms)
+✔ Sponsored reads exclude owners, duplicates and fast views, honour pauses and budget (106.533062ms)
+✔ Originals keep credit across walls, premium unlocks, tips and sponsor revenue (31.926961ms)
+✔ Originality checks reject copied captions, duplicate video links and paid text (11.63055ms)
+✔ Member-first rewards split 50/25/15/10, protect attribution and deduplicate participation (105.590991ms)
+✔ Sponsor accounting conserves every penny and excludes sponsor, viewer and owner (28.130214ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 722.8604

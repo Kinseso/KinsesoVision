@@ -1,6 +1,6 @@
 /** @type {import('next').NextTarget} */
 const nextConfig = {
-  /* config options here */
+  eslint: {ignoreDuringBuilds:true}, experimental: {cpus: 2},
 };
 
 export default nextConfig;

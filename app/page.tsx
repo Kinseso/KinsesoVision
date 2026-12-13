@@ -10,6 +10,7 @@ return(
 <div className="max-w-7xl mx-auto px-6 py-10 space-y-14">
 
 
+<section className="rounded-2xl bg-teal-950 p-6 border border-teal-800"><h1 className="text-3xl font-bold">Kinseso TrustCloud</h1><p className="my-3 text-teal-100">Development preview · Use test data only</p><div className="flex flex-wrap gap-3">{[["All apps","app"],["Social Hub","creators"],["Cloud Vault","app/evidence"],["Record","app/live"],["ArrivalID","app/arrival-id"],["Gateway","app/gateway"]].map(([label,p])=><Link key={p} href={"/trust/"+p} className="bg-teal-200 text-slate-950 font-semibold rounded-xl px-4 py-3">{label}</Link>)}</div></section>
 {/* PLATFORM MENU GRID */}
 
 <section>
