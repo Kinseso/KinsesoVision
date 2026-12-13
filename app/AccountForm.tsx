@@ -1,0 +1,105 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
+
+const inputStyle = "w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-3 text-base outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400";
+
+function PasswordField({label, value, change, register, confirm = false, invalid = false}: {
+  label: string; value: string; change: (v: string) => void;
+  register: boolean; confirm?: boolean; invalid?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  const id = confirm ? "confirmation" : "password";
+  const action = (visible ? "Hide " : "Show ") + (confirm ? "confirmation password" : "password");
+  return <div>
+    <label className="block text-sm mb-1.5" htmlFor={id}>{label}</label>
+    <div className="relative">
+      <input id={id} name={id} required type={visible ? "text" : "password"}
+        autoComplete={register ? "new-password" : "current-password"}
+        autoCapitalize="none" spellCheck={false} autoCorrect="off"
+        aria-invalid={invalid} aria-describedby={register ? id + "-hint" : undefined}
+        minLength={register ? 12 : undefined} className={inputStyle + " pr-14"}
+        value={value} onChange={e => change(e.target.value)} />
+      <button type="button" aria-label={action} title={action} aria-controls={id}
+        onClick={() => setVisible(v => !v)}
+        className="absolute inset-y-0 right-0 w-12 grid place-items-center text-zinc-300 hover:text-white focus-visible:ring-2 focus-visible:ring-blue-400 rounded-lg">
+        {visible ? <EyeOff size={20} aria-hidden="true"/> : <Eye size={20} aria-hidden="true"/>}
+      </button>
+    </div>
+  </div>;
+}
+
+export default function AccountForm({register}: {register: boolean}) {
+  const router = useRouter();
+  const [password,setPassword] = useState("");
+  const [confirmation,setConfirmation] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const mismatch = password !== confirmation;
+  const tooLong = new TextEncoder().encode(password).length > 72;
+  const blocked = register && (mismatch || password.length < 12 || tooLong);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || blocked) return;
+    const fields = new FormData(event.currentTarget);
+    const email = String(fields.get("email")).trim();
+    setError("");
+    setBusy(true);
+    try {
+      if (register) {
+        const response = await fetch("/api/auth/register", {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({name:fields.get("name"),email,password})
+        });
+        if (!response.ok) {
+          setError(response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
+          return;
+        }
+        router.push("/login");
+      } else {
+        const result = await signIn("credentials",{email,password,redirect:false});
+        if (!result?.ok || result.error) {
+          setError("Sign-in failed. Check your email and password and try again.");
+          return;
+        }
+        router.push("/trust/app");
+      }
+    } catch {
+      setError("Unable to connect. Please try again.");
+    } finally { setBusy(false); }
+  }
+  return <main className="min-h-screen flex items-center justify-center bg-black text-white p-4">
+    <form onSubmit={submit} method="post" onInput={()=>setError("")}
+      className="bg-zinc-900 border border-zinc-800 p-6 sm:p-8 rounded-2xl space-y-4 w-full max-w-md">
+      <h1 className="text-2xl font-bold">{register ? "Create Account" : "Login"}</h1>
+      {register && <label className="block text-sm">Name
+        <input name="name" required autoComplete="name" maxLength={100} className={inputStyle+" mt-1.5"}/>
+      </label>}
+      <label className="block text-sm">Email
+        <input name="email" required autoComplete="email" type="email" className={inputStyle+" mt-1.5"}/>
+      </label>
+      <div>
+        <PasswordField label="Password" value={password} change={setPassword} register={register} invalid={register && tooLong}/>
+        {register && <p id="password-hint" className={"mt-1 text-sm "+(tooLong?"text-rose-300":"text-zinc-300")}>
+          {tooLong ? "Password exceeds 72 bytes. Please shorten it." : "Use at least 12 characters."}
+        </p>}
+      </div>
+      {register && <div>
+        <PasswordField label="Confirm password" value={confirmation} change={setConfirmation} register confirm invalid={!!confirmation && mismatch}/>
+        <p id="confirmation-hint" aria-live="polite" className={"mt-1 text-sm "+(mismatch?"text-rose-300":"text-emerald-300")}>
+          {confirmation && (mismatch ? "Passwords do not match." : "Passwords match.")}
+        </p>
+      </div>}
+      {error && <p role="alert" className="text-rose-300 text-sm">{error}</p>}
+      <button type="submit" disabled={busy || blocked} className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
+        {register ? (busy ? "Creating..." : "Register") : (busy ? "Signing in..." : "Login")}
+      </button>
+      <p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
+        <a className="text-blue-300 underline" href={register?"/login":"/register"}>{register?"Login":"Register"}</a>
+      </p>
+    </form>
+  </main>;
+}
