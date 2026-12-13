@@ -10,7 +10,28 @@ return(
 <div className="max-w-7xl mx-auto px-6 py-10 space-y-14">
 
 
-<section className="rounded-2xl bg-teal-950 p-6 border border-teal-800"><h1 className="text-3xl font-bold">Kinseso TrustCloud</h1><p className="my-3 text-teal-100">Development preview · Use test data only</p><div className="flex flex-wrap gap-3">{[["All apps","app"],["Social Hub","creators"],["Cloud Vault","app/evidence"],["Record","app/live"],["ArrivalID","app/arrival-id"],["Gateway","app/gateway"]].map(([label,p])=><Link key={p} href={"/trust/"+p} className="bg-teal-200 text-slate-950 font-semibold rounded-xl px-4 py-3">{label}</Link>)}</div></section>
+<section className="rounded-2xl bg-teal-950 p-5 sm:p-6 border border-teal-800">
+  <h1 className="text-2xl sm:text-3xl font-bold">
+    <Link href="/trust/app/dashboard" className="inline-flex items-center gap-2 hover:underline underline-offset-4">
+      Kinseso TrustCloud <Icons.ArrowUpRight size={23} aria-hidden="true"/>
+    </Link>
+  </h1>
+  <p className="my-3 text-teal-100">Development preview · Use test data only</p>
+  <nav aria-label="TrustCloud shortcuts" className="flex flex-wrap gap-3">
+    <Link href="/trust/app/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-3 font-bold text-slate-950 hover:bg-teal-100">
+      <Icons.LayoutDashboard size={19} aria-hidden="true"/>Open TrustCloud
+    </Link>
+    <Link href="/trust/app/incidents" className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-3 font-bold text-slate-950 hover:bg-teal-100">
+      <Icons.ScanLine size={19} aria-hidden="true"/>KSEE AI Intelligence
+    </Link>
+    {[
+      ["All apps","app"], ["Social Hub","creators"], ["Cloud Vault","app/evidence"],
+      ["Record","app/live"], ["ArrivalID","app/arrival-id"], ["Gateway","app/gateway"]
+    ].map(([label,path]) => (
+      <Link key={path} href={"/trust/"+path} className="rounded-xl border border-teal-600 text-teal-50 font-semibold px-4 py-3 hover:bg-teal-800">{label}</Link>
+    ))}
+  </nav>
+</section>
 {/* PLATFORM MENU GRID */}
 
 <section>
