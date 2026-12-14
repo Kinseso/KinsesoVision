@@ -7,9 +7,9 @@ const limits:Record<Scope,[number,number]>={
 }
 type HeadersLike=Headers|Record<string,string|string[]|undefined>|undefined
 // Keep counters across serverless instances. Store opaque identifiers only.
-export async function allowAttempt(scope:Scope,identity:string,headers:HeadersLike){
+export async function allowAttempt(scope:Scope,identity:string,headers:HeadersLike,reportFailure=false){
  const secret=process.env.VERCEL_ENV==="preview"?process.env.TRUST_PREVIEW_SECRET:process.env.NEXTAUTH_SECRET
- if(!secret)return false
+ if(!secret){if(reportFailure)throw Error("LoginUnavailable");return false}
  const raw=headers instanceof Headers?headers.get("x-vercel-forwarded-for"):headers?.["x-vercel-forwarded-for"]
  const address=typeof raw==="string"?raw.split(",")[0].trim():""
  const [perUser,perNetwork]=limits[scope]
@@ -31,5 +31,9 @@ export async function allowAttempt(scope:Scope,identity:string,headers:HeadersLi
    if(address&&!await take("network:"+address,perNetwork))return false
    return take("user:"+identity.trim().toLowerCase(),perUser)
   })
- }catch{return false}
+ }catch{
+  console.error("Account limiter unavailable",scope)
+  if(reportFailure)throw Error("LoginUnavailable")
+  return false
+ }
 }

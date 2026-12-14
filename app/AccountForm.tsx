@@ -56,15 +56,17 @@ export default function AccountForm({register,recovery=false}: {register: boolea
           body:JSON.stringify({name:fields.get("name"),email,password})
         });
         if (!response.ok) {
-          setError(response.status===429?"Please wait 15 minutes before trying again.":response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
+          setError(response.status===503?"Registration is temporarily unavailable. Please try later.":response.status===429?"Please wait 15 minutes before trying again.":response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
           return;
         }
       }
       {
         const result = await signIn("credentials",{email,password,redirect:false});
         if (!result?.ok || result.error) {
+          if(result?.error==="LoginBusy")return setError("Too many attempts. Wait 15 minutes before trying again.")
+          if(!result || result.error!=="CredentialsSignin")return setError("Sign-in is temporarily unavailable. Please try later or contact Account support.")
           if(register){router.push("/login");return;}
-          setError("Sign-in failed. Check your details. After repeated attempts, wait 15 minutes.");
+          setError("Check the email and password you registered here. Preview and live accounts are separate.");
           return;
         }
         let destination="/"

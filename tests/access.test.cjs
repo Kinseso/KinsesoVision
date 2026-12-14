@@ -46,4 +46,22 @@ test("Account counters normalise emails, isolate operations, limit repeated atte
  for(const key of counts.keys())assert.match(key,/^[0-9a-f]{64}$/)
  prisma.$transaction=async()=>{throw Error("offline")}
  assert.equal(await api.allowAttempt("login","test",headers),false)
+ await assert.rejects(api.allowAttempt("login","test",headers,true),/LoginUnavailable/)
+})
+test("Sign-in distinguishes throttling and outages while keeping invalid accounts private",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/lib/auth.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ const api={},credentials={email:"test@example.invalid",password:"local test only"}
+ let allowed=false,row
+ const prisma={user:{findFirst:async()=>row}}
+ new Function("exports","require","console",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>allowed}:k==="@/lib/prisma"?{prisma}:require(k),{error:()=>{}})
+ const login=()=>api.authOptions.providers[0].options.authorize(credentials,{headers:{}})
+ await assert.rejects(login(),/LoginBusy/)
+ allowed=true
+ assert.equal(await login(),null)
+ row={id:"local",password:await require("bcrypt").hash(credentials.password,4)}
+ assert.equal((await login()).id,"local")
+ credentials.password="incorrect"
+ assert.equal(await login(),null)
+ prisma.user.findFirst=async()=>{throw Error("private database details")}
+ await assert.rejects(login(),/^Error: LoginUnavailable$/)
 })

@@ -25,7 +25,8 @@ export const authOptions: AuthOptions = {
           return null
         }
 
-        if(!await allowAttempt("login",credentials.email,req.headers))return null
+        if(!await allowAttempt("login",credentials.email,req.headers,true))throw Error("LoginBusy")
+        try{
         const user = await prisma.user.findFirst({
           where: { email: {equals: credentials.email.trim(), mode:"insensitive"} },
           select: {
@@ -36,16 +37,14 @@ export const authOptions: AuthOptions = {
           }
         })
 
-        if (!user || !user.password) {
-          return null
-        }
+        
 
         const valid = await bcrypt.compare(
           credentials.password,
-          user.password
+          user?.password || "$2b$12$4E1lNza9hgdZVHQn0xVJ4OEQYlB2roDpskkoGqiMrLGjJ/q7H1ouG"
         )
 
-        if (!valid) {
+        if (!user?.password || !valid) {
           return null
         }
 
@@ -55,6 +54,10 @@ export const authOptions: AuthOptions = {
           name: user.name, credentialVersion:version(user.password)
         }
 
+        }catch{
+          console.error("Account sign-in service unavailable")
+          throw Error("LoginUnavailable")
+        }
       }
 
     })

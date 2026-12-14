@@ -8,8 +8,8 @@ export async function POST(r:Request){
  const parsed=z.object({email:z.string().trim().email().max(254),name:z.string().trim().min(1).max(100),password:z.string().min(12).refine(x=>Buffer.byteLength(x)<=72)}).safeParse(await r.json().catch(()=>null))
  if(!parsed.success)return Response.json({error:"Check name, email and password (12–72 bytes)."}, {status:400})
  const {name,email,password}=parsed.data
- if(!await allowAttempt("signup",email,r.headers))return Response.json({error:"Please retry later."},{status:429,headers:{"Retry-After":"900"}})
- try {await prisma.user.create({data:{name,email:email.toLowerCase(),password:await bcrypt.hash(password,12)}})}
- catch{return Response.json({error:"Registration unavailable. Try signing in."},{status:409})}
+ try {if(!await allowAttempt("signup",email,r.headers,true))return Response.json({error:"Please retry later."},{status:429,headers:{"Retry-After":"900"}})
+ await prisma.user.create({data:{name,email:email.toLowerCase(),password:await bcrypt.hash(password,12)}})}
+ catch(e){if((e as {code?:string})?.code!=="P2002")return Response.json({error:"Registration temporarily unavailable."},{status:503});return Response.json({error:"Registration unavailable. Try signing in."},{status:409})}
  return Response.json({ok:true})
 }
