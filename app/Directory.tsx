@@ -24,11 +24,14 @@ export const aliases:Record<string,string>={
  "/trust/app/arrival-id":"arrival checklist identity",
  "/trust/app/gateway":"partner referrals",
  "/trust/creators?view=saved":"bookmarks favourites",
- "/health":"health hub journal activity sleep",
- "/salon":"barber grooming haircut",
- "/fashion":"fashion tech clothing",
+ "/health":"health hub journal activity sleep energy wellbeing observation diary",
+ "/roadmap":"project planner milestones blocked progress owner tasks",
+ "/food":"meal planner budget menu dining",
+ "/beauty":"consultation styling budget",
+ "/salon":"barber grooming haircut budget",
+ "/fashion":"fashion tech clothing outfit budget",
  "/blog":"discover articles news guides",
- "/map":"navigation directions driving walking cycling",
+ "/map":"navigation directions driving walking cycling transit public transport multi stop itinerary",
  "/match":"dating matches sample matches dating profiles",
  "/profile":"my account creator profile",
  "/ai":"artificial intelligence motion review",
@@ -37,7 +40,7 @@ export const aliases:Record<string,string>={
  "/trust/creators?view=advertise":"campaigns ads advertising",
  "/logistics":"pickup collection delivery planner courier shop groceries shopping call",
  "/insurance":"motor car home business van claims quotes renewal excess landlord travel fleet",
- "/browser":"google news images videos",
+ "/browser":"google news images videos search articles",
  "/trust/creators":"community feed social posts wall social networking",
  "/trust/creators?view=friends":"messages chat inbox community chat friend messages",
  "/trust/app/evidence":"cloud recordings footage vault",
@@ -47,7 +50,7 @@ export const aliases:Record<string,string>={
  "/trust/creators?view=live":"voice video streaming broadcast",
  "/trust/creators?view=design":"creative studio media creator tools editor photo video",
  "/crypto":"wallet exchange paper trading bots",
- "/marketplace":"shopping shop basket seller",
+ "/marketplace":"shopping shop basket seller budget estimate",
  "/trust/app/incidents":"reports claims evidence"
 }
 export function Directory({compact=false,art}:{compact?:boolean,art?:React.ReactNode}){
@@ -62,6 +65,7 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  },[])
  const {data}=useSession();
  const shown=groups.map(([name,icon,items])=>({name,icon,items:items.filter(([label,path])=>q.toLowerCase().trim().split(/\s+/).every(w=>(name+" "+label+" "+path+" "+(aliases[path]||"")).toLowerCase().includes(w)))})).filter(g=>g.items.length);
+ const count=shown.reduce((n,g)=>n+g.items.length,0)
  return <section className="kv-dir">
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
@@ -70,7 +74,7 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  <label><Search size={19}/><input type="search" placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
   if(e.key==="Enter"&&!e.nativeEvent.isComposing&&shown.length===1&&shown[0].items.length===1)location.assign(shown[0].items[0][1])
  }}/>{q&&<button type="button" onClick={()=>search("")}>Clear</button>}</label>
- <div className="flex items-center justify-between flex-wrap"><small role="status">{shown.reduce((n,g)=>n+g.items.length,0)} services</small>
+ <div className="flex items-center justify-between flex-wrap"><small role="status">{count} {count===1?"service":"services"}</small>
  <button type="button" className="text-teal-200" onClick={e=>{
   const dropdown=e.currentTarget.closest("details")
   if(dropdown)dropdown.open=false

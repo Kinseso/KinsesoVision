@@ -3,6 +3,7 @@ import {useEffect,useState,useRef} from "react"
 import {useSession} from "next-auth/react"
 import {catalog,calculate,type Line} from "../trust/lib/catalog"
 import {Bike,Palette,Scissors,Shirt,Utensils,Briefcase,Heart,ShoppingBag} from "lucide-react"
+import {downloadCSV,pounds} from "./lib/planning"
 import MediaGuide from "./MediaGuide"
 const icons:Record<string,typeof Bike>={Logistics:Bike,Beauty:Palette,Salon:Scissors,Fashion:Shirt,Food:Utensils,Services:Briefcase}
 const sections:Record<string,[string,string,string]>={
@@ -31,10 +32,14 @@ function Shop({user,initial}:{user?:string;initial:string}){
  const [category,filter]=useState(initial==="Orders"?"":initial),[term,search]=useState(""),[sort,orderBy]=useState("featured"),[tab,show]=useState(initial==="Orders"?"Orders":"Browse")
  const [lines,set]=useState<Line[]>([]),[saved,save]=useState<string[]>([]),[orders,history]=useState<Order[]>([]),[notice,say]=useState(""),[busy,lock]=useState(false),[ready,enable]=useState(false)
  const [compare,mark]=useState<string[]>([]),[budget,limit]=useState("")
+ const [target,setTarget]=useState("")
  const [stripe,configure]=useState(false)
  const key="kv.shop."+user,token=useRef(""),working=useRef(false)
  const [opts,choose]=useState<Record<string,string>>({})
- const total=lines.length?calculate(lines).total:0
+ const estimate=lines.length?calculate(lines):{items:[],total:0}
+ const total=estimate.total
+ const planned=pounds(target)
+ const maximum=pounds(budget)
  async function load(){
    const x=await shop();history(x.orders);save(x.saved);enable(true)
  }
@@ -46,6 +51,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
  },[user])
  function change(items:Line[]){
    token.current=crypto.randomUUID();set(items)
+   if(!user)return
    try{if(items.length)sessionStorage.setItem(key,JSON.stringify({lines:items,token:token.current}));else sessionStorage.removeItem(key)}catch{say("Basket storage unavailable on this device.")}
  }
  async function run(task:()=>Promise<void>){
@@ -53,17 +59,24 @@ function Shop({user,initial}:{user?:string;initial:string}){
    lock(true);working.current=true;say("")
    try{await task()}catch(e){say((e as Error).message)}finally{working.current=false;lock(false)}
  }
- const found=catalog.filter(p=>(tab!=="Saved"||saved.includes(p.id))&&(!category||category===p.category)&&(!budget||p.price<=Math.round(Number(budget)*100))&&term.toLowerCase().trim().split(/\s+/).every(w=>[p.name,p.seller,p.detail,p.category,...p.choices].join(" ").toLowerCase().includes(w)))
+ const found=catalog.filter(p=>(tab!=="Saved"||saved.includes(p.id))&&(!category||category===p.category)&&(!budget||maximum!==null&&p.price<=maximum)&&term.toLowerCase().trim().split(/\s+/).every(w=>[p.name,p.seller,p.detail,p.category,...p.choices].join(" ").toLowerCase().includes(w)))
  if(sort!=="featured")found.sort((a,b)=>sort==="low"?a.price-b.price:b.price-a.price)
  return <main className="suite">
  <small>KINSESO　/　SAMPLE CATALOGUE</small>
- <h1>{tab==="Browse"?category||"Marketplace":tab}</h1>
+ <h1>{tab==="Browse"?category||"Marketplace":!user&&tab==="Basket"?"My plan":tab}</h1>
  <p>Trial orders in GBP. No charges, deliveries or appointments. All sellers, availability and prices are examples.</p>
  <a href="/logistics">Shopping Call · Request shopping or local pickup →</a>
  <MediaGuide name="shop"/>
- <div className="bar">{["Browse","Saved","Basket","Orders"].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>{show(t);say("");if(t==="Saved"){filter("");search("");limit("")}if(t==="Orders"&&user)void run(load)}}>{t==="Basket"&&<ShoppingBag size={17}/>}{t}{t==="Basket"?" · "+money(total):t==="Saved"?" · "+saved.length:""}</button>)}</div>
+ <div className="bar">{["Browse","Saved","Basket","Orders"].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>{show(t);say("");if(t==="Saved"){filter("");search("");limit("")}if(t==="Orders"&&user)void run(load)}}>{t==="Basket"&&<ShoppingBag size={17}/>}{!user&&t==="Basket"?"My plan":t}{t==="Basket"?" · "+money(total):t==="Saved"?" · "+saved.length:""}</button>)}</div>
  {!user&&<a href="/login">Sign in to save items or try checkout →</a>}
+ {!user&&tab==="Browse"&&<p>Add choices to a plan and compare the total with your budget. The plan clears when you leave this page or sign in.</p>}
  <output role="status">{notice}</output>
+ {tab!=="Basket"&&lines.length>0&&<div className="bar">
+  <strong>{user?"Basket":"Sample plan"} · {money(total)}</strong>
+  <button onClick={()=>show("Basket")}>Review {user?"basket":"plan"}</button>
+ </div>}
+ {tab==="Saved"&&!user&&<p>Sign in to view your saved choices. You can build a sample plan in Browse without an account.</p>}
+ {tab==="Orders"&&!user&&<p>Sign in to see your test orders. Sample plans do not create orders.</p>}
  {(tab==="Browse"||tab==="Saved")&&<>
  <div className="bar">
  <input type="number" aria-label="Maximum unit price in pounds" min="0" step="0.01" placeholder="Max price (£)" value={budget} onChange={e=>limit(e.target.value)}/>
@@ -71,6 +84,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
  <select value={category} onChange={e=>filter(e.target.value)} aria-label="Category"><option value="">All categories</option>{Object.keys(icons).map(c=><option key={c}>{c}</option>)}</select>
  <select aria-label="Sort" value={sort} onChange={e=>orderBy(e.target.value)}><option value="featured">Featured</option><option value="low">Lowest price</option><option value="high">Highest price</option></select>
  <button onClick={()=>{filter("");search("");limit("");orderBy("featured")}}>Clear filters</button></div>
+ {budget&&maximum===null&&<p role="alert">Use a positive amount or zero with up to two decimal places.</p>}
  {sections[category]&&<article><h2>{sections[category][0]}</h2><p>{sections[category][1]}</p></article>}
  {compare.length>0&&<article><h2>Compare choices · {compare.length} of 3</h2>
  {compare.map(id=>{
@@ -87,21 +101,31 @@ function Shop({user,initial}:{user?:string;initial:string}){
  <p>{p.detail}</p>
  <button aria-pressed={compare.includes(p.id)} disabled={compare.length>=3&&!compare.includes(p.id)} onClick={()=>mark(compare.includes(p.id)?compare.filter(v=>v!==p.id):[...compare,p.id])}>{compare.includes(p.id)?"In comparison":"Compare"}</button>
  <label>{sections[p.category]?.[2]||"Option"}<select aria-label={p.name+" option"} value={option} onChange={e=>choose({...opts,[p.id]:e.target.value})}>{p.choices.map(c=><option key={c}>{c}</option>)}</select></label>
- <button className="primary" disabled={!ready||busy||(match?.qty||0)>=10||(!match&&lines.length>=30)} onClick={()=>{
- change(match?lines.map(l=>l===match?{...l,qty:l.qty+1}:l):[...lines,{id:p.id,option,qty:1}]);say(p.name+" added to basket")
- }}>Add to basket {match?"("+match.qty+")":""}</button></article>
+ <button className="primary" disabled={(!!user&&!ready)||busy||(match?.qty||0)>=10||(!match&&lines.length>=30)} onClick={()=>{
+ change(match?lines.map(l=>l===match?{...l,qty:l.qty+1}:l):[...lines,{id:p.id,option,qty:1}]);say(p.name+(user?" added to basket":" added to sample plan"))
+ }}>{user?"Add to basket":"Add to plan"} {match?"("+match.qty+")":""}</button></article>
  })}</div></>}
- {tab==="Basket"&&<article><h2>Review your basket</h2>
+ {tab==="Basket"&&<article><h2>{user?"Review your basket":"Sample budget planner"}</h2>
+ {!user&&<p>Your plan stays in this page until you leave. Download it before signing in. No booking or order will be made.</p>}
+ <label>Spending limit (£)<input inputMode="decimal" maxLength={10} value={target} placeholder="Optional" onChange={e=>setTarget(e.target.value)}/></label>
+ <output aria-live="polite">Estimated total · {money(total)}{target&&(planned===null?" · Enter pounds with up to two decimal places":total>planned?" · "+money(total-planned)+" over budget":" · "+money(planned-total)+" remaining")}</output>
  {!lines.length&&<p>Nothing added yet. <button onClick={()=>show("Browse")}>Browse the catalogue</button></p>}
  {lines.map(l=><div className="bar" key={l.id+l.option}>
  <b>{catalog.find(p=>p.id===l.id)?.name} · {l.option}</b>
  <select disabled={busy} aria-label={"Quantity for "+l.id+" "+l.option} value={l.qty} onChange={e=>change(lines.map(x=>x===l?{...x,qty:Number(e.target.value)}:x))}>{Array.from({length:10},(_,i)=><option key={i}>{i+1}</option>)}</select>
  {money(calculate([l]).total)}<button disabled={busy} onClick={()=>change(lines.filter(x=>x!==l))}>Remove</button></div>)}
- <p>No extra test fees. Cancel submitted orders before starting a test payment.</p>
+ {lines.length>0&&<div className="bar">
+  <button onClick={()=>downloadCSV("sample-plan",[["Item","Seller","Option","Quantity","Unit GBP","Total GBP"],
+   ...estimate.items.map(item=>[item.name,item.seller,item.option,item.qty,(item.price/100).toFixed(2),(item.price*item.qty/100).toFixed(2)]),
+   ["Estimated total","","","","",(total/100).toFixed(2)]])}>Download estimate</button>
+  <button onClick={()=>show("Browse")}>Continue browsing</button>
+  <button disabled={busy} onClick={()=>{if(confirm("Remove all selections?")){change([]);say("Selections cleared.")}}}>Clear selections</button>
+ </div>}
+ {user&&<><p>No extra test fees. Cancel submitted orders before starting a test payment.</p>
  <button className="primary" disabled={!lines.length||busy||!ready} onClick={()=>void run(async()=>{
  const receipt=await shop("/order",{lines,total,token:token.current})
  change([]);show("Orders");say("Trial order saved · "+receipt.id.slice(0,8));await load()
- })}>Place test order · {money(total)}</button></article>}
+ })}>Place test order · {money(total)}</button></>}</article>}
  {tab==="Orders"&&<><h2>My latest test orders</h2>
  {ready&&!orders.length&&<p>No test orders yet. <button onClick={()=>show("Browse")}>Browse items</button></p>}
  {ready&&<p>{stripe?"Use Stripe test cards only. Checkout locks cancellation until expiry. Reopen Orders to refresh confirmation.":"Stripe test checkout needs provider configuration. Trial orders remain available."}</p>}
