@@ -83,3 +83,10 @@ export function answer(input:string,previous?:Answer,menu:Menu=[]):Answer{
  return hit?{text:hit[1],url:hit[2]}:{text:"I don’t have a reliable answer for that. You can send the question to a person below.",handoff:true}
 }
 export const sensitive=(s:string)=>/(?:\d[ -]*){12,}|(?:[a-f0-9-]{36}\.[a-f0-9]{16})|\b(?:otp|pin|verification code|handover code)\s+[a-f0-9]{4,8}\b|(?:handover code|password|passcode|pin|otp|recovery phrase|seed phrase|verification code)\s*(?:is|:|=)\s*\S+|\b(?:sk_live_|sk_test_)|\b[\w.+-]+@[\w.-]+\.\w+/i.test(s)
+
+export function supportDraft(question:string,topic?:Answer,menu:Menu=[]){
+ const label=menu.find(([,url])=>url===topic?.url)?.[0]
+   ||(topic?.url==="/blog/recording-check"?"Recording":topic?.url==="/access"?"Password reset":topic?.url==="/login"?"Sign in":topic?.url==="/register"?"Registration":"")
+ const prefix=label?label+" — ":""
+ return prefix.length+question.length<=800?prefix+question:question
+}

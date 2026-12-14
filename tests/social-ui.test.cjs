@@ -216,3 +216,9 @@ test("Assistant follows the current topic, routes every menu and escalates",()=>
  assert.equal(answer("talk to a person",answer("Shopping Call")).handoff,true)
  assert.ok(sensitive("OTP 123456"))
 })
+test("Handoff includes topic without disclosing earlier questions",()=>{
+ const {supportDraft}=require("../app/support/answers.ts")
+ const topic={url:"/vault",text:"private history"}
+ assert.equal(supportDraft("How long?",topic,[["Vault","/vault"]]),"Vault — How long?")
+ assert.equal(supportDraft("x".repeat(800),topic,[["Vault","/vault"]]).length,800)
+})
