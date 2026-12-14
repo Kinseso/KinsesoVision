@@ -25,6 +25,19 @@ function useMotion(){
  return {moving,control}
 }
 
+function Watermark({moving,tint,children}:{moving:boolean;tint:string;children:React.ReactNode}){
+ return <div className="kv-watermark" aria-hidden="true" data-moving={moving} style={{color:tint}}>
+  <div className="kv-emblem">{children}</div>
+  <svg className="kv-orbits" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" fill="none" focusable="false">
+   {[-32,-21,-10,1,12,23].map((angle,i)=><g key={angle} transform={`rotate(${angle} 600 400)`}>
+    <ellipse cx="600" cy="400" rx="730" ry={215+i*23} stroke="currentColor" strokeWidth="1.4"/>
+    <circle cx="600" cy={185-i*23} r={4+i} fill="currentColor"/>
+    <circle cx="600" cy={615+i*23} r="5" fill="currentColor"/>
+   </g>)}
+  </svg>
+ </div>
+}
+
 export function HomeArt(){
  const {moving,control}=useMotion()
  const video=useRef<HTMLVideoElement>(null)
@@ -37,14 +50,14 @@ export function HomeArt(){
   }else player.pause()
   return ()=>player.pause()
  },[moving])
- return <div className="kv-art" data-moving={moving}>
+ return <><Watermark moving={moving} tint="#66deff"><b>K</b></Watermark><div className="kv-art" data-moving={moving}>
   <video ref={video} muted loop playsInline preload="none" poster="/vision.jpg" aria-hidden="true"/>
   <span aria-hidden="true">K</span>
   <a href="/trust/creators?view=design"><Sparkles size={17}/>Studio</a>
   <a href="/marketplace"><ShoppingBag size={17}/>Market</a>
   <a href="/blog/first-clip"><Play size={16}/>Video guide</a>
   {control}
- </div>
+ </div></>
 }
 
 const themes=[
@@ -69,9 +82,9 @@ export function SectionArt(){
  const {moving,control}=useMotion()
  if(!path||path==="/")return null
  const [,Icon,title,url,tint]=themes.find(([rule])=>rule.test(path))!
- return <div className="kv-scene" data-moving={moving} style={{"--tint":tint} as React.CSSProperties}>
+ return <>{!/^\/(login|register|access)(\/|$)/.test(path)&&<Watermark moving={moving} tint={tint}><Icon strokeWidth={0.7}/></Watermark>}<div className="kv-scene" data-moving={moving} style={{"--tint":tint} as React.CSSProperties}>
   <a href={url}><Icon size={22}/>{title} ↗</a>
   <div aria-hidden="true">{[0,1,2,3,4,5,6].map(n=><i key={n} style={{transform:"rotate("+(n*6-18)+"deg)"}}/>)}</div>
   {control}
- </div>
+ </div></>
 }

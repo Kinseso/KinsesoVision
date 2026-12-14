@@ -134,3 +134,16 @@ html{scroll-padding-top:100px}
 .kv-top summary,.kv-top nav a{min-height:44px;align-content:center}
 @media(max-width:620px){html{scroll-padding-top:150px}.suite .bar :is(input,select){flex:1 1 100%;width:100%}.kv-top{padding:8px 12px}.kv-launch>div{max-height:65dvh}}
 @media print{.kv-scene,body>aside,.suite .bar,.suite a{display:none}.suite article,.suite p,.suite small{color:#111;background:white;break-inside:avoid}}
+
+/* Keep the motif visible across opaque menu panels without intercepting input. */
+.kv-watermark{position:fixed;inset:0;overflow:hidden;pointer-events:none;user-select:none;z-index:3;opacity:.105;mask-image:linear-gradient(100deg,#0009,#0005 38%,#000 83%);contain:strict}
+.kv-emblem{position:absolute;top:50%;left:72%;width:min(65vw,80vh);aspect-ratio:1;display:grid;place-items:center;opacity:.65;animation:kv-swell 22s ease-in-out infinite alternate}
+.kv-emblem svg{width:100%;height:100%}
+.kv-emblem b{font:italic 900 min(65vw,80vh)/1 system-ui}
+.kv-orbits{position:absolute;inset:-15%;width:130%;height:130%;animation:kv-precess 36s ease-in-out infinite alternate}
+@keyframes kv-swell{from{transform:translate(-48%,-54%) rotate(-9deg)}to{transform:translate(-57%,-45%) rotate(4deg)}}
+@keyframes kv-precess{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.kv-watermark[data-moving=false]>*{animation-play-state:paused}
+@media(max-width:700px){.kv-emblem{left:59%;width:91vw}.kv-watermark{opacity:.08}.kv-emblem b{font-size:88vw}}
+@media(prefers-reduced-motion:reduce){.kv-watermark>*{animation:none}.kv-emblem{transform:translate(-50%,-50%)}}
+@media print,(forced-colors:active),(prefers-contrast:more){.kv-watermark{display:none}}

@@ -111,6 +111,7 @@ test("Motion starts paused, defers video and provides relevant section links",()
  const {HomeArt,SectionArt}=load("app/VisionMotion.tsx",{"next/navigation":{usePathname:()=>path}})
  const render=Component=>renderToStaticMarkup(React.createElement(Component))
  const html=render(HomeArt)
+ assert.match(html,/class="kv-watermark" aria-hidden="true" data-moving="false"/)
  assert.match(html,/poster="\/vision.jpg"/)
  assert.match(html,/preload="none"/)
  assert.doesNotMatch(html,/src=".*mp4"/)
@@ -118,8 +119,15 @@ test("Motion starts paused, defers video and provides relevant section links",()
  assert.equal(render(SectionArt),"")
  for(const [route,target] of [["/marketplace","/blog/first-order"],["/insurance","/blog/compare-cover"],["/trust/app/live","/blog/recording-check"]]){
   path=route
+  assert.match(render(SectionArt),/kv-orbits/)
   assert.ok(render(SectionArt).includes('href="'+target+'"'))
   assert.doesNotMatch(render(SectionArt),/<video/)
+ }
+})
+test("Account forms remain free of full-screen artwork",()=>{
+ for(const route of ["/login","/register","/access"]){
+ const {SectionArt}=load("app/VisionMotion.tsx",{"next/navigation":{usePathname:()=>route}})
+ assert.doesNotMatch(renderToStaticMarkup(React.createElement(SectionArt)),/kv-watermark/)
  }
 })
 test("Every shopping category renders matching items and comparison controls",()=>{
