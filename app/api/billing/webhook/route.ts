@@ -1,0 +1,38 @@
+import {NextResponse} from "next/server"
+import {prisma} from "@/lib/prisma"
+import {validStripeSignature} from "@/app/lib/stripe-signature"
+import {stripeConfig,stripeRequest} from "@/app/lib/stripe-billing"
+export const runtime="nodejs"
+export async function POST(req:Request){
+ try{
+ const cfg=stripeConfig()
+ if(!cfg.secret)return new Response("Unavailable",{status:503})
+ const raw=await req.text()
+ if(!validStripeSignature(raw,req.headers.get("stripe-signature")||"",cfg.secret))return new Response("Invalid signature",{status:400})
+ const event=JSON.parse(raw)
+ if(event.livemode!==cfg.isLive||typeof event.id!=="string")return new Response("Invalid event",{status:400})
+ if(event.type==="checkout.session.expired"){
+ const checkout=event.data?.object
+ if(typeof checkout?.id==="string"&&typeof checkout?.customer==="string")await prisma.billingAccount.updateMany({where:{checkoutSessionId:checkout.id,stripeCustomerId:checkout.customer,stripeSubscriptionId:null,trialUsedAt:null},data:{checkoutSessionId:null,checkoutReservedAt:null}})
+ return NextResponse.json({received:true})
+ }
+ if(!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
+ const id=event.data?.object?.id
+ if(typeof id!=="string"||!/^sub_[a-zA-Z0-9]+$/.test(id))return new Response("Invalid subscription",{status:400})
+ const sub=await stripeRequest("subscriptions/"+id)
+ const customer=typeof sub.customer==="string"?sub.customer:sub.customer?.id
+ const item=sub.items?.data?.[0]
+ const plan=Object.entries(cfg.prices).find(([,price])=>price===item?.price?.id)?.[0]
+ if(!plan||sub.items?.data?.length!==1)return NextResponse.json({received:true})
+ const end=sub.status==="trialing"?sub.trial_end:sub.current_period_end
+ await prisma.$transaction(async tx=>{
+ const account=await tx.billingAccount.findUnique({where:{stripeCustomerId:customer}})
+ if(!account)return
+ const inserted=await tx.billingWebhookEvent.createMany({data:[{id:event.id}],skipDuplicates:true})
+ if(!inserted.count)return
+ if(account.stripeSubscriptionId&&account.stripeSubscriptionId!==id)return
+ await tx.billingAccount.update({where:{userId:account.userId},data:{stripeSubscriptionId:id,plan,status:sub.status,accessUntil:typeof end==="number"?new Date(end*1000):null,trialUsedAt:account.trialUsedAt??(sub.trial_start?new Date(sub.trial_start*1000):null)}})
+ })
+ return NextResponse.json({received:true})
+ }catch{return new Response("Retry later",{status:503})}
+}
