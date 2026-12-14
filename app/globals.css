@@ -84,3 +84,43 @@ body {
 @media screen{.print-cover{display:none}}
 @media print{.suite article label{display:block}.suite article input{display:block!important;max-width:100%}}
 .kv-dir button{min-height:44px;text-decoration:underline}
+
+/* Vision artwork */
+.kv-intro{display:grid;grid-template-columns:1.15fr 1fr;isolation:isolate;overflow:hidden;padding:0 clamp(18px,3vw,40px);background:radial-gradient(ellipse at 82% 74%,#183368,transparent 55%),linear-gradient(121deg,#0d364a,#080f27 68%);border:1px solid #265069}
+.kv-intro>div:first-child{padding:25px 0;min-width:0}
+.kv-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.kv-actions a{padding:11px 13px;font-size:14px}
+.kv-actions a:first-child{background:#172b47;color:white;border:1px solid #547790}
+.kv-art{position:relative;width:100%;max-width:490px;aspect-ratio:3/2;margin:auto;display:grid;place-items:center}
+.kv-art video{position:absolute;width:100%;height:100%;mix-blend-mode:screen;mask-image:radial-gradient(ellipse,#000 54%,transparent 73%)}
+.kv-art span{font:bold italic clamp(40px,6vw,82px)/1 system-ui;color:#e0fcff;text-shadow:0 0 25px #63cbff;z-index:1}
+.kv-art a,.kv-motion{position:absolute;background:#101d3ce6;color:#efffff;border:1px solid #95dcff65;box-shadow:0 7px 22px #01061f44;border-radius:30px;display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 13px;font-size:13px;z-index:2}
+.kv-art a{animation:kv-drift 6s ease-in-out infinite}
+.kv-art a svg{color:#79f7ed}
+.kv-art a:first-of-type{top:13%;left:2%}
+.kv-art a:nth-of-type(2){top:33%;right:0;animation-delay:-2s}
+.kv-art a:last-of-type{bottom:10%;left:7%;animation-delay:-4s}
+.kv-motion{cursor:pointer;width:40px;right:0;bottom:6%}
+.kv-art a:hover,.kv-art a:focus-visible,.kv-motion:hover{background:#124d65;animation-play-state:paused}
+.kv-grid section{background:linear-gradient(145deg,#123045,#0c192c 42%);transition:border-color .25s}
+.kv-grid section:nth-child(2n){background:linear-gradient(145deg,#22274c,#0c192c 42%)}
+.kv-grid section:hover,.kv-grid section:focus-within{border-color:#52c6c7}
+.kv-scene{display:flex;position:relative;align-items:center;justify-content:space-between;overflow:hidden;height:60px;padding:0 max(14px,calc(50% - 560px));background:linear-gradient(105deg,#071326 35%,color-mix(in srgb,var(--tint) 22%,#080f25),#081227)}
+.kv-scene a{display:flex;align-items:center;gap:10px;color:var(--tint);font-size:14px;font-weight:600;z-index:1}
+.kv-scene a:hover{text-decoration:underline}
+.kv-scene .kv-motion{position:static;flex:none}
+.kv-scene>div{position:absolute;left:49%;width:44%;height:100%;pointer-events:none;animation:kv-wave 10s ease-in-out infinite alternate;color:var(--tint)}
+.kv-scene i{position:absolute;inset:0;border:1px solid currentColor;border-radius:50%;opacity:.55}
+.kv-scene i:before{content:"";position:absolute;left:49%;top:-3px;background:currentColor;width:6px;height:6px;border-radius:50%;box-shadow:0 0 12px currentColor}
+[data-moving=false].kv-art a,[data-moving=false].kv-scene>div{animation-play-state:paused}
+@keyframes kv-drift{50%{transform:translateY(-8px)}}
+@keyframes kv-wave{from{transform:translateX(-5%) rotate(-9deg)}to{transform:translateX(6%) rotate(12deg)}}
+@media(max-width:760px){
+ .kv-intro{grid-template-columns:1fr;gap:0}
+ .kv-intro>div:first-child{padding:20px 0 0}
+ .kv-art{max-width:340px}
+ .kv-art a,.kv-actions a{font-size:12px;padding:8px;gap:4px}
+ .kv-scene>div{left:70%;opacity:.45}
+ .kv-scene a{font-size:12px;text-shadow:0 1px 4px #000}
+}
+@media print{.kv-art,.kv-scene{display:none}}

@@ -106,3 +106,19 @@ test("Call setup requires sign-in and matching origin and defaults to STUN",asyn
  assert.equal((await request("https://wrong.invalid")).status,403)
  assert.equal((await (await request("https://test.invalid")).json()).iceServers[0].urls,"stun:stun.cloudflare.com:3478")
 })
+test("Motion starts paused, defers video and provides relevant section links",()=>{
+ let path="/"
+ const {HomeArt,SectionArt}=load("app/VisionMotion.tsx",{"next/navigation":{usePathname:()=>path}})
+ const render=Component=>renderToStaticMarkup(React.createElement(Component))
+ const html=render(HomeArt)
+ assert.match(html,/poster="\/vision.jpg"/)
+ assert.match(html,/preload="none"/)
+ assert.doesNotMatch(html,/src=".*mp4"/)
+ assert.match(html,/aria-label="Play motion"/)
+ assert.equal(render(SectionArt),"")
+ for(const [route,target] of [["/marketplace","/blog/first-order"],["/insurance","/blog/compare-cover"],["/trust/app/live","/blog/recording-check"]]){
+  path=route
+  assert.ok(render(SectionArt).includes('href="'+target+'"'))
+  assert.doesNotMatch(render(SectionArt),/<video/)
+ }
+})
