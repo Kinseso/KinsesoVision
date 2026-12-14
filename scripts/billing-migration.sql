@@ -1,0 +1,18 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS "BillingAccount" (
+ "userId" TEXT PRIMARY KEY REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+ "stripeCustomerId" TEXT UNIQUE,
+ "stripeSubscriptionId" TEXT UNIQUE,
+ "checkoutSessionId" TEXT UNIQUE,
+ "checkoutReservedAt" TIMESTAMP(3),
+ "trialUsedAt" TIMESTAMP(3),
+ "plan" TEXT NOT NULL DEFAULT 'free',
+ "status" TEXT NOT NULL DEFAULT 'inactive',
+ "accessUntil" TIMESTAMP(3),
+ "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS "BillingWebhookEvent" (
+ "id" TEXT PRIMARY KEY,
+ "receivedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+COMMIT;
