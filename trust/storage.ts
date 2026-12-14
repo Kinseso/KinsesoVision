@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,readFileSync,rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import sql from "./sql"
-import {handle} from "./lib/api"
+import {handle,sharedBytes,clipBytes} from "./lib/api"
 
 // Small, isolated preview only. Serialize the pilot's SQLite metadata inside a
 // PostgreSQL transaction so concurrent requests cannot overwrite one another.
@@ -37,14 +37,18 @@ export async function preview(r:Request){
      catch(e){conn.exec("ROLLBACK");throw e}
     }
    }
+   // The transaction lock serializes capacity checks and inserts, including legacy clips.
+   const availableBytes=async()=>{
+    const [usage]=await tx.$queryRaw<{used:bigint}[]>`SELECT COALESCE(sum(octet_length(bytes)),0)::bigint AS used FROM "TrustPilot" WHERE key <> 'metadata'`
+    return Math.max(0,sharedBytes-Number(usage.used))
+   }
    const BUCKET={
     async head(key:string){return read(key)},
     async delete(key:string){await tx.$executeRaw`DELETE FROM "TrustPilot" WHERE key=${key} AND key <> 'metadata'`},
     async put(key:string,input:ArrayBuffer|string,_options?:unknown){
      const bytes=typeof input==="string"?Buffer.from(input):Buffer.from(input)
      if(await read(key))return
-     const [usage]=await tx.$queryRaw<{used:number}[]>`SELECT COALESCE(sum(octet_length(bytes)),0)::int AS used FROM "TrustPilot"`
-     if(bytes.length>4000000||usage.used+bytes.length>32000000)throw {status:409,message:"Storage full. Export and clear unneeded clips or contact support."}
+     if(bytes.length>clipBytes||bytes.length>await availableBytes())throw {status:409,message:"Storage full. Export and clear unneeded clips or contact support."}
      await tx.$executeRaw`INSERT INTO "TrustPilot"(key,bytes) VALUES(${key},${bytes}) ON CONFLICT DO NOTHING`
     },
     async get(key:string){
@@ -54,7 +58,7 @@ export async function preview(r:Request){
      return {body,size:body.length,uploaded:row.created,arrayBuffer:async()=>body.buffer}
     }
    }
-   const response=await handle(r,{DB,BUCKET,
+   const response=await handle(r,{DB,BUCKET,availableBytes,
       LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})

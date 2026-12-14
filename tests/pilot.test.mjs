@@ -192,6 +192,33 @@ test("API journey with real WebM bytes", async (t) => {
     await call("evidence/" + y.id, undefined, "a", 404);
   });
   const path = "evidence/" + x.id;
+  await t.test("capacity checks include reservations and permit a retry at shared capacity",async()=>{
+    env.availableBytes=async()=>0
+    try{
+      const account=await call("account")
+      assert.equal(account.workspaceBytes,64000000)
+      assert.equal(account.sharedBytes,128000000)
+      assert.equal(account.sharedFull,true)
+      assert.equal((await call("uploads/init",input)).id,x.id)
+      await call("uploads/init",{...input,sequence:90},"a",409)
+    }finally{delete env.availableBytes}
+    db.exec("SAVEPOINT capacity_test")
+    try{
+      for(let i=0;i<15;i++)await call("uploads/init",{...input,sequence:i+100,bytes:4000000})
+      await call("uploads/init",{...input,sequence:120,bytes:4000000},"a",409)
+      assert.equal((await call("account",undefined,"b")).usage,0)
+    }finally{db.exec("ROLLBACK TO capacity_test; RELEASE capacity_test")}
+  })
+  await t.test("block corrupt playback for owner and recipient",async()=>{
+    const link=await call(path+"/playback",{})
+    const grant=await call(path+"/share",{recipient:await hash("b")})
+    const key="clips/"+x.id,original=objects.get(key)
+    objects.set(key,{...original,arrayBuffer:()=>new ArrayBuffer(original.size)})
+    try{
+      await call(link.url.slice(8),undefined,"a",409)
+      await call(grant.url.slice(8),undefined,"b",409)
+    }finally{objects.set(key,original)}
+  })
   await t.test(
     "tenant B denied, revoked device blocked, export matches after disconnect",
     async () => {

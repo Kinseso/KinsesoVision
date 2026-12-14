@@ -2,7 +2,11 @@ import {localJobs} from "./local.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
+export const workspaceBytes=64_000_000
+export const sharedBytes=128_000_000
+export const clipBytes=4_000_000
 type Env = {
+  availableBytes?:()=>Promise<number>;
   DB: D1Database;
   BUCKET: R2Bucket;
   STRIPE_KEY?: string;
@@ -1016,15 +1020,21 @@ export async function handle(r: Request, e: Env) {
       ).run();
       return json({ purged: expired.results.length });
     }
-    if (k === "account" && get)
+    const reserved=async()=>Number(await q(
+      "SELECT coalesce(sum(json_extract(body,'$.bytes')),0) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
+      t,
+    ).first<number>("total"))
+    if (k === "account" && get){
+      const usage=await reserved()
+      const available=e.availableBytes?await e.availableBytes():sharedBytes
       return json({
-        usage: await q(
-          "SELECT coalesce(sum(json_extract(body,'$.bytes')),0) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
-          t,
-        ).first<number>("total"),
+        usage,workspaceBytes,sharedBytes,clipBytes,
+        sharedLow:available<clipBytes*2,
+        sharedFull:available<clipBytes,
         registered: !!(await read("profiles", "me")),
         tenant: await hash(t),
       });
+    }
     if (k === "account" && post)
       return json(await put("profiles", "me", { accepted: true }));
     if (k === "settings" && post)
@@ -1129,7 +1139,7 @@ export async function handle(r: Request, e: Env) {
           .object({
             device: uuid,
             sequence: z.number().int().nonnegative(),
-            bytes: z.number().int().positive().max(4000000),
+            bytes: z.number().int().positive().max(clipBytes),
             sha256: z.string().regex(/^[a-f0-9]{64}$/),
             capture: z.number().positive(),
             motion: z.number().min(0).max(1).optional(),
@@ -1151,11 +1161,10 @@ export async function handle(r: Request, e: Env) {
             );
           return json(x);
         }
-        const used = await q(
-          "SELECT sum(json_extract(body,'$.bytes')) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
-          t,
-        ).first<number>("total");
-        if (Number(used) + b.bytes > 32000000) fail(409, "Storage full");
+        if ((await reserved()) + b.bytes > workspaceBytes)
+          fail(409, "Storage full. Your account has reached its recording limit.");
+        if(e.availableBytes && (await e.availableBytes())<b.bytes)
+          fail(409,"Storage full. Shared capacity is low. Keep your local copy and contact support.");
         return json(
           await add(k, {
             ...b,
@@ -1251,9 +1260,13 @@ export async function handle(r: Request, e: Env) {
       return x;
     };
     const stream = async (i: string) => {
-      await clip(i);
+      const record=await clip(i);
       const obj =
         (await e.BUCKET.get("clips/" + i)) || fail(404, "Clip unavailable");
+      if(obj.size!==record.bytes || await hash(await obj.arrayBuffer())!==record.sha256){
+        await audit("integrity-failed",i).run()
+        return json("Integrity check failed. Playback blocked. Keep the original recording.",409)
+      }
       await audit("playback", i).run();
       return new Response(obj.body, {
         headers: {

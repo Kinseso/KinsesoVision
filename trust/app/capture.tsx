@@ -107,9 +107,10 @@ export default function Capture({
         show("Cloud verified • " + new Date().toLocaleTimeString());
       }
     } catch (e: any) {
-      show("Unconfirmed • " + e.message + " • Retry when connected.");
+      const blocked=e.message.includes("Storage full")||e.message.includes("exceeds 4 MB")
+      show("Unconfirmed • " + e.message + (blocked?" Keep your local copy.":" • Retry when connected."));
       if (
-        e.message.includes("Storage full") || e.message.includes("exceeds 4 MB") ||
+        blocked ||
         e.message.includes("Pair device")
       )
         stop.current(true);

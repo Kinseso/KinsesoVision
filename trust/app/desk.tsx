@@ -74,8 +74,8 @@ export default function Desk({ page: p }: { page: string }) {
     if(p==="incidents"&&d&&location.hash.startsWith("#case-"))document.getElementById(location.hash.slice(1))?.scrollIntoView()
   },[p,!!d])
   async function load() {
-    const account = await api("account");
     if (p === "dashboard") await api("maintenance", {});
+    const account = await api("account");
     if (p === "live" && !device)
       choose(new URLSearchParams(location.search).get("device") || "");
     if (p === "admin") {
@@ -163,16 +163,22 @@ export default function Desk({ page: p }: { page: string }) {
       </select>
     </label>
   );
+  const capacity=(d?.account?.workspaceBytes||64000000)/1e6
+  const storageWarning=d?.account?.sharedFull?"Shared storage may not fit a full clip. Keep local copies and contact support.":d?.account?.sharedLow?"Shared storage is running low. Keep local copies.":used>=capacity*0.8?"Account storage nearing capacity. Export important clips before deleting.":""
   const stats = (
     <div className="grid">
       {[
         ["Active devices", active.length + " / 5"],
         ["Recent verified clips", clips.length],
-        ["Storage", used.toFixed(2) + " MB • 32 MB shared pilot limit, 4 MB per clip"],
+        ["Storage", used.toFixed(2) + " / "+capacity+" MB reserved"],
       ].map(([label, value]) => (
         <div className="panel" key={label}>
           <small>{label}</small>
           <h3>{value}</h3>
+          {label==="Storage"&&<>
+            <progress aria-label="Account storage used" max={capacity} value={Math.min(capacity,used)} style={{width:"100%"}}/>
+            <small>Includes pending clips · 4 MB per clip · 128 MB shared across accounts</small>
+          </>}
         </div>
       ))}
     </div>
@@ -206,12 +212,7 @@ export default function Desk({ page: p }: { page: string }) {
                 <>
                   <SocialLink />
                   {stats}
-                  {used >= 25 && (
-                    <p>
-                      Storage nearing capacity. Export important clips before
-                      deleting.
-                    </p>
-                  )}
+                  {storageWarning&&<p role="status">{storageWarning}</p>}
                   <section className="panel">
                     <h3>
                       {active.length
@@ -359,6 +360,7 @@ export default function Desk({ page: p }: { page: string }) {
                 (active.length ? (
                   <>
                     {selector}
+                    {storageWarning&&<p role="status">{storageWarning}</p>}
                     <p>
                       Pair a USB camera, compatible dashcam or virtual camera.
                       Remote live viewing is unavailable.
@@ -909,12 +911,7 @@ export default function Desk({ page: p }: { page: string }) {
               {p === "billing" && (
                 <>
                   {stats}
-                  {used >= 25 && (
-                    <p>
-                      Storage nearing capacity. Export important clips before
-                      deleting.
-                    </p>
-                  )}
+                  {storageWarning&&<p role="status">{storageWarning}</p>}
                   <section className="panel">
                     <div className="row"><a href="/payments">Card payment availability</a><a href="/crypto">Crypto terminal</a><a href="/trust/creators?view=advertise">Campaign payments</a><a href="/trust/creators?view=earnings">Earnings</a></div>
                     <h3>
