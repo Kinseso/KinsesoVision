@@ -105,3 +105,20 @@ These are capacity estimates only. Measure representative bitrate and event freq
 See [the Studio guide](STUDIO.md) for the test process, configuration gates and capacity limits. Earlier TrustCloud release criteria remain open.
 
 Final local rerun for the transcription and background removal revision passed all 161 automated tests, the optimized build, TypeScript checks, authenticated synthetic browser scenarios, media export checks and mock background jobs.
+
+## Incremental production releases and current gates
+
+These non-chargeable releases supersede the earlier blanket production hold for the listed features only. The commercial and sensitive feature gates remain in force. See [release procedure](RELEASES.md), [commercial assessment and module backlog](PLATFORM-AUDIT.md) and [public notes](https://www.kinsesogroups.co.uk/releases).
+
+|Revision|Deployment and rollback|Checks and scope|
+|---|---|---|
+|main b053653|[Beta 1](https://kinseso-vision-2ix6v3vpf-kingsley-iziegbe-agbeso-s-projects.vercel.app) · rollback/pre-studio-e4357f9|143 tests, optimized build, local Chromium and FFprobe. Live browser editor, public notes, navigation and admin release status. 51 public pages responded.|
+|main 149ab11|[Beta 2](https://kinseso-vision-bp4q9xa38-kingsley-iziegbe-agbeso-s-projects.vercel.app) · rollback/pre-reports-b053653|147 tests, optimized build, mobile and desktop local browser checks, CSV export and guest Social Hub fixes. [CI and production checks passed](https://github.com/Kinseso/KinsesoVision/actions/runs/49388756036). [52 public destinations](audit/149ab11.jsonl) loaded.|
+|trustcloud-development d2f7b11 and 880782c|[Protected preview](https://kinseso-vision-phpcqigtr-kingsley-iziegbe-agbeso-s-projects.vercel.app)|168 tests, isolated PostgreSQL, authenticated synthetic QA and [CI](https://github.com/Kinseso/KinsesoVision/actions/runs/49388244450) passed. Hosted workspaces and provider jobs are development only. No authenticated preview verification.|
+|Development provider access tool|Operator only, no automatic API traffic|171 tests passed locally including mock catalogue filtering, isolation and failure handling. No production release or supplier validation.|
+
+Live www.kinsesogroups.co.uk reported revision 149ab11fa0f8, available database, security headers, disabled subscription checkout, anonymous control API 403 and unsigned webhook 400. No production schema or customer changes. These probes do not demonstrate successful signed payment delivery, full workflow coverage or capacity.
+
+- P0 commercial release remains blocked by account review, cost validation, live event confirmation and outstanding lifecycle checks. No payment or payout changes.
+- P0 AI needs restricted credentials, confirmed model availability, consent and retention review, supplier ceilings and separate spending approval. Verify access using the Studio guide. Avatars stay deferred.
+- P1 verify protected preview with authorised sessions, run assistive technology checks and finish Social Hub profile coverage once Test 21B criteria are available. Follow the module register for hardware, safety, legal, recovery and commercial checks. The two production releases do not certify these workflows.

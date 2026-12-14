@@ -38,3 +38,9 @@ Choose Transcribe narration for a private mono, 16-bit PCM WAV sampled at 16 kHz
 Remove background requests transparent PNG output and uses an image credit. The local green-screen effect instead replaces keyed green pixels with the selected scene palette. Image enhancement and background replacement use the image edit operation with an explicit prompt and licensed source. Current model availability and provider permissions remain unverified.
 
 The assistant uses a short context of recent turns. It generates suggested direction, not an automatic approval. Applying a storyboard replaces the timeline only after confirmation. The creator must select or generate individual assets, apply them to scenes and review the results. The pilot does not autonomously spend across an entire storyboard.
+
+## Checking supplier access without generation
+
+Run `node scripts/check-creative-access.cjs openai` in a trusted operator environment with a scoped secret injected by the credential manager. The other supported arguments are `google`, `runway` and `elevenlabs`. Use only the intended provider's credential. Never include keys in arguments, browser code, tickets or repository files. The tool reads OPENAI_API_KEY, GEMINI_API_KEY, RUNWAY_API_SECRET or ELEVENLABS_API_KEY. It sends one metadata GET to a fixed HTTPS host and rejects redirects. It never runs as part of a build or on a user request.
+
+The output contains only status information and recognised catalogue identifiers. A match cannot prove permission to generate. Missing entries may reflect pagination, regional restrictions or limited metadata permissions. Runway only checks organisation access. Verify the stock voice licence and ELEVENLABS_LICENSED_STOCK_VOICE_ID separately. Do not broaden access solely to pass a metadata check. Keep approval off until the separate cost and safety review is complete.

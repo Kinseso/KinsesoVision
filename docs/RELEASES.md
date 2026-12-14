@@ -16,3 +16,5 @@ Development and live data are isolated. Keep preview credentials scoped to trust
 - 1.0.0-beta.2 adds CSV reporting and staff-only, read-only provider readiness. The analytics tool has no server import route. It accepts UTF-8 CSV only and uses display formatting without exchange rates. No commercial provider activation or database migration.
 
 The GitHub workflow is advisory unless repository rules require its checks. It verifies changes on pushes and pull requests and checks for a matching live revision after a main push. This does not supply round-the-clock uptime monitoring or automatic rollback.
+
+Beta 2 production record · 149ab11fa0f83266798b9bbb9dce2f05988a0ff8 · Vercel dpl_H5LYmuedddcrYhmn7a6X6zckKLHP. Remote rollback tag rollback/pre-reports-b053653 points to b053653e54001243d826247ebfa8728128fc9f2c. Production monitor, 52 directory entries, admin denial and unsigned webhook rejection passed.
