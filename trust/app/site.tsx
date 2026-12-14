@@ -129,7 +129,7 @@ export async function api(
 function Logo() {
   return (
     <a className="logo" href="/">
-      <img src="/favicon.svg" width="36" alt="" />
+      <img src="/favicon.ico" width="36" alt="" />
       <span>
         Kinseso <b>TrustCloud</b>
       </span>
@@ -370,6 +370,18 @@ function Info({ path }: { path: string }) {
     </main>
   );
 }
+function SocialEntry(){
+  const {status,data}=useSession()
+  if(status==="loading")return <main className="wrap" role="status">Opening Social Hub…</main>
+  if(status==="authenticated")return <Community key={data.user?.email||"member"}/>
+  return <main className="community"><div className="wrap">
+    <div className="chero"><div><div className="eyebrow">KINSESO SOCIAL HUB</div>
+    <h1>Share your work.<br/><em>Grow your audience.</em></h1>
+    <p>Sign in to manage your profile, follow creators and share your posts. You can try the local editor without an account.</p>
+    <div className="row"><a className="btn" href="/login">Sign in to join</a>
+    <a className="btn" href="/studio/local">Open AI Creative Pilot</a></div></div></div>
+  </div></main>
+}
 export default function Site({ path }: { path: string }) {
   return (
     <>
@@ -377,7 +389,7 @@ export default function Site({ path }: { path: string }) {
       {path === "app" ? (
         <Hub />
       ) : path === "creators" ? (
-        <Community />
+        <SocialEntry />
       ) : !path ? (
         <Home />
       ) : path.startsWith("app/") || path === "admin" ? (

@@ -15,11 +15,11 @@ try:
   writes=[]
   errors=[]
   page.on("pageerror",lambda e:errors.append(type(e).__name__))
-  page.on("requestfailed",lambda req:print("failed",urlsplit(req.url).scheme,urlsplit(req.url).path[:80]))
+  page.on("response",lambda r:errors.append((r.status,urlsplit(r.url).path[:100])) if r.status>=400 else None)
   page.on("console",lambda m:print("console",m.type,m.text[:80]) if m.type=="error" else None)
   page.on("request",lambda r:writes.append(urlsplit(r.url).path) if r.method not in ("GET","HEAD") else None)
   page.route("**/*",lambda route:route.continue_() if route.request.url.startswith((base+"/","blob:","data:")) else route.abort())
-  for path in ["/","/admin","/pricing","/releases","/trust/creators?view=design","/studio/local"]:
+  for path in ["/","/admin","/pricing","/releases","/analytics","/trust/creators?view=design","/studio/local"]:
    assert page.goto(base+path).status==200,path
    page.wait_for_timeout(380)
    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),path
@@ -32,6 +32,19 @@ try:
     print("search matches",page.locator(".kv-dir:has(.kv-intro) .kv-grid a").count(),page.locator(".kv-dir:has(.kv-intro) .kv-grid a").first.get_attribute("href"),errors)
     assert page.locator(".kv-dir:has(.kv-intro) .kv-grid a").count()==1
     assert page.locator(".kv-dir:has(.kv-intro) .kv-grid a").first.get_attribute("href")=="/studio/local"
+   if path=="/analytics":
+    page.get_by_role("button",name="Retail example").click()
+    page.get_by_text("2 rows · 130",exact=True).wait_for()
+    writes.clear()
+    page.locator('main input[type=file]').set_input_files(dict(name="sample.csv",mimeType="text/csv",buffer=b"Name,Amount\nDemo,12.00\nDemo,3.15\nMissing,invalid"))
+    page.get_by_text("2 valid rows · 1 excluded · 1 group",exact=True).wait_for()
+    with page.expect_download() as summary:
+     page.get_by_role("button",name="Download grouped CSV").click()
+    assert '"Demo",2,15.15' in summary.value.path().read_text()
+    assert not writes
+   if path.startswith("/trust/creators"):
+    page.get_by_text("Sign in to join",exact=True).wait_for()
+    assert page.locator("main a[href='/studio/local']").count()==1
    if path=="/admin":assert "Staff access required" in page.inner_text("body")
    if path=="/pricing":assert "checkout is not yet available" in page.inner_text("body")
    print(path,"mobile passed")

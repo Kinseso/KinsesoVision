@@ -5,6 +5,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Business reports on your device</h2>
+   <p>Open a sample or a CSV from your spreadsheet. Compare grouped amounts, check excluded rows and download the results. No account or cloud upload is required.</p>
+   <a href="/analytics" className="inline-block text-teal-200 underline">Try Business analytics</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">A creative studio in your browser</h2>
    <p>Start with a launch, event or story template. Arrange scenes, add licensed photos, clips and a soundtrack, then check each scene before export.</p>
    <p>Download a PNG, timed captions or a WebM video in a supported browser. Save the storyboard to reuse the text, timing and design. Media stays in the tab and must be reattached later.</p>
