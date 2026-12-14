@@ -5,6 +5,10 @@ export const runtime="nodejs"
 export const dynamic="force-dynamic"
 async function route(req:Request){
  const fail=(message:string,status:number)=>Response.json({message},{status})
+ if(new URL(req.url).pathname==="/api/v1/webhooks/billing" && req.method==="POST"){
+   if(!process.env.STRIPE_TEST_WEBHOOK_SECRET || !req.headers.get("stripe-signature"))return fail("Webhook unavailable",403)
+   try{return await preview(req)}catch{return fail("Receipt unavailable",503)}
+ }
  const session=await getServerSession(authOptions)
  const id=(session?.user as {id?:string})?.id
  if(!id)return fail("Sign in required",401)

@@ -164,7 +164,7 @@ export default function Desk({ page: p }: { page: string }) {
       {[
         ["Active devices", active.length + " / 5"],
         ["Recent verified clips", clips.length],
-        ["Storage", used.toFixed(2) + " / 250 MB"],
+        ["Storage", used.toFixed(2) + " MB • 32 MB shared pilot limit, 4 MB per clip"],
       ].map(([label, value]) => (
         <div className="panel" key={label}>
           <small>{label}</small>
@@ -175,20 +175,7 @@ export default function Desk({ page: p }: { page: string }) {
   );
   return (
     <div className="desk">
-      <div className="wrap workspace">
-        <aside>
-          <a href="/trust/creators">Social Hub</a>
-          {icons.map((Icon, i) => (
-            <a
-              className={p === pages[i] ? "active" : ""}
-              href={"/trust/app/" + pages[i]}
-              key={pages[i]}
-            >
-              <Icon size={19} />
-              {labels[i]}
-            </a>
-          ))}
-        </aside>
+      <div className="wrap workspace" style={{display:"block"}}>
         <main>
           <div className="eyebrow">PRIVATE PILOT</div>
           <h2>
@@ -215,7 +202,7 @@ export default function Desk({ page: p }: { page: string }) {
                 <>
                   <SocialLink />
                   {stats}
-                  {used >= 200 && (
+                  {used >= 25 && (
                     <p>
                       Storage nearing capacity. Export important clips before
                       deleting.
@@ -902,13 +889,14 @@ export default function Desk({ page: p }: { page: string }) {
               {p === "billing" && (
                 <>
                   {stats}
-                  {used >= 200 && (
+                  {used >= 25 && (
                     <p>
                       Storage nearing capacity. Export important clips before
                       deleting.
                     </p>
                   )}
                   <section className="panel">
+                    <div className="row"><a href="/crypto">Crypto terminal</a><a href="/trust/creators?view=advertise">Campaign payments</a><a href="/trust/creators?view=earnings">Earnings</a></div>
                     <h3>
                       Test billing • {d.plans.selection?.plan || "Free pilot"}
                     </h3>

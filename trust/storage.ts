@@ -53,7 +53,9 @@ export async function preview(r:Request){
      return {body,size:body.length,uploaded:row.created,arrayBuffer:async()=>body.buffer}
     }
    }
-   const response=await handle(r,{DB,BUCKET})
+   const response=await handle(r,{DB,BUCKET,
+      STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
+      STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})
    if(response.status>=500)throw Error("Pilot operation failed")
    conn.close();db=undefined
    const bytes=readFileSync(file)

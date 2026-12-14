@@ -58,14 +58,15 @@ export default function AccountForm({register}: {register: boolean}) {
           setError(response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
           return;
         }
-        router.push("/login");
-      } else {
+      }
+      {
         const result = await signIn("credentials",{email,password,redirect:false});
         if (!result?.ok || result.error) {
+          if(register){router.push("/login");return;}
           setError("Sign-in failed. Check your email and password and try again.");
           return;
         }
-        router.push("/trust/app");
+        window.location.assign("/trust/app");
       }
     } catch {
       setError("Unable to connect. Please try again.");

@@ -1,2 +1,8 @@
-import AccountForm from '../AccountForm';
-export default function Page() { return <AccountForm register={false} />; }
+import AccountForm from "../AccountForm"
+import {getServerSession} from "next-auth"
+import {authOptions} from "../lib/auth"
+import {redirect} from "next/navigation"
+export default async function Page(){
+ if((await getServerSession(authOptions))?.user)redirect("/")
+ return <AccountForm register={false}/>
+}

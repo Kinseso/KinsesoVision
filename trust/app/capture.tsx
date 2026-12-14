@@ -427,7 +427,7 @@ export default function Capture({
       <p>
         Audio off • Four-second clips • Keep this page open and the device
         awake. Only verified uploads survive camera loss. The pilot stops when
-        250 MB is full. Export important clips before clearing space.
+        Shared pilot storage is full. Export important clips before clearing space.
       </p>
       {!on && (
         <>

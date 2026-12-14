@@ -409,3 +409,8 @@
 .community .metric small {
   text-transform: none;
 }
+
+.trust .community .connections {margin:16px 0;padding:16px;background:white;color:#12384b;border:1px solid #cbdde6;border-radius:14px}
+.trust .community .connections .row {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e0ebef}
+.trust .community .connections a {color:#09687d;text-decoration:underline;overflow-wrap:anywhere}
+.trust .community .connections label {display:block;margin-top:16px}

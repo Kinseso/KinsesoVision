@@ -1,4 +1,5 @@
 "use client";
+import { useSession } from "next-auth/react";
 import SocialLink from "./social-link";
 import { Hub } from "./hub";
 import Community from "./community";
@@ -83,7 +84,7 @@ const other = [
   [
     "pricing",
     "Pilot plans",
-    "Prices are pending approval. Each pilot workspace supports five paired devices, 250 MB of storage and seven days of standard clip access (30 days for saved clips). No payment is required.",
+    "Prices are pending approval. Each pilot workspace supports five paired devices, a shared pilot limit of 32 MB with up to 4 MB per clip and seven days of standard clip access (30 days for saved clips). No payment is required.",
   ],
   [
     "contact",
@@ -135,98 +136,11 @@ function Logo() {
     </a>
   );
 }
-function Header({ workspace }: { workspace: boolean }) {
-  const [open, set] = useState(false),
-    [drop, show] = useState("");
-  useEffect(() => {
-    function esc(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        show("");
-        set(false);
-      }
-    }
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, []);
-  return (
-    <header>
-      <div className="wrap bar">
-        <Logo />
-        <nav className={open ? "open" : ""}>
-          <a href="/trust/app">All apps</a>
-          <a href="/trust/app/evidence">Cloud Vault</a>
-          <a href="/trust/creators">Social Hub</a>
-          {open && (
-            <a href="/login" target="_top">
-              Sign in
-            </a>
-          )}
-          {["Products", "Solutions"].map((x, i) => (
-            <div className="drop" key={x}>
-              <button
-                type="button"
-                aria-expanded={drop === x}
-                onClick={() => show(x === drop ? "" : x)}
-              >
-                {x}
-                <ChevronDown size={15} />
-              </button>
-              {drop === x && (
-                <div className="options">
-                  {i
-                    ? segments.map((s) => (
-                        <a key={s} href={"/trust/securestream#" + s}>
-                          {s}
-                        </a>
-                      ))
-                    : [
-                        ...features,
-                        ...other
-                          .slice(0, 2)
-                          .map(([path, name]) => ({ path, name })),
-                      ].map((f) => (
-                        <a key={f.path} href={"/trust/" + f.path}>
-                          {f.name}
-                        </a>
-                      ))}
-                </div>
-              )}
-            </div>
-          ))}
-          <a href="/trust/pricing">Pricing</a>
-        </nav>
-        <div className="actions">
-          {workspace ? (
-            <a className="btn" href="/trust/app/dashboard">
-              Dashboard
-            </a>
-          ) : (
-            <>
-              <a
-                className="signin"
-                href="/login"
-                target="_top"
-              >
-                Sign in
-              </a>
-              <a className="btn" href="/trust/app">
-                Open app
-              </a>
-            </>
-          )}
-          <button
-            type="button"
-            className="menu"
-            aria-expanded={open}
-            aria-label="Navigation"
-            onClick={() => set(!open)}
-          >
-            {open ? <X /> : <Menu />}
-          </button>
-        </div>
-      </div>
-    </header>
-  );
+function PilotLink({className}:{className:string}){
+  const {status}=useSession();
+  if(status==="loading") return null;
+  return status==="authenticated" ? <a className={className} href="/trust/app">Open app</a> :
+    <a className={className} href="/register">Start pilot</a>;
 }
 function Home() {
   return (
@@ -247,9 +161,7 @@ function Home() {
               incidents and share verified evidence when it matters.
             </p>
             <div className="actions">
-              <a href="/register" className="btn bright">
-                Start pilot
-              </a>
+              <PilotLink className="btn bright" />
               <a href="/trust/demo" className="btn glass">
                 <CirclePlay size={21} />
                 View demo
@@ -343,9 +255,7 @@ function Info({ path }: { path: string }) {
           <section id={s} key={s}>
             <h3>{s}</h3>
             <p>{segmentText[i]}</p>
-            <a className="link" href="/register">
-              Start pilot
-            </a>
+            <PilotLink className="link" />
           </section>
         ))}
       {path === "pricing" &&
@@ -441,9 +351,7 @@ function Info({ path }: { path: string }) {
           Create pilot workspace
         </button>
       ) : (
-        <a className="btn" href="/register">
-          Start pilot
-        </a>
+        <PilotLink className="btn" />
       )}
       <output>{msg}</output>
     </main>
@@ -452,7 +360,7 @@ function Info({ path }: { path: string }) {
 export default function Site({ path }: { path: string }) {
   return (
     <>
-      <Header workspace={path.startsWith("app") || path === "creators"} />
+
       {path === "app" ? (
         <Hub />
       ) : path === "creators" ? (

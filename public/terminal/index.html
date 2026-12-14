@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kinseso Crypto · Practice terminal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08111f;color:#edf4fc;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;--muted:#a2b4ca;--mint:#57e1bc;--red:#ff91a1;--line:#24354c;color-scheme:dark}
+main{max-width:1230px;padding:24px;margin:auto}header,.row,nav,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.row,header{justify-content:space-between}header{margin-bottom:22px}h1,h2,h3,p{margin:0}h1{font-size:25px;letter-spacing:-1px}h2{font-size:18px}h3{font-size:15px}p{color:var(--muted);margin:10px 0}small,label,.dim{color:var(--muted);font-size:13px}button,input,select{border:1px solid #34475f;background:#121f32;color:inherit;border-radius:9px;padding:10px 13px;font:inherit;max-width:100%}button{font-weight:600;font-size:14px;cursor:pointer}button:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}button.on,.go{background:var(--mint);color:#072921;border-color:transparent}.sell.on{background:var(--red);color:#390d16}label{display:block;margin:12px 0}input,label select{display:block;width:100%;margin-top:5px;color:white;padding:12px;font-size:16px}nav{border-bottom:1px solid var(--line);margin:13px 0 18px;gap:5px}nav button{background:none;border:none;color:var(--muted);border-radius:0;padding:13px}nav .active{color:var(--mint);border-bottom:2px solid}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(295px,1fr);gap:16px}.card,.stats{background:#101d30;border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:linear-gradient(105deg,#13303d,#111e33 55%)}.stats b{display:block;font-size:clamp(17px,2vw,24px)}.up{color:var(--mint)}.down{color:var(--red)}.tag{font-size:11px;letter-spacing:1px;font-weight:750;color:#ffda91;background:#352c22;border-radius:6px;padding:6px 9px}.big{font-size:30px;letter-spacing:-1px}#chart svg{width:100%;display:block}#coins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#coins button{text-align:left;padding:10px}#coins .picked{border-color:var(--mint);background:#14343d}.full{width:100%;margin-top:12px;padding:13px}.tools button{flex:1}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-size:14px}td,th{padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px}#status{min-height:26px;color:#ffd892;margin:10px 0}.hide,[hidden]{display:none!important}footer{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}dialog{width:min(420px,95vw);border:1px solid #40556e;border-radius:16px;background:#101d30;color:white;padding:24px}dialog::backdrop{background:#020713bb}summary{cursor:pointer}details{margin-top:14px}.pad{margin-top:16px}.badge{width:32px;height:32px;display:grid;place-items:center;background:var(--mint);color:#0e2330;border-radius:10px;font-weight:900;font-size:21px}
+@media(max-width:780px){main{padding:12px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.card,.stats{padding:14px}nav button{padding:10px 6px;font-size:13px}#coins{grid-template-columns:repeat(2,1fr)}.big{font-size:24px}header .tools{width:100%}h1{font-size:21px}.tools{gap:6px}button{padding:9px}.row{gap:6px}}
+</style></head><body><main>
+<header><div class="tools"><span class="badge">K</span><h1>Kinseso Crypto</h1><span class="tag">PAPER ONLY</span></div><div class="tools"><span id="clock"></span><button id="step">+1 step</button><button class="go" id="play">▶ Run market</button></div></header>
+<div class="stats" id="stats"></div>
+<div class="row pad"><small id="mode">Synthetic GBP prices · No real funds · Each step is one simulated period</small><button id="halt">Stop all bots</button></div>
+<nav id="nav"><button class="active">Trade</button><button>Trading bots</button><button>Strategy lab</button><button>Portfolio</button></nav>
+<div id="status" role="status"></div>
+<div class="grid" id="desk"><div class="card"><div class="row"><div><h2 id="name"></h2><strong class="big" id="price"></strong></div><div><div id="change"></div><small>Last 24 steps</small></div></div>
+<div id="chart"></div><div class="row"><small id="range"></small><select aria-label="Chart range" id="window"><option>30</option><option selected>60</option><option>120</option></select></div>
+<h3 class="pad">Markets</h3><div id="coins" class="pad"></div></div>
+<div class="card"><h2 id="ticket"></h2><p id="position"></p>
+<div id="manual"><div class="tools"><button id="buy" class="on">Buy</button><button id="sell" class="sell">Sell</button></div>
+<label>Order type<select id="kind"><option>Market</option><option>Limit</option><option>Stop</option></select></label>
+<label id="triggerLabel" hidden>Trigger price (£)<input type="number" id="trigger" min=".000001" step="any"></label>
+<small id="rule"></small>
+<label id="amountLabel">Spend including fee (£)<input id="amount" type="number" min="0" step="any" value="100"></label>
+<div class="tools" id="fractions"><button>25%</button><button>50%</button><button>75%</button><button>100%</button></div>
+<p id="quote"></p><button class="go full" id="review">Review order</button><p>0.1% simulated fee per trade. Orders fill at the observed price. No leverage or short selling.</p></div>
+<div hidden id="automation">
+<label>Strategy<select id="strategy"><option>Regular buying</option><option>Moving average</option><option>Grid</option></select></label>
+<p id="strategyInfo"></p>
+<label>Maximum per trade (£)<input type="number" id="size" value="25"></label>
+<label>Total buy budget (£)<input type="number" id="budget" value="250"></label>
+<label>Stop bot after drawdown (%)<input type="number" id="loss" value="10"></label>
+<small>Stops new bot trades when this coin falls from its peak since activation. Holdings stay in your portfolio. Bots can sell existing units of this coin.</small>
+<button class="go full" id="start">Review bot</button></div>
+</div></div>
+<section id="queue" class="card pad"></section>
+<section id="lab" class="card" hidden><h2>Compare investment strategies</h2>
+<p>Each model starts with £1,000 in a separate simulation. Compare the most recent 120 prices for one asset. No changes to your portfolio.</p>
+<div class="tools"><select id="asset" aria-label="Backtest asset"></select><button id="csv">Import GBP prices</button><button id="synthetic">Use simulated history</button><input hidden type="file" accept=".csv" id="file"></div>
+<p id="source"></p><div id="results" class="scroll"></div>
+<p>Buy and hold invests once. Regular buying spreads the budget over the sample. Moving average and grid use the bot rules below. Signals execute at the next step. Final value includes cash and unsold units, with 0.1% per trade. Drawdown measures the largest fall from a previous portfolio high.</p>
+<details><summary>Strategy rules and CSV format</summary><p id="rules"></p><p>Import one column called price with 25–5,000 positive GBP prices, oldest first, one per evenly spaced period. Use decimal points and no currency symbols. The file stays in this tab. Results depend on this sample and do not predict future returns.</p></details></section>
+<section id="portfolio" hidden><div class="card"><h2>Positions</h2><div class="scroll" id="positions"></div></div>
+<div class="card pad"><div class="row"><h2>Trade history</h2><button id="export">Export CSV</button></div><p id="summary"></p><div class="scroll" id="history"></div></div></section>
+<footer><div class="row"><small>Practice session · Saved in this tab only · No exchange or wallet connected</small><button id="reset">Reset simulation</button></div><p>Run market advances one step every 3 seconds while visible. Leaving the page stops execution. Prices are fictional. No deposits, payouts or ad spending.</p></footer>
+<dialog id="dialog"><h2 id="question"></h2><p id="details"></p><div class="tools"><button id="cancel">Cancel</button><button id="confirm" class="go">Confirm</button></div></dialog>
+</main><script src="engine.js"></script><script src="ui.js"></script></body></html>

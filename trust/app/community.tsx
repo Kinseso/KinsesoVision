@@ -1,4 +1,5 @@
 "use client";
+import Creative from "./Creative";
 import { useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
 import {
@@ -50,6 +51,7 @@ type Entry = {
 type Data = {
   wall: Member | null;
   directory: Member[];
+  friends: {id:string; name:string; sender:string; accepted:number}[];
   studio: StudioData;
   profile: Member | null;
   items: Entry[];
@@ -96,6 +98,16 @@ export default function Community() {
     [price, cost] = useState(2),
     [parent, respond] = useState<{ name: string; id: string } | null>(null);
   const [original, confirmOriginal] = useState(false);
+  const [people, findPeople] = useState("");
+  const [expanded, expand] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("view")==="friends") expand(true);
+  }, []);
+  const friendButton = (peer:string, action:string, label:string) =>
+    <button className="pill" type="button" disabled={busy} onClick={()=>{
+      if(action==="remove" && !window.confirm("Remove this friend?")) return;
+      void run(async()=>{ await api("creators/friends",{peer,action}); },label+" · Done");
+    }}>{label}</button>;
   const profile = data?.profile;
   const info = advise(caption, platform);
   const load = async () => set(await api("creators" + location.search));
@@ -279,6 +291,24 @@ export default function Community() {
         ) : profile && data ? (
           <>
             {" "}
+            <section className="connections">
+              <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
+                Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}
+              </button>
+              {expanded && <>
+                {data.friends.map(f=><div className="row" key={f.id}>
+                  <a href={"/trust/creators?wall="+f.id}>{f.name}</a>
+                  {f.accepted ? friendButton(f.id,"remove","Remove friend") :
+                    f.sender===profile.id ? friendButton(f.id,"cancel","Cancel request") :
+                    <>{friendButton(f.id,"accept","Accept")}{friendButton(f.id,"decline","Decline")}</>}
+                </div>)}
+                <label>Find people in the latest 100 members
+                  <input value={people} onChange={e=>findPeople(e.target.value)} placeholder="Search by name" />
+                </label>
+                {data.directory.filter(m=>!data.friends.some(f=>f.id===m.id) && m.name.toLowerCase().includes(people.trim().toLowerCase())).slice(0,10).map(m=>
+                  <div className="row" key={m.id}><a href={"/trust/creators?wall="+m.id}>{m.name}</a>{friendButton(m.id,"send","Add friend")}</div>)}
+              </>}
+            </section>
             <div className="wallnav">
               <a className={!data.wall ? "current" : ""} href="/trust/creators">
                 Community feed
@@ -311,6 +341,7 @@ export default function Community() {
                 </select>
               </label>
             </div>
+            {!data.wall && <Creative draft={v=>{if(!caption||confirm("Replace the current draft?"))write(v)}}/>}
             {!data.wall && <Studio s={data.studio} busy={busy} run={run} />}
             <div className="columns">
               <div>
@@ -548,100 +579,6 @@ export default function Community() {
                         {x.byline || x.name} · Original creator · {x.shares}{" "}
                         wall {x.shares === 1 ? "share" : "shares"}
                       </div>
-                      {!mine && !!x.monetised && (!!x.price || !!x.ads) && (
-                        <div className="rewards">
-                          <strong>Member rewards · Test</strong>
-                          <small>
-                            {!data.studio.enrolled
-                              ? "Enable test monetisation in Earnings to participate."
-                              : x.onWall || x.recognised
-                                ? "Eligible for future events through " +
-                                  [
-                                    x.onWall ? "wall sharing" : "",
-                                    x.recognised ? "helpful replies" : "",
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" and ") +
-                                  "."
-                                : "Share to your wall or contribute a reply marked helpful by the author. No reward for likes alone."}
-                          </small>
-                        </div>
-                      )}
-                      <details className="receipt">
-                        <summary>Post attribution</summary>
-                        <small>
-                          Original post ID · {x.id}
-                          <br />
-                          Published · {new Date(x.created).toISOString()}
-                          <br />
-                          Creator ID · {x.creator}
-                          <br />
-                          {x.receipt
-                            ? "SHA-256 record · " + x.receipt
-                            : "Earlier post · current profile name displayed"}
-                        </small>
-                        <p>
-                          This records publication in Kinseso. Ownership claims
-                          can be disputed.
-                        </p>
-                        <button
-                          type="button"
-                          className="pill"
-                          onClick={() => {
-                            const details = prompt(
-                              "Describe the ownership issue and provide a link to the original if available.",
-                            );
-                            if (details?.trim())
-                              void run(async () => {
-                                await api(path + "/copyright", { details });
-                              }, "Copyright report saved for manual review.");
-                          }}
-                        >
-                          Report copyright issue
-                        </button>
-                      </details>
-                      {x.link && (
-                        <a
-                          className="source"
-                          href={x.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <ExternalLink size={18} /> Open on{" "}
-                          {new URL(x.link).hostname}
-                        </a>
-                      )}
-                      {!!x.monetised && (
-                        <Support
-                          price={x.price}
-                          premium={x.premium}
-                          path={path}
-                          mine={mine}
-                          run={run}
-                          busy={busy}
-                        />
-                      )}
-                      {!!x.ads &&
-                        !mine &&
-                        data.studio.ad &&
-                        data.studio.ad.sponsor !== x.creator && (
-                          <Placement path={path} ad={data.studio.ad} />
-                        )}
-                      {x.shop && (
-                        <a
-                          className="source"
-                          href={x.shop}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => {
-                            if (!mine)
-                              void api(path + "/click", {}).catch(() => {});
-                          }}
-                        >
-                          <Store size={18} /> Support {x.name} ·{" "}
-                          {new URL(x.shop).hostname}
-                        </a>
-                      )}
                       <div className="row">
                         <button
                           className="pill"
@@ -896,6 +833,100 @@ export default function Community() {
                           ))}
                         </>
                       )}
+                      {!mine && !!x.monetised && (!!x.price || !!x.ads) && (
+                        <div className="rewards">
+                          <strong>Member rewards · Test</strong>
+                          <small>
+                            {!data.studio.enrolled
+                              ? "Enable test monetisation in Earnings to participate."
+                              : x.onWall || x.recognised
+                                ? "Eligible for future events through " +
+                                  [
+                                    x.onWall ? "wall sharing" : "",
+                                    x.recognised ? "helpful replies" : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" and ") +
+                                  "."
+                                : "Share to your wall or contribute a reply marked helpful by the author. No reward for likes alone."}
+                          </small>
+                        </div>
+                      )}
+                      <details className="receipt">
+                        <summary>Post attribution</summary>
+                        <small>
+                          Original post ID · {x.id}
+                          <br />
+                          Published · {new Date(x.created).toISOString()}
+                          <br />
+                          Creator ID · {x.creator}
+                          <br />
+                          {x.receipt
+                            ? "SHA-256 record · " + x.receipt
+                            : "Earlier post · current profile name displayed"}
+                        </small>
+                        <p>
+                          This records publication in Kinseso. Ownership claims
+                          can be disputed.
+                        </p>
+                        <button
+                          type="button"
+                          className="pill"
+                          onClick={() => {
+                            const details = prompt(
+                              "Describe the ownership issue and provide a link to the original if available.",
+                            );
+                            if (details?.trim())
+                              void run(async () => {
+                                await api(path + "/copyright", { details });
+                              }, "Copyright report saved for manual review.");
+                          }}
+                        >
+                          Report copyright issue
+                        </button>
+                      </details>
+                      {x.link && (
+                        <a
+                          className="source"
+                          href={x.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink size={18} /> Open on{" "}
+                          {new URL(x.link).hostname}
+                        </a>
+                      )}
+                      {!!x.monetised && (
+                        <Support
+                          price={x.price}
+                          premium={x.premium}
+                          path={path}
+                          mine={mine}
+                          run={run}
+                          busy={busy}
+                        />
+                      )}
+                      {x.shop && (
+                        <a
+                          className="source"
+                          href={x.shop}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => {
+                            if (!mine)
+                              void api(path + "/click", {}).catch(() => {});
+                          }}
+                        >
+                          <Store size={18} /> Support {x.name} ·{" "}
+                          {new URL(x.shop).hostname}
+                        </a>
+                      )}
+                      {!!x.ads &&
+                        !mine &&
+                        data.studio.ad &&
+                        data.studio.ad.sponsor !== x.creator && (
+                          <Placement key={data.studio.ad.id} path={path} ad={data.studio.ad} />
+                        )}
                     </article>
                   );
                 })}
@@ -955,7 +986,7 @@ export default function Community() {
                   <p>{profile.bio}</p>
                   {Object.entries(data.stats).map(([key, value]) => (
                     <div className="metric" key={key}>
-                      {key === "visitors" ? "Unique shop clickers" : key}
+                      {key === "shares" ? "Shares of my posts" : key === "sharedByMe" ? "Posts I shared" : key === "visitors" ? "Unique shop clickers" : key}
                       <b>{value || 0}</b>
                     </div>
                   ))}

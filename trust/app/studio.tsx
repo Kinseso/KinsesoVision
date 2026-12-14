@@ -9,12 +9,14 @@ import {
 } from "lucide-react";
 import { api } from "./site";
 export type Ad = { id: string; brand: string; copy: string; sponsor: string };
-type Kind = "share" | "engage" | "ad" | "unlock" | "tip" | "request";
+type Kind = "share" | "engage" | "ad" | "unlock" | "tip" | "request" | "reserve" | "release";
 export type StudioData = {
   enrolled: boolean;
   totals: { kind: Kind; net: number; gross: number; n: number }[];
   history: { kind: Kind; net: number; created: number }[];
-  campaigns: (Ad & { active: number; budget: number; spent: number })[];
+  stripe:boolean;
+  orders:{id:string;method:string;budget:number;brand:string;state:string;expires:number}[];
+  campaigns: (Ad & { method?:string; state?:string; active: number; budget: number; spent: number })[];
   ad: Ad | null;
 };
 export const money = (n: number) =>
@@ -28,7 +30,7 @@ const labels = {
   ad: "Original · sponsored reads",
   unlock: "Original · unlocks",
   tip: "Tips",
-  request: "Test payout requests",
+  request: "Test payout requests", reserve:"Reserved for adverts",release:"Unused ad funds returned",
 };
 export function Studio({
   s,
@@ -53,12 +55,79 @@ export function Studio({
   const sharing = !sharers ? 0 : helpers ? Math.floor(gross / 2) : pool;
   const engaged = helpers ? pool - sharing : 0;
   const balance = s.totals.reduce((sum, x) => sum + x.net, 0);
+  const [masked, mask] = useState(false);
+  const studio = useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(new URLSearchParams(location.search).get("view")==="earnings"){
+      select("Earnings");
+      requestAnimationFrame(()=>studio.current?.scrollIntoView({block:"start"}));
+    }
+  },[]);
+  const [method,pay]=useState("demo");
+  const [quote,review]=useState<{id:string;expires:number;units:number;budget:number;method:string;brand:string;copy:string}>();
+  const [status,report]=useState("");
+  const submitting=useRef(false);
+  function confirmOrder(id:string,units?:number){
+    if(submitting.current)return;
+    submitting.current=true;
+    void run(async()=>{
+      const result=await api("creators/studio/confirm",{id,units,simulate:"paid"});
+      if(result.url){window.location.assign(result.url);return;}
+      report("Test receipt "+id.slice(0,8)+" · "+result.state);
+      if(result.state==="active"){name("");body("");}
+      if(result.state!=="pending")review(undefined);
+    }).finally(()=>{submitting.current=false;});
+  }
+  useEffect(()=>{
+    const params=new URLSearchParams(location.search);
+    if(params.get("view")==="advertise"){
+      select("Advertise");
+      requestAnimationFrame(()=>studio.current?.scrollIntoView());
+      const id=params.get("receipt");
+      if(id && s.orders.some(x=>x.id===id && x.method==="stripe" && x.state==="pending")){
+        history.replaceState(null,"","?view=advertise");
+        confirmOrder(id);
+      }
+    }
+  },[]);
+  const latest = s.history.find(entry => entry.net > 0);
   const action = (path: string, args: object, msg: string) =>
     run(async () => {
       await api("creators/studio/" + path, args);
     }, msg);
   return (
-    <div className="studio">
+    <div className="studio" ref={studio} style={{scrollMarginTop: "min(170px, 32vh)"}}>
+      {view === "Feed" && (
+        <aside aria-label="My simulated earnings" style={{
+          position: "fixed", bottom: "max(12px, env(safe-area-inset-bottom))",
+          left: 12, zIndex: 30, display: "flex", alignItems: "center",
+          background: "#10344a", color: "white", borderRadius: 16,
+          boxShadow: "0 4px 18px #06233438", maxWidth: "calc(100vw - 24px)"
+        }}>
+          <button type="button" style={{background:"transparent",color:"white",padding:"10px 12px",textAlign:"left"}}
+            onClick={() => {
+              select("Earnings");
+              requestAnimationFrame(() => studio.current?.scrollIntoView({block:"start"}));
+            }}>
+            <Wallet size={20} aria-hidden="true" />
+            <span aria-live="polite" aria-atomic="true">
+              {!s.enrolled ? "Explore test earnings" : masked ? "Test earnings" : (
+                <>
+                  My test balance · {money(balance)}
+                  <span style={{display:"block",fontSize:12,color:"#92f2df"}}>
+                    {latest ? "Last credit · " + labels[latest.kind] + " +" + money(latest.net) : "No recent credits"}
+                  </span>
+                </>
+              )}
+            </span>
+          </button>
+          {s.enrolled && (
+            <button type="button" style={{padding:"10px",marginRight:6,fontSize:13,background:"#21506a",color:"white"}}
+              aria-label={masked ? "Show feed balance" : "Hide feed balance"}
+              onClick={() => mask(!masked)}>{masked ? "Show" : "Hide"}</button>
+          )}
+        </aside>
+      )}
       <div className="row">
         {[
           ["Feed", MessagesSquare],
@@ -100,6 +169,7 @@ export function Studio({
               Community earnings
             </h3>
             <p>
+              Your balance refreshes every 30 seconds while this tab is visible. Likes alone earn nothing.
               Share another member’s monetised post to your wall or write a
               reply the author marks helpful. Future eligible sponsored reads
               and premium unlocks fund the simulated rewards. No cash is
@@ -140,7 +210,7 @@ export function Studio({
               </button>
             </div>
             {(
-              ["share", "engage", "ad", "unlock", "tip", "request"] as Kind[]
+              ["share", "engage", "ad", "unlock", "tip", "request","reserve","release"] as Kind[]
             ).map((k) => (
               <div className="metric" key={k}>
                 {labels[k]}
@@ -290,15 +360,12 @@ export function Studio({
             className="panel"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(async () => {
-                await api("creators/studio/campaign", {
-                  brand,
-                  copy,
-                  budget: Math.round(amount * 100),
-                });
-                name("");
-                body("");
-              }, "Test campaign created. No charge was made.");
+              if(submitting.current || quote)return;
+              submitting.current=true;
+              void run(async()=>{
+                review(await api("creators/studio/quote",{method,brand,copy,budget:Math.round(amount*100),token:crypto.randomUUID()}));
+                report("");
+              }).finally(()=>{submitting.current=false;});
             }}
           >
             <h3>
@@ -309,7 +376,7 @@ export function Studio({
               Create a text placement for other members’ ad-enabled posts. Only
               use your own brand. This pilot uses test budgets.
             </p>
-            <label>
+            <fieldset disabled={!!quote || busy}>\n            <label>
               Brand
               <input
                 required
@@ -328,7 +395,7 @@ export function Studio({
               />
             </label>
             <label>
-              Test budget (£)
+              New campaign test budget (£)
               <input
                 type="number"
                 required
@@ -339,9 +406,26 @@ export function Studio({
                 onChange={(e) => budget(+e.target.value)}
               />
             </label>
-            <button disabled={busy} type="submit">
-              Start test campaign
-            </button>
+            <label>Funding method
+              <select value={method} onChange={e=>pay(e.target.value)}>
+                <option value="demo">Test budget</option>
+                <option value="earnings">Use my earnings</option>
+                <option value="crypto">Pay with crypto · simulated USDC</option>
+                <option disabled={!s.stripe} value="stripe">Stripe test card {s.stripe?"":"· setup needed"}</option>
+              </select>
+            </label>
+            {method==="earnings" && <p>Available {money(balance)} · After reservation {money(balance-Math.round(amount*100))}. Closing the campaign returns unused funds.</p>}
+            {method!=="earnings" && <p>Test credits only. Unspent credits expire when you close the campaign.</p>}
+            <button disabled={busy || (method==="earnings" && (!s.enrolled || balance<Math.round(amount*100)))} type="submit">Review test budget</button>
+            </fieldset>
+            {quote && <div className="sponsor">
+              <b>{quote.brand} · {money(quote.budget)} · {quote.method}</b>
+              {quote.method==="crypto" && <p>{(quote.units/1000000).toFixed(6)} simulated USDC · Base · £0 fee. Fictional rate of £0.80 per token. No wallet transfer.</p>}
+              <small>Confirm before {new Date(quote.expires).toLocaleTimeString()}</small>
+              <button type="button" disabled={busy} onClick={()=>confirmOrder(quote.id,quote.units)}>Confirm {money(quote.budget)} test budget</button>
+              <button type="button" disabled={busy} onClick={()=>review(undefined)}>Back to editing</button>
+            </div>}
+            <output role="status">{status}</output>
           </form>
           <section className="panel">
             <h3>Placement preview</h3>
@@ -354,6 +438,10 @@ export function Studio({
               Up to {Math.floor(Math.round(amount * 100) / 5)} eligible reads.
               Ads appear only to other members.
             </small>
+            <details><summary>Test receipts and pending quotes</summary>
+              {s.orders.map(o=><p key={o.id}>{o.brand} · {o.id.slice(0,8)} · {money(o.budget)} · {o.method} · {o.state}
+              {o.method==="stripe" && o.state==="pending" && <button disabled={busy} type="button" onClick={()=>confirmOrder(o.id)}>Check or resume test payment</button>}</p>)}
+            </details>
             <h4>My campaigns</h4>
             {!s.campaigns.length && <p>No campaigns yet.</p>}
             {s.campaigns.map((c) => (
@@ -361,10 +449,9 @@ export function Studio({
                 <b>{c.brand}</b>
                 <p>{c.copy}</p>
                 <small>
-                  {money(c.spent)} of {money(c.budget)} · {c.spent / 5} eligible
-                  reads
+                  {money(c.spent)} spent of {money(c.budget)} · {money(c.budget-c.spent)} remaining · {c.spent / 5} eligible {c.spent===5?"read":"reads"}
                 </small>
-                {c.budget - c.spent < 5 ? (
+                {c.state==="closed"?<strong>Closed · {c.method}</strong>:c.budget - c.spent < 5 ? (
                   <strong>Budget used</strong>
                 ) : (
                   <button
@@ -382,6 +469,7 @@ export function Studio({
                     {c.active ? "Pause" : "Resume"}
                   </button>
                 )}
+                {c.state==="active" && <button type="button" disabled={busy} onClick={()=>{if(confirm("Close this campaign? "+(c.method==="earnings"?money(c.budget-c.spent)+" will be returned.":"Unused test credits expire.")))void action("close",{id:c.id},"Campaign closed.");}}>Close campaign</button>}
               </div>
             ))}
           </section>
@@ -391,10 +479,12 @@ export function Studio({
   );
 }
 export function Placement({ ad, path }: { ad: Ad; path: string }) {
+  const [status, report] = useState("Keep this advert in view for 8 seconds.");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let mounted = true;
     let timer = 0,
       visible = false,
       version = 0,
@@ -402,19 +492,27 @@ export function Placement({ ad, path }: { ad: Ad; path: string }) {
     function sync() {
       clearTimeout(timer);
       const v = ++version;
-      if (!visible || document.hidden || done) return;
+      if (done || !mounted) return;
+      if (!visible || document.hidden) {
+        report("Keep this advert in view for 8 seconds.");
+        return;
+      }
+      report("Checking this test advert…");
       const args = { campaign: ad.id };
       void api(path + "/start", args)
         .then(() => {
           if (v !== version) return;
+          report("Keep this advert visible for 8 seconds to check eligibility.");
           timer = window.setTimeout(() => {
             if (v === version && !document.hidden && visible) {
               done = true;
-              void api(path + "/read", args).catch(() => {});
+              void api(path + "/read", args).then(result=>{
+                if (mounted) report(result.credited ? "Eligible test read recorded." : "No new read counted. This view may already have been recorded or may be ineligible.");
+              }).catch(()=>{if(mounted) {done=false; report("Could not confirm this read. Scroll away and back to retry.");}});
             }
           }, 8200);
         })
-        .catch(() => {});
+        .catch(() => {if(mounted && v===version) report("Unable to start the test read. Scroll away and back to retry.");});
     }
     const watch = new IntersectionObserver(
       ([entry]) => {
@@ -426,6 +524,7 @@ export function Placement({ ad, path }: { ad: Ad; path: string }) {
     watch.observe(el);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      mounted=false;
       version++;
       clearTimeout(timer);
       watch.disconnect();
@@ -437,6 +536,7 @@ export function Placement({ ad, path }: { ad: Ad; path: string }) {
       <small>ADVERTISEMENT · TEST</small>
       <b>{ad.brand}</b>
       <p>{ad.copy}</p>
+      <small role="status">{status}</small>
     </div>
   );
 }
@@ -456,6 +556,22 @@ export function Support({
   busy: boolean;
 }) {
   const [tip, set] = useState(200);
+  const [phase, change] = useState<"ready"|"confirm"|"retry"|"sent"|"duplicate">("ready");
+  const sending = useRef(false);
+  const token = useRef("");
+  function send(){
+    if(sending.current || busy) return;
+    sending.current=true;
+    void run(async()=>{
+      try {
+        const result=await api(path+"/tip",{amount:tip,token:token.current});
+        change(result.credited?"sent":"duplicate");
+      } catch(error) {
+        change("retry");
+        throw error;
+      }
+    }).finally(()=>{sending.current=false;});
+  }
   return (
     <div className="support">
       {price > 0 && (
@@ -483,7 +599,7 @@ export function Support({
       {!mine && (
         <div className="row">
           <select
-            aria-label="Test tip"
+            aria-label="Test tip" disabled={busy || phase!=="ready"}
             value={tip}
             onChange={(e) => set(+e.target.value)}
           >
@@ -493,21 +609,16 @@ export function Support({
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="pill"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await api(path + "/tip", {
-                  amount: tip,
-                  token: crypto.randomUUID(),
-                });
-              }, "Test tip sent. No charge.")
-            }
-          >
-            Send test tip
-          </button>
+          {phase==="ready" ? <button type="button" className="pill" disabled={busy}
+            onClick={()=>{token.current=crypto.randomUUID();change("confirm");}}>Send test tip</button> :
+            phase==="confirm" || phase==="retry" ? <>
+              <span>{phase==="retry"?"Status unknown. Retry the same tip.":"No real payment."}</span>
+              <button type="button" disabled={busy} onClick={send}>{phase==="retry"?"Retry":"Confirm"} {money(tip)} test tip</button>
+              {phase==="confirm" && <button type="button" disabled={busy} onClick={()=>change("ready")}>Cancel</button>}
+            </> : <>
+              <span role="status">{phase==="sent"?money(tip)+" test tip sent.":"No additional tip recorded."}</span>
+              <button type="button" disabled={busy} onClick={()=>change("ready")}>Tip again</button>
+            </>}
         </div>
       )}
     </div>

@@ -803,3 +803,126 @@ test("Sponsor accounting conserves every penny and excludes sponsor, viewer and 
     assert.equal(event.net + sum + row.reserve + row.platform, event.gross);
   }
 });
+
+test("Friend requests protect both participants and stay independent of follows",async()=>{
+  const profile=async user=>{
+    await call("creators/profile",{name:user},user);
+    return (await call("creators",undefined,user)).profile.id;
+  };
+  const a="NorthFriend",b="SouthFriend",c="OtherFriend";
+  const x=await profile(a),y=await profile(b);
+  await profile(c);
+  const act=(who,peer,action,status=200)=>call("creators/friends",{peer,action},who,status);
+  const list=async who=>(await call("creators",undefined,who)).friends;
+  await act(a,x,"send",400);
+  await act(a,y,"send");
+  await act(a,y,"send",409);
+  await act(b,x,"send",409);
+  await act(a,y,"accept",409);
+  await act(c,x,"accept",409);
+  assert.equal((await list(c)).length,0);
+  await act(b,x,"decline");
+  await act(a,y,"send");
+  await act(a,y,"cancel");
+  await act(b,x,"send");
+  await act(a,y,"accept");
+  for(const user of [a,b]){
+    assert.equal((await list(user))[0].accepted,1);
+    assert.equal((await call("creators",undefined,user)).stats.followers,0);
+  }
+  await act(a,y,"remove");
+  assert.equal((await list(b)).length,0);
+});
+
+test("21N wall sharing applies only to future eligible reads and tip retries are safe",async()=>{
+  const [author,member,viewer,sponsor]=["PilotWriter","PilotMember","PilotReader","PilotBrand"];
+  for(const user of [author,member,viewer,sponsor]){
+    await call("creators/profile",{name:user},user);
+    if(user!==viewer) await call("creators/studio/join",{},user);
+  }
+  const {id}=await call("creators/posts",{caption:"Independent wall sharing verification 21N",topic:"Technology",original:true,ads:true},author);
+  const p="creators/posts/"+id;
+  const {id:campaign}=await call("creators/studio/campaign",{brand:"Cloud demo",copy:"Trial placement",budget:90},sponsor);
+  const state=user=>call("creators",undefined,user);
+  const credit=async(user,kind)=>(await state(user)).studio.totals.find(t=>t.kind===kind)?.net??0;
+  async function read(user){
+    await call(p+"/start",{campaign},user);
+    db.prepare("UPDATE impressions SET started=? WHERE campaign=?").run(Date.now()-9000,campaign);
+    return (await call(p+"/read",{campaign},user)).credited;
+  }
+  assert.equal(await read(member),true);
+  await call(p+"/wall",{},member);
+  assert.equal((await state(member)).stats.sharedByMe,1);
+  assert.equal((await state(member)).stats.shares,0);
+  assert.equal((await state(author)).stats.shares,1);
+  assert.equal(await read(member),false);
+  assert.equal(await credit(member,"share"),0);
+  assert.equal(await read(viewer),true);
+  assert.equal(await credit(member,"share"),3);
+  assert.equal(await credit(author,"ad"),2);
+  assert.equal((await state(sponsor)).studio.campaigns.find(c=>c.id===campaign).spent,10);
+  const tip={amount:200,token:crypto.randomUUID()};
+  for(const expected of [true,false]) assert.equal((await call(p+"/tip",tip,viewer)).credited,expected);
+  assert.equal(await credit(author,"tip"),160);
+});
+
+test("Campaign earnings reservation, payout isolation, 5p spend, release and repeat actions",async()=>{
+ const user="SponsorTrial",other="CreatorTrial",guest="GuestTrial";
+ for(const u of [user,other,guest]){
+   await call("creators/profile",{name:u},u);
+   await call("creators/studio/join",{},u);
+ }
+ const studio=(a,d,status=200,u=user)=>call("creators/studio/"+a,d,u,status);
+ const balance=async()=> (await call("creators",undefined,user)).studio.totals.reduce((s,x)=>s+x.net,0);
+ const draft={token:crypto.randomUUID(),method:"earnings",budget:90,brand:"Studio",copy:"Test campaign"};
+ const {id}=await studio("quote",draft);
+ await studio("confirm",{id},409);
+ await studio("confirm",{id},404,other);
+ const post=await call("creators/posts",{caption:"First test reservation project",original:true,topic:"Design"},user);
+ await call("creators/posts/"+post.id+"/tip",{token:crypto.randomUUID(),amount:400},other);
+ assert.equal(await balance(),320);
+ for(let i=0;i<2;i++)await studio("confirm",{id});
+ assert.equal(await balance(),230);
+ const space=await call("creators/posts",{caption:"Another test placement for refunds",original:true,topic:"Arts",ads:true},other);
+ const p="creators/posts/"+space.id;
+ await call(p+"/start",{campaign:id},guest);
+ db.prepare("UPDATE impressions SET started=? WHERE campaign=?").run(Date.now()-9000,id);
+ await call(p+"/read",{campaign:id},guest);
+ for(let i=0;i<2;i++)await studio("close",{id});
+ assert.equal(await balance(),315);
+ await studio("toggle",{id,active:true},404);
+ await studio("payout",{});
+ assert.equal(await balance(),0);
+ const next=await studio("quote",{...draft,token:crypto.randomUUID()});
+ await studio("confirm",{id:next.id},409);
+});
+test("Test USDC checkout rejects partial, failed, expired and repeated credits",async()=>{
+ const u="SponsorTrial";
+ for(const state of ["failed","partial","expired","pending","active"]){
+   const o=await call("creators/studio/quote",{method:"crypto",brand:"Crypto pilot",copy:"Test stablecoin",budget:90,token:crypto.randomUUID()},u);
+   assert.equal(o.units,1125000);
+   if(state==="expired")db.prepare("UPDATE ad_orders SET expires=0 WHERE id=?").run(o.id);
+   for(let i=0;i<2;i++){
+     const r=await call("creators/studio/confirm",{id:o.id,simulate:["failed","pending"].includes(state)?state:"paid",units:state==="partial"?2:o.units},u);
+     assert.equal(r.state,state);
+   }
+   assert.equal(db.prepare("SELECT count(*) AS n FROM campaigns WHERE id=?").get(o.id).n,state==="active"?1:0);
+ }
+});
+test("Stripe test checkout rejects live responses, amount changes and duplicate activations",async()=>{
+ const user="SponsorTrial",path="creators/studio/",data={token:crypto.randomUUID(),method:"stripe",budget:90,brand:"Provider",copy:"Preview"};
+ await call(path+"quote",data,user,409);
+ const before=global.fetch;
+ env.STRIPE_KEY="sk_test_mock";
+ try{
+  const {id}=await call(path+"quote",data,user);
+  const receipt={id:"cs_test_mock",livemode:false,client_reference_id:id,mode:"payment",currency:"gbp",amount_total:90,status:"complete",payment_status:"paid"};
+  global.fetch=async(url,init)=>{assert.ok(url.startsWith("https://api.stripe.com/v1/checkout/sessions"));return Response.json(init.method==="POST"?{...receipt,url:"https://checkout.stripe.com/test"}:receipt)};
+  assert.equal((await call(path+"confirm",{id},user)).url,"https://checkout.stripe.com/test");
+  receipt.livemode=true;await call(path+"confirm",{id},user,409);
+  receipt.livemode=false;receipt.amount_total=10;await call(path+"confirm",{id},user,409);
+  receipt.amount_total=90;
+  for(let i=0;i<2;i++)assert.equal((await call(path+"confirm",{id},user)).state,"active");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM campaigns WHERE id=?").get(id).n,1);
+ }finally{global.fetch=before;delete env.STRIPE_KEY}
+});

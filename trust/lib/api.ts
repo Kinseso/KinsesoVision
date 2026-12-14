@@ -272,15 +272,100 @@ export async function handle(r: Request, e: Env) {
         fail(403, "Join the creator community first");
       }
       const me = actor!.id;
+      await q("CREATE TABLE IF NOT EXISTS friendships (lo TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, hi TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(lo,hi))").run();
+      if (post && id === "friends") {
+        const peer = uuid.parse(data.peer);
+        if (peer === me || !(await q("SELECT id FROM creators WHERE id=?",peer).first()))
+          fail(400,"Choose another member");
+        const [lo,hi] = [me,peer].sort();
+        const action = z.enum(["send","accept","decline","cancel","remove"]).parse(data.action);
+        const statement = action === "send"
+          ? q("INSERT OR IGNORE INTO friendships(lo,hi,sender) VALUES(?,?,?)",lo,hi,me)
+          : action === "accept"
+          ? q("UPDATE friendships SET accepted=1 WHERE lo=? AND hi=? AND sender=? AND accepted=0",lo,hi,peer)
+          : action === "remove"
+          ? q("DELETE FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi)
+          : q("DELETE FROM friendships WHERE lo=? AND hi=? AND accepted=0 AND sender=?",lo,hi,action==="cancel"?me:peer);
+        if (!(await statement.run()).meta.changes) fail(409,"Friend request changed. Refresh and try again.");
+        return json(true);
+      }
       const enrolled = !!(await q(
         "SELECT creator FROM partners WHERE creator=?",
         me,
       ).first());
+      await q("CREATE TABLE IF NOT EXISTS ad_orders(id TEXT PRIMARY KEY, owner TEXT NOT NULL, method TEXT NOT NULL, budget INTEGER NOT NULL, brand TEXT NOT NULL, copy TEXT NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL, session TEXT UNIQUE)").run();
       const pennies = z.number().int().min(50).max(10000);
       if (id === "studio" && post) {
         if (a === "join") {
           await q("INSERT OR IGNORE INTO partners VALUES(?,?)", me, now).run();
           return json(true);
+        }
+        if(a==="quote"){
+          const key=uuid.parse(data.token);
+          const method=z.enum(["earnings","crypto","stripe","demo"]).parse(data.method);
+          const budget=pennies.multipleOf(5).parse(data.budget);
+          const brand=text(50).parse(data.brand),copy=text(180).parse(data.copy);
+          const expires=now+600000;
+          if(method==="stripe" && !e.STRIPE_KEY?.startsWith("sk_test_")) fail(409,"Stripe test mode is not configured");
+          await q("INSERT OR IGNORE INTO ad_orders VALUES(?,?,?,?,?,?,?,'pending',NULL)",key,me,method,budget,brand,copy,expires).run();
+          const order=await q("SELECT * FROM ad_orders WHERE id=? AND owner=?",key,me).first<Row>();
+          if(!order || order.method!==method || order.budget!==budget || order.brand!==brand || order.copy!==copy) fail(409,"Create a fresh quote");
+          return json({...order,units:method==="crypto"?budget*12500:null});
+        }
+        if(a==="confirm" || a==="close"){
+          const key=uuid.parse(data.id);
+          const o=(await q("SELECT * FROM ad_orders WHERE id=? AND owner=?",key,me).first<Row>()) || fail(404,"Order missing");
+          if(a==="close"){
+            if(o.state==="closed")return json({state:"closed"});
+            if(o.state!=="active")fail(409,"No active campaign");
+            const remaining=o.budget-Number((await q("SELECT coalesce(sum(gross),0) AS spent FROM sandbox_ledger WHERE campaign=?",key).first())?.spent);
+            const updates=[q("UPDATE campaigns SET active=0 WHERE id=? AND sponsor=?",key,me),q("UPDATE ad_orders SET state='closed' WHERE id=?",key)];
+            if(o.method==="earnings" && remaining>0)updates.push(q("INSERT INTO sandbox_ledger VALUES(?,?,?,'release','','',0,?,?)","release-"+key,me,me,remaining,now));
+            await e.DB.batch(updates);
+            return json({state:"closed",released:o.method==="earnings"?remaining:0});
+          }
+          if(o.state!=="pending")return json({state:o.state,id:key});
+          const finish=async(state:string)=>{
+            await q("UPDATE ad_orders SET state=? WHERE id=?",state,key).run();
+            return json({state});
+          };
+          if(o.expires<=now && !o.session)return finish("expired");
+          if(o.method==="crypto"){
+            const outcome=z.enum(["paid","partial","failed","pending"]).parse(data.simulate);
+            if(outcome==="pending")return json({state:"pending"});
+            if(outcome!=="paid" || data.units!==o.budget*12500)return finish(outcome==="failed"?"failed":"partial");
+          }
+          if(o.method==="stripe"){
+            if(!e.STRIPE_KEY?.startsWith("sk_test_"))fail(409,"Stripe test credentials missing");
+            const headers={Authorization:"Bearer "+e.STRIPE_KEY};
+            const endpoint="https://api.stripe.com/v1/checkout/sessions";
+            if(!o.session){
+              const back=url.origin+"/trust/creators?view=advertise";
+              const res=await fetch(endpoint,{method:"POST",headers:{...headers,"Idempotency-Key":"ads-"+key},body:new URLSearchParams({
+                mode:"payment",client_reference_id:key,"line_items[0][price_data][currency]":"gbp","line_items[0][price_data][unit_amount]":String(o.budget),
+                "line_items[0][price_data][product_data][name]":"Kinseso test campaign","line_items[0][quantity]":"1",success_url:back+"&receipt="+key,cancel_url:back
+              }),signal:AbortSignal.timeout(5000)});
+              if(!res.ok)fail(409,"Stripe test checkout unavailable");
+              const receipt=await res.json();
+              if(receipt.livemode!==false || !/^cs_test_/.test(receipt.id) || !receipt.url?.startsWith("https://checkout.stripe.com/"))fail(409,"Invalid test checkout");
+              await q("UPDATE ad_orders SET session=? WHERE id=?",receipt.id,key).run();
+              return json({url:receipt.url});
+            }
+            const response=await fetch(endpoint+"/"+encodeURIComponent(o.session),{headers,signal:AbortSignal.timeout(5000)});
+            if(!response.ok)fail(409,"Could not verify test payment");
+            const check=await response.json();
+            if(check.livemode!==false || check.id!==o.session || check.client_reference_id!==key || check.currency!=="gbp" || check.amount_total!==o.budget || check.mode!=="payment")fail(409,"Test receipt mismatch");
+            if(check.status==="expired")return finish("expired");
+            if(check.payment_status!=="paid" || check.status!=="complete")return json({state:"pending",url:check.url?.startsWith("https://checkout.stripe.com/")?check.url:undefined});
+          }
+          const batch=[q("INSERT INTO campaigns VALUES(?,?,?,?,?,1,?)",key,me,o.brand,o.copy,o.budget,now),q("UPDATE ad_orders SET state='active' WHERE id=?",key)];
+          if(o.method==="earnings"){
+            const balance=await q("SELECT coalesce(sum(net),0) AS total FROM sandbox_ledger WHERE recipient=?",me).first<Row>();
+            if(!enrolled || Number(balance?.total)<o.budget)fail(409,"Insufficient available test earnings");
+            batch.push(q("INSERT INTO sandbox_ledger VALUES(?,?,?,'reserve','','',0,?,?)","reserve-"+key,me,me,-o.budget,now));
+          }
+          await e.DB.batch(batch);
+          return json({id:key,state:"active"});
         }
         if (a === "campaign") {
           const campaign = uid();
@@ -297,7 +382,7 @@ export async function handle(r: Request, e: Env) {
         }
         if (a === "toggle") {
           const result = await q(
-            "UPDATE campaigns SET active=? WHERE id=? AND sponsor=?",
+            "UPDATE campaigns SET active=? WHERE id=? AND sponsor=? AND id NOT IN (SELECT id FROM ad_orders WHERE state='closed')",
             z.boolean().parse(data.active) ? 1 : 0,
             uuid.parse(data.id),
             me,
@@ -344,7 +429,8 @@ export async function handle(r: Request, e: Env) {
           wallId,
         ).all();
         const stats = await q(
-          `SELECT (SELECT count(*) FROM wall_shares s JOIN posts original ON original.id=s.post WHERE original.creator=?) AS shares,(SELECT count(*) FROM follows WHERE target=?) AS followers, count(distinct p.id) AS published,sum(CASE WHEN r.kind='like' THEN 1 ELSE 0 END) AS likes,count(distinct CASE WHEN r.kind='click' THEN r.creator END) AS visitors FROM posts p LEFT JOIN reactions r ON r.post=p.id WHERE p.creator=?`,
+          `SELECT (SELECT count(*) FROM wall_shares WHERE wall=?) AS sharedByMe,(SELECT count(*) FROM wall_shares s JOIN posts original ON original.id=s.post WHERE original.creator=?) AS shares,(SELECT count(*) FROM follows WHERE target=?) AS followers, count(distinct p.id) AS published,sum(CASE WHEN r.kind='like' THEN 1 ELSE 0 END) AS likes,count(distinct CASE WHEN r.kind='click' THEN r.creator END) AS visitors FROM posts p LEFT JOIN reactions r ON r.post=p.id WHERE p.creator=?`,
+          me,
           me,
           me,
           me,
@@ -358,14 +444,19 @@ export async function handle(r: Request, e: Env) {
           me,
         ).all();
         const campaigns = await q(
-          `SELECT c.id,c.brand,c.copy,c.budget,c.active,c.sponsor,coalesce(sum(l.gross),0) AS spent FROM campaigns c LEFT JOIN sandbox_ledger l ON l.campaign=c.id WHERE c.sponsor=? GROUP BY c.id ORDER BY c.created DESC LIMIT 50`,
+          `SELECT c.id,c.brand,c.copy,c.budget,c.active,c.sponsor,o.method,o.state,coalesce(sum(l.gross),0) AS spent FROM campaigns c LEFT JOIN ad_orders o ON o.id=c.id LEFT JOIN sandbox_ledger l ON l.campaign=c.id WHERE c.sponsor=? GROUP BY c.id ORDER BY c.created DESC LIMIT 50`,
           me,
         ).all();
         const ad = await q(
           `SELECT c.id,c.brand,c.copy,c.sponsor FROM campaigns c WHERE c.active=1 AND c.sponsor<>? AND c.budget>=5+coalesce((SELECT sum(gross) FROM sandbox_ledger WHERE campaign=c.id),0) ORDER BY random() LIMIT 1`,
           me,
         ).first();
+        const friends = await q(
+          "SELECT c.id,c.name,f.sender,f.accepted FROM friendships f JOIN creators c ON c.id=CASE WHEN f.lo=? THEN f.hi ELSE f.lo END WHERE f.lo=? OR f.hi=? ORDER BY f.accepted,c.name",
+          me,me,me
+        ).all();
         return json({
+          friends: friends.results,
           profile: actor,
           wall,
           directory: directory.results,
@@ -376,6 +467,8 @@ export async function handle(r: Request, e: Env) {
             history: history.results,
             totals: totals.results,
             campaigns: campaigns.results,
+            stripe: !!e.STRIPE_KEY?.startsWith("sk_test_"),
+            orders:(await q("SELECT id,method,budget,brand,CASE WHEN expires<? AND session IS NULL AND state='pending' THEN 'expired' ELSE state END AS state,expires FROM ad_orders WHERE owner=? ORDER BY rowid DESC LIMIT 20",now,me).all()).results,
             ad: ad ?? null,
           },
         });
@@ -1259,7 +1352,7 @@ export async function handle(r: Request, e: Env) {
           method: "POST",
           headers: {
             Authorization: "Bearer " + e.STRIPE_KEY,
-            "Idempotency-Key": r.headers.get("idempotency-key") || uid(),
+            "Idempotency-Key": await hash(t+"|"+id+"|"+(r.headers.get("idempotency-key") || uid())),
           },
           body,
         },
