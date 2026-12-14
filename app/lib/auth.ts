@@ -2,10 +2,39 @@ import {allowAttempt} from "./accountLimits"
 import { AuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { prisma } from "@/lib/prisma"
-import {createHash} from "node:crypto"
+import {createHash,createHmac,timingSafeEqual} from "node:crypto"
 import bcrypt from "bcrypt"
 
 const version=(s:string)=>createHash("sha256").update(s).digest("hex")
+function staffKey(id:string){
+ const secret=process.env.VERCEL_ENV==="preview"?process.env.TRUST_PREVIEW_SECRET:process.env.NEXTAUTH_SECRET
+ if(!secret)return null
+ const ref=createHmac("sha256",secret).update("support:user:"+id).digest("hex").slice(0,32)
+ if(!(process.env.SUPPORT_STAFF_IDS||"").split(",").some(x=>x.trim()===ref))return null
+ const key=JSON.parse(process.env.SUPPORT_TOTP_KEYS||"{}")[ref]
+ if(typeof key!=="string"||!/^[A-Z2-7]{32}$/.test(key))throw Error("Staff configuration unavailable")
+ return {ref,key}
+}
+export function matchingStep(key:string,code:string,time:number){
+ if(!/^[0-9]{6}$/.test(code))return null
+ const bits=Array.from(key,c=>"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5,"0")).join("")
+ const bytes=Buffer.from(bits.match(/.{8}/g)!.map(x=>parseInt(x,2)))
+ const current=Math.floor(time/30000)
+ for(const step of [current,current-1,current+1]){
+  const counter=Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(step))
+  const mac=createHmac("sha1",bytes).update(counter).digest()
+  const expected=String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0")
+  if(timingSafeEqual(Buffer.from(expected),Buffer.from(code)))return step
+ }
+ return null
+}
+async function consumeStep(ref:string,step:number){
+ await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS "StaffSteps" (ref text PRIMARY KEY, step bigint NOT NULL)`
+ const rows=await prisma.$queryRaw<{ref:string}[]>`INSERT INTO "StaffSteps" (ref,step) VALUES (${ref},${step})
+ ON CONFLICT (ref) DO UPDATE SET step=EXCLUDED.step WHERE "StaffSteps".step<EXCLUDED.step RETURNING ref`
+ return rows.length===1
+}
 export const authOptions: AuthOptions = {
 
   providers: [
@@ -16,7 +45,7 @@ export const authOptions: AuthOptions = {
 
       credentials: {
         email: {},
-        password: {}
+        password: {}, otp: {}
       },
 
       async authorize(credentials,req) {
@@ -48,7 +77,13 @@ export const authOptions: AuthOptions = {
           return null
         }
 
+        const staff=staffKey(user.id)
+        if(staff){
+          const step=matchingStep(staff.key,String(credentials.otp||""),Date.now())
+          if(step===null||!await consumeStep(staff.ref,step))return null
+        }
         return {
+          staffStamp:staff?version(staff.ref+staff.key):null,
           id: user.id,
           email: user.email,
           name: user.name, credentialVersion:version(user.password)
@@ -70,14 +105,20 @@ export const authOptions: AuthOptions = {
 
   callbacks: {
     async jwt({token,user}){
-      if(user)token.version=(user as any).credentialVersion
+      if(user){
+        token.version=(user as any).credentialVersion
+        token.staffStamp=(user as any).staffStamp
+        token.staffUntil=Date.now()+1800000
+      }
       else if(token.sub){
+        const staff=staffKey(token.sub)
+        if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>Date.now()):!!token.staffStamp)return null as any
         const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
       }
       return token
     },
-    async session({session,token}) { if(session.user && token.sub) Object.assign(session.user,{id:token.sub}); return session } },
+    async session({session,token}) { if(session.user && token.sub) Object.assign(session.user,{id:token.sub,staffVerified:!!token.staffStamp&&Number(token.staffUntil)>Date.now()}); return session } },
   secret: process.env.VERCEL_ENV==="preview" ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 
 }

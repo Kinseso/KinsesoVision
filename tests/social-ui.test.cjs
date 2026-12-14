@@ -173,7 +173,8 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
    if(sql.includes("UPDATE"))Object.assign(rows.find(x=>x.id===args[2]),{messages:JSON.parse(args[0]),closed:args[1]})
   }
  })}
- const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/support/answers":require("../app/support/answers.ts")})
+ let staffVerified=false
+ const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/support/answers":require("../app/support/answers.ts")})
  const ask=(body,origin="https://test.invalid",cookie="")=>route[body?"POST":"GET"](new NextRequest("https://test.invalid/api/v1/support",{method:body?"POST":"GET",headers:{origin,cookie,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}))
  try{
  const body={nonce:crypto.randomUUID(),text:"Order issue",staff:true,close:true}
@@ -185,6 +186,8 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
  assert.deepEqual((await (await ask()).json()).tickets,[])
  uid="agent"
  process.env.SUPPORT_STAFF_IDS=(await (await ask()).json()).ref
+ assert.equal((await ask()).status,403)
+ staffVerified=true
  const a=await (await ask({...body,id:rows[0].id,text:"Resolved"})).json()
  assert.ok(a.staff&&a.tickets[0].closed)
  uid="customer"

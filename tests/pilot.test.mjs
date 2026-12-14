@@ -182,6 +182,10 @@ test("API journey with real WebM bytes", async (t) => {
     assert.equal((await call("uploads/init", input)).id, x.id);
     assert.equal((await call("evidence")).length, 1);
   });
+  await t.test("reject oversized clips and changed retry lengths",async()=>{
+    await call("uploads/init",{...input,sequence:98,bytes:4000001},"a",400)
+    await call("uploads/init",{...input,bytes:input.bytes+1},"a",409)
+  })
   await t.test("corrupted checksum quarantined", async () => {
     const y = await upload({ ...input, sequence: 2, sha256: "0".repeat(64) });
     assert.equal(y.status, "Quarantined");

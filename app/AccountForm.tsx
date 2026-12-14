@@ -70,7 +70,7 @@ export default function AccountForm({register,recovery=false}: {register: boolea
         }
       }
       {
-        const result = await signIn("credentials",{email,password,redirect:false});
+        const result = await signIn("credentials",{email,password,otp:String(fields.get("otp")||""),redirect:false});
         if (!result?.ok || result.error) {
           if(result?.error==="LoginBusy")return setError("Too many attempts. Wait 15 minutes before trying again.")
           if(!result || result.error!=="CredentialsSignin")return setError("Sign-in is temporarily unavailable. Please try later or contact Account support.")
@@ -108,6 +108,10 @@ export default function AccountForm({register,recovery=false}: {register: boolea
           {tooLong ? "Password exceeds 72 bytes. Please shorten it." : "Use at least 12 characters."}
         </p>}
       </div>
+      {!register&&<details><summary>Staff sign-in</summary>
+        <label>Authenticator code<input className={inputStyle} name="otp" autoComplete="one-time-code" inputMode="numeric" maxLength={6}/></label>
+        <small>Staff sessions last 30 minutes.</small>
+      </details>}
       {register && <div>
         <PasswordField label="Confirm password" value={confirmation} change={setConfirmation} register confirm invalid={!!confirmation && mismatch}/>
         <p id="confirmation-hint" aria-live="polite" className={"mt-1 text-sm "+(mismatch?"text-rose-300":"text-emerald-300")}>

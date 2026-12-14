@@ -60,6 +60,7 @@ export default function Capture({
   }
   async function upload({ capture, motion, data }: Segment) {
     const key = secret.current;
+    if(data.size>4000000)throw Error("Clip exceeds 4 MB. Keep the local copy.")
     const sha256 = await digest(await data.arrayBuffer());
     const x = await api("uploads/init", {
       device,
@@ -80,7 +81,7 @@ export default function Capture({
           "x-device": key,
         },
       });
-      if (!res.ok) throw Error("Clip upload failed");
+      if (!res.ok) throw Error(res.status===409?"Storage full. Export and clear unneeded clips or contact support.":"Clip upload failed");
       const out = await api("uploads/" + x.id + "/complete", { key });
       if (!out.verified) throw Error("Integrity check failed");
     }
@@ -108,7 +109,7 @@ export default function Capture({
     } catch (e: any) {
       show("Unconfirmed • " + e.message + " • Retry when connected.");
       if (
-        e.message.includes("Storage full") ||
+        e.message.includes("Storage full") || e.message.includes("exceeds 4 MB") ||
         e.message.includes("Pair device")
       )
         stop.current(true);
@@ -218,11 +219,11 @@ export default function Capture({
             const file = await f.getFile(),
               capture = Number(f.name.slice(4, 17));
             if (
-              file.size > 8000000 ||
+              file.size > 4000000 ||
               file.size === 0 ||
               capture > Date.now() + 5000
             )
-              throw Error("Invalid bridge segment");
+              throw Error("Invalid bridge segment. Use WebM clips up to 4 MB.");
             const item = {
               data: new Blob([await file.arrayBuffer()], {
                 type: "video/webm",

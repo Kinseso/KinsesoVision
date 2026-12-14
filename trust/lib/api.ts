@@ -1129,7 +1129,7 @@ export async function handle(r: Request, e: Env) {
           .object({
             device: uuid,
             sequence: z.number().int().nonnegative(),
-            bytes: z.number().int().positive().max(8000000),
+            bytes: z.number().int().positive().max(4000000),
             sha256: z.string().regex(/^[a-f0-9]{64}$/),
             capture: z.number().positive(),
             motion: z.number().min(0).max(1).optional(),
@@ -1144,7 +1144,7 @@ export async function handle(r: Request, e: Env) {
         ).first<string>("id");
         if (old) {
           const x = await need(k, old);
-          if (x.sha256 !== b.sha256) fail(409, "Sequence conflict");
+          if (x.sha256 !== b.sha256 || x.bytes !== b.bytes) fail(409, "Sequence conflict");
           if (x.status === "Pending" && x.expires <= now)
             return json(
               await edit(k, x, { ticket: token(), expires: now + 900000 }),
@@ -1155,7 +1155,7 @@ export async function handle(r: Request, e: Env) {
           "SELECT sum(json_extract(body,'$.bytes')) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
           t,
         ).first<number>("total");
-        if (Number(used) + b.bytes > 250000000) fail(409, "Storage full");
+        if (Number(used) + b.bytes > 32000000) fail(409, "Storage full");
         return json(
           await add(k, {
             ...b,
@@ -1180,6 +1180,7 @@ export async function handle(r: Request, e: Env) {
         )
           fail(400, "Upload mismatch");
         const buf = await r.arrayBuffer();
+        if (buf.byteLength !== x.bytes) fail(400, "Upload mismatch");
         if (buf.byteLength < 4 || new DataView(buf).getUint32(0) !== 0x1a45dfa3)
           fail(400, "WebM required");
         await e.BUCKET.put(key, buf, { onlyIf: { etagDoesNotMatch: "*" } });

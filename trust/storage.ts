@@ -42,8 +42,9 @@ export async function preview(r:Request){
     async delete(key:string){await tx.$executeRaw`DELETE FROM "TrustPilot" WHERE key=${key} AND key <> 'metadata'`},
     async put(key:string,input:ArrayBuffer|string,_options?:unknown){
      const bytes=typeof input==="string"?Buffer.from(input):Buffer.from(input)
+     if(await read(key))return
      const [usage]=await tx.$queryRaw<{used:number}[]>`SELECT COALESCE(sum(octet_length(bytes)),0)::int AS used FROM "TrustPilot"`
-     if(bytes.length>4000000||usage.used+bytes.length>32000000)throw Error("Preview storage limit")
+     if(bytes.length>4000000||usage.used+bytes.length>32000000)throw {status:409,message:"Storage full. Export and clear unneeded clips or contact support."}
      await tx.$executeRaw`INSERT INTO "TrustPilot"(key,bytes) VALUES(${key},${bytes}) ON CONFLICT DO NOTHING`
     },
     async get(key:string){

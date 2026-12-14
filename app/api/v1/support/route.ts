@@ -24,7 +24,12 @@ async function handle(req:NextRequest){
  const staffKeys=(process.env.SUPPORT_STAFF_IDS||"").split(",").map(x=>x.trim()).filter(x=>/^[a-f0-9]{32}$/.test(x))
  const ref=uid?owner.slice(0,32):""
  const staff=!!ref&&staffKeys.includes(ref)
- const ready=staffKeys.length>0
+ if(staff&&(session?.user as {staffVerified?:boolean})?.staffVerified!==true)return fail("Sign in again using your staff authenticator.",403)
+ let ready=false
+ try{
+  const keys=JSON.parse(process.env.SUPPORT_TOTP_KEYS||"{}")
+  ready=staffKeys.some(key=>typeof keys[key]==="string"&&/^[A-Z2-7]{32}$/.test(keys[key]))
+ }catch{ready=false}
  const offset=staff?Math.min(100000,Math.max(0,parseInt(req.nextUrl.searchParams.get("offset")||"0",10)||0)):0
  if(post&&Number(req.headers.get("content-length"))>8000)return fail("Message too long.",413)
  const action=post?await req.json().catch(()=>null):null

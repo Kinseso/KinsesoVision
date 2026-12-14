@@ -73,6 +73,10 @@ test("Sign-in distinguishes throttling and outages while keeping invalid account
  let allowed=false,row
  const prisma={user:{findFirst:async()=>row}}
  new Function("exports","require","console",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>allowed}:k==="@/lib/prisma"?{prisma}:require(k),{error:()=>{}})
+ const seed="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+ assert.equal(api.matchingStep(seed,"287082",59000),1)
+ assert.equal(api.matchingStep(seed,"287082",150000),null)
+ assert.equal(api.matchingStep(seed,"invalid",59000),null)
  const login=()=>api.authOptions.providers[0].options.authorize(credentials,{headers:{}})
  await assert.rejects(login(),/LoginBusy/)
  allowed=true
@@ -83,4 +87,24 @@ test("Sign-in distinguishes throttling and outages while keeping invalid account
  assert.equal(await login(),null)
  prisma.user.findFirst=async()=>{throw Error("private database details")}
  await assert.rejects(login(),/^Error: LoginUnavailable$/)
+})
+test("Staff login requires a fresh code and expires the elevated session",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/lib/auth.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ const api={},secret="sample",id="agent",crypto=require("node:crypto")
+ const ref=crypto.createHmac("sha256",secret).update("support:user:"+id).digest("hex").slice(0,32)
+ const env={NEXTAUTH_SECRET:secret,SUPPORT_STAFF_IDS:ref,SUPPORT_TOTP_KEYS:JSON.stringify({[ref]:"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})}
+ let now=59000,used=false
+ const row={id,password:await require("bcrypt").hash("example",4)}
+ const prisma={user:{findFirst:async()=>row,findUnique:async()=>row},$executeRaw:async()=>{},$queryRaw:async()=>{if(used)return [];used=true;return [{ref}]}}
+ new Function("exports","require","process","Date",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
+ const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
+ assert.equal(await login(""),null)
+ const user=await login("287082")
+ assert.equal(user.id,id)
+ assert.equal(await login("287082"),null)
+ const jwt=api.authOptions.callbacks.jwt
+ const token=await jwt({user,token:{sub:id}})
+ assert.ok(await jwt({token}))
+ now+=1800000
+ assert.equal(await jwt({token}),null)
 })
