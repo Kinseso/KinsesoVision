@@ -1,5 +1,5 @@
 import {getServerSession} from "next-auth"
-import {authOptions} from "@/app/lib/auth"
+import {authOptions,invite,enrolled} from "@/app/lib/auth"
 import {prisma} from "@/lib/prisma"
 import {createHmac,randomUUID} from "node:crypto"
 import {NextRequest,NextResponse} from "next/server"
@@ -23,12 +23,18 @@ async function handle(req:NextRequest){
  const owner=hash(uid?"support:user:"+uid:"support:guest:"+guest)
  const staffKeys=(process.env.SUPPORT_STAFF_IDS||"").split(",").map(x=>x.trim()).filter(x=>/^[a-f0-9]{32}$/.test(x))
  const ref=uid?owner.slice(0,32):""
+ if(process.env.SUPPORT_INVITE){
+  try{
+   const item=invite()
+   if(item&&await enrolled(item))staffKeys.push(item.ref)
+  }catch{return fail("Support unavailable.",503)}
+ }
  const staff=!!ref&&staffKeys.includes(ref)
  if(staff&&(session?.user as {staffVerified?:boolean})?.staffVerified!==true)return fail("Sign in again using your staff authenticator.",403)
  let ready=false
  try{
   const keys=JSON.parse(process.env.SUPPORT_TOTP_KEYS||"{}")
-  ready=staffKeys.some(key=>typeof keys[key]==="string"&&/^[A-Z2-7]{32}$/.test(keys[key]))
+  ready=staffKeys.some(key=>key===invite?.()?.ref||typeof keys[key]==="string"&&/^[A-Z2-7]{32}$/.test(keys[key]))
  }catch{ready=false}
  const offset=staff?Math.min(100000,Math.max(0,parseInt(req.nextUrl.searchParams.get("offset")||"0",10)||0)):0
  if(post&&Number(req.headers.get("content-length"))>8000)return fail("Message too long.",413)

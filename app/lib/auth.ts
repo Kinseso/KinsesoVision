@@ -6,10 +6,35 @@ import {createHash,createHmac,timingSafeEqual} from "node:crypto"
 import bcrypt from "bcrypt"
 
 const version=(s:string)=>createHash("sha256").update(s).digest("hex")
-function staffKey(id:string){
+export function invite(){
+ const raw=process.env.SUPPORT_INVITE
+ if(!raw)return null
+ const {ref,key}=JSON.parse(raw)
+ if(!/^[0-9a-f]{32}$/.test(ref)||!/^[A-Z2-7]{32}$/.test(key))throw Error("Invalid invite")
+ return {ref:String(ref),key:String(key)}
+}
+export async function enrolled(item:{ref:string,key:string}){
+ await prisma.$executeRaw`CREATE TABLE IF NOT EXISTS "StaffEnrolment" (ref text PRIMARY KEY, stamp text NOT NULL)`
+ const rows=await prisma.$queryRaw<{stamp:string}[]>`SELECT stamp FROM "StaffEnrolment" WHERE ref=${item.ref}`
+ if(rows.length&&rows[0].stamp!==version(item.ref+item.key))throw Error("Staff key mismatch")
+ return rows.length>0
+}
+export async function activate(item:{ref:string,key:string},otp:string){
+ const step=matchingStep(item.key,otp,Date.now())
+ if(step===null||!await consumeStep(item.ref,step))return false
+ const stamp=version(item.ref+item.key)
+ return (await prisma.$executeRaw`INSERT INTO "StaffEnrolment"(ref,stamp) VALUES(${item.ref},${stamp}) ON CONFLICT DO NOTHING`)===1
+}
+export function reference(id:string){
  const secret=process.env.VERCEL_ENV==="preview"?process.env.TRUST_PREVIEW_SECRET:process.env.NEXTAUTH_SECRET
  if(!secret)return null
- const ref=createHmac("sha256",secret).update("support:user:"+id).digest("hex").slice(0,32)
+ return createHmac("sha256",secret).update("support:user:"+id).digest("hex").slice(0,32)
+}
+async function staffKey(id:string){
+ const ref=reference(id)
+ if(!ref)return null
+ const item=invite()
+ if(item?.ref===ref&&await enrolled(item))return item
  if(!(process.env.SUPPORT_STAFF_IDS||"").split(",").some(x=>x.trim()===ref))return null
  const key=JSON.parse(process.env.SUPPORT_TOTP_KEYS||"{}")[ref]
  if(typeof key!=="string"||!/^[A-Z2-7]{32}$/.test(key))throw Error("Staff configuration unavailable")
@@ -77,7 +102,7 @@ export const authOptions: AuthOptions = {
           return null
         }
 
-        const staff=staffKey(user.id)
+        const staff=await staffKey(user.id)
         if(staff){
           const step=matchingStep(staff.key,String(credentials.otp||""),Date.now())
           if(step===null||!await consumeStep(staff.ref,step))return null
@@ -111,7 +136,7 @@ export const authOptions: AuthOptions = {
         token.staffUntil=Date.now()+1800000
       }
       else if(token.sub){
-        const staff=staffKey(token.sub)
+        const staff=await staffKey(token.sub)
         if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>Date.now()):!!token.staffStamp)return null as any
         const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
@@ -119,7 +144,7 @@ export const authOptions: AuthOptions = {
       return token
     },
     async session({session,token}) { if(session.user && token.sub){
-      const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?staffKey(token.sub):null
+      const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?await staffKey(token.sub):null
       const staffVerified=!!staff&&token.staffStamp===version(staff.ref+staff.key)
       const adminVerified=staffVerified&&!!staff&&!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===staff.ref)
       Object.assign(session.user,{id:token.sub,staffVerified,adminVerified})

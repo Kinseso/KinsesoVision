@@ -131,3 +131,43 @@ test("Support refuses stale resolutions and staff replies from customer sessions
  assert.equal((await reply(20)).status,403)
  assert.equal(writes,1)
 })
+test("Invited staff retain normal access until confirmation, then need a new OTP",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/lib/auth.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ const api={},env={NEXTAUTH_SECRET:"demo"}
+ let now=59000,stamp,used=false
+ const row={id:"agent",password:await require("bcrypt").hash("example",4)}
+ const prisma={user:{findFirst:async()=>row,findUnique:async()=>row},
+ $executeRaw:async(sql,ref,value)=>{if(sql[0].startsWith("INSERT"))stamp=value;return 1},
+ $queryRaw:async sql=>{if(sql[0].startsWith("SELECT"))return stamp?[{stamp}]:[]
+ if(used)return [];used=true;return [{}]}}
+ new Function("exports","require","process","Date",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
+ const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
+ env.SUPPORT_INVITE=JSON.stringify({ref:api.reference(row.id),key:"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
+ const user=await login("")
+ const token=await api.authOptions.callbacks.jwt({user,token:{sub:row.id}})
+ assert.equal(user.staffStamp,null)
+ assert.equal(await api.activate(api.invite(),"111111"),false)
+ assert.equal(await api.activate(api.invite(),"287082"),true)
+ assert.equal(await api.authOptions.callbacks.jwt({token}),null)
+ assert.equal(await login(""),null)
+ assert.equal(await login("287082"),null)
+ now=60000;used=false
+ assert.ok((await login("359152")).staffStamp)
+})
+test("Only invited account with current password can see setup key before enrolment",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/api/v1/staff-setup/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ let id="other",active=false
+ const api={},origin="https://test.invalid",password=await require("bcrypt").hash("sample",4)
+ const mocks={"next-auth":{getServerSession:async()=>({user:{id}})},"@/app/lib/auth":{invite:()=>({ref:"agent",key:"test"}),reference:x=>x,enrolled:async()=>active},"@/app/lib/accountLimits":{allowAttempt:async()=>true},"@/lib/prisma":{prisma:{user:{findUnique:async()=>({password,email:"user@example.invalid"})}}}}
+ new Function("exports","require","process",code)(api,k=>mocks[k]||require(k),{env:{ACCOUNT_ORIGIN:origin}})
+ const start=(password="sample",source=origin)=>api.POST(new Request(origin,{method:"POST",headers:{origin:source,"content-type":"application/json"},body:JSON.stringify({action:"start",password})}))
+ assert.equal((await start()).status,403)
+ id="agent"
+ assert.equal((await start("sample","https://other.invalid")).status,403)
+ assert.equal((await start("wrong")).status,403)
+ const ok=await start()
+ assert.match(ok.headers.get("cache-control"),/no-store/)
+ assert.equal((await ok.json()).key,"test")
+ active=true
+ assert.equal((await start()).status,409)
+})
