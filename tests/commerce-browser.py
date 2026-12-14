@@ -1,5 +1,5 @@
 """Exercises public planning tools with synthetic inputs and no server writes."""
-import csv, os, secrets, subprocess, sys, time
+import json, csv, os, secrets, subprocess, sys, time
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright
 
@@ -56,6 +56,25 @@ try:
         button("Review plan").click()
         estimate=download("Download estimate")
         assert "83.50" in estimate and "108 cm" in estimate and "Sand" in estimate
+        main.get_by_text("Save or reopen a plan",exact=True).click()
+        saved=download("Save plan file")
+        plan=json.loads(saved)
+        assert set(plan)=={"format","lines"} and len(plan["lines"])==2
+        assert all(set(line)=={"id","qty","option"} for line in plan["lines"])
+        def upload(raw):
+            label("Open plan file").set_input_files({"name":"plan.json","mimeType":"application/json","buffer":raw.encode()})
+        upload('{"format":"kinseso-plan-v1","lines":[]}')
+        main.get_by_role("alert").wait_for()
+        assert download("Download estimate")==estimate
+        upload(saved)
+        button("Discard preview").click()
+        label("Spending limit (£)").fill("85")
+        main.get_by_text("Compare example network fees",exact=True).click()
+        main.get_by_text("£0.50 over budget after fees",exact=True).wait_for()
+        label("BTC fee (£)").fill("1001")
+        main.get_by_role("alert").wait_for()
+        label("BTC fee (£)").fill("0.01")
+        main.get_by_text("£1.49 remaining after fees",exact=True).wait_for()
         def review():
             main.get_by_text("Crypto payment simulator",exact=False).click()
             button("Review simulated quote").click()
@@ -70,6 +89,17 @@ try:
         assert not button("Confirm simulation").count()
         check()
         go("/marketplace")
+        main.get_by_role("button",name="My plan").click()
+        main.get_by_text("Save or reopen a plan",exact=True).click()
+        upload(saved)
+        button("Use imported choices").click()
+        assert download("Download estimate")==estimate
+        main.locator('select[aria-label^="Quantity for jacket"]').select_option("2")
+        upload(saved)
+        button("Replace current selections").click()
+        assert download("Download estimate")==estimate
+        button("Clear selections").click()
+        button("Browse the catalogue").click()
         label("Category").select_option("Services")
         button("Add to plan").first.click()
         button("Review plan").click()

@@ -71,6 +71,21 @@ try:
   assert paid.request.delete(url+'/api/v1/arrival-id/consents/'+grant['id'],headers={'origin':url}).ok
   assert post(paid,'gateway/partner-preview',request).status==403
   print("ArrivalID recipient scope, financial field rejection, account isolation and withdrawal passed.")
+  import uuid
+  order=str(uuid.uuid4())
+  assert post(paid,'shop/order',{'token':order,'lines':[{'id':'express','qty':1,'option':'Morning'}],'total':499}).ok
+  assert post(free,'shop/quote',{'id':order}).status in (403,404)
+  assert post(paid,'shop/quote',{'id':order},origin="https://example.invalid").status==403
+  shopping=paid.new_page()
+  shopping.set_default_timeout(12000)
+  assert shopping.goto(url+"/orders").ok
+  shopping.get_by_role("button",name="Compare BTC and ETH").click()
+  shopping.get_by_text("0.00008911 BTC",exact=True).wait_for()
+  assert shopping.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  shopping.close()
+  assert post(paid,'shop/cancel',{'id':order}).ok
+  assert post(paid,'shop/quote',{'id':order}).status==409
+  print("Signed-in order comparison, origin, price, isolation and cancellation passed.")
   paper=paid.new_page()
   paper.set_default_timeout(14000)
   assert paper.goto(url+"/crypto").ok

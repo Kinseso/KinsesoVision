@@ -1280,3 +1280,19 @@ test("partner rehearsal isolates recipient and account and cannot claim travel a
  await call("arrival-id/consents/"+g.id,undefined,user,200,"DELETE")
  await call("gateway/partner-preview",payload,user,403)
 })
+
+test("trial quote checks ownership, rejects supplied totals and leaves the order untouched",async()=>{
+ const token=crypto.randomUUID(),buyer="quoteBuyer"
+ await call("shop/order",{token,lines:[{id:"express",qty:1,option:"Morning"}],total:499},buyer)
+ const before=await call("shop",undefined,buyer)
+ await call("shop/quote",{id:token},"quoteOther",404)
+ await call("shop/quote",{id:token,total:1},buyer,400)
+ const now=Date.now()
+ const result=await call("shop/quote",{id:token},buyer)
+ assert.equal(result.simulation,true)
+ assert.ok(result.expires>=now+120000&&result.expires<=Date.now()+120000)
+ assert.deepEqual(result.rows.map(row=>[row.coin,row.cost]),[["BTC",499],["ETH",499]])
+ assert.deepEqual(await call("shop",undefined,buyer),before)
+ await call("shop/cancel",{id:token},buyer)
+ await call("shop/quote",{id:token},buyer,409)
+})
