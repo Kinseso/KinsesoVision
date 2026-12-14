@@ -3,6 +3,8 @@ import {useEffect,useRef,useState} from "react"
 import {Clapperboard,Download,ImagePlus,Plus,Check,Music} from "lucide-react"
 import {references,blank,scene,looks,ratios,duration,projectSchema,subtitles,type Project,type Scene} from "../../lib/creative/project"
 import {download,loadVisual,movie,paint,seek,type Asset} from "../render"
+import Backup from "./Backup"
+import type {LocalMedia} from "../../lib/creative/backup"
 import styles from "../studio.module.css"
 
 const presets=[
@@ -15,7 +17,8 @@ function template(n:number):Project{
  return {...blank(),name,scenes:[{...scene(title),caption},scene(detail,"Plum"),scene(close,"Forest")]}
 }
 export default function Editor(){
- const [p,set]=useState(()=>template(0)),[i,choose]=useState(0),[media,library]=useState<Asset[]>([])
+ const [p,set]=useState(()=>template(0)),[i,choose]=useState(0),[media,library]=useState<(Asset & LocalMedia)[]>([])
+ const [session,newSession]=useState(0)
  const [note,say]=useState(""),[out,exported]=useState(""),[progress,report]=useState<number>()
  const [preview,ready]=useState<Scene>(),[rights,confirm]=useState(false)
  const canvas=useRef<HTMLCanvasElement>(null),abort=useRef<AbortController|null>(null),urls=useRef(new Set<string>())
@@ -51,7 +54,7 @@ export default function Editor(){
   if(file.size>12000000||!file.size||!types.includes(file.type)){say("Choose a supported file up to 12 MB.");return}
   const id=crypto.randomUUID(),local=URL.createObjectURL(file)
   urls.current.add(local)
-  library(old=>[...old,{id,local,mime:file.type,generated:false}])
+  library(old=>[...old,{id,local,file,mime:file.type,generated:false}])
   if(audio==="music")update({...p,music:id},true)
   else if(audio==="voice")edit({voice:id})
   else edit({media:id,trim:0})
@@ -63,9 +66,18 @@ export default function Editor(){
   for(const item of unused)if(item.local){URL.revokeObjectURL(item.local);urls.current.delete(item.local)}
   library(old=>old.filter(a=>!unused.includes(a)))
  },[p,media])
+ function restore(next:Project,files:LocalMedia[]){
+  const restored:(Asset & LocalMedia)[]=[]
+  try{
+   for(const {id,file} of files)restored.push({id,file,mime:file.type,generated:false,local:URL.createObjectURL(file)})
+  }catch(error){restored.forEach(a=>URL.revokeObjectURL(a.local!));throw error}
+  urls.current.forEach(url=>URL.revokeObjectURL(url))
+  urls.current.clear();restored.forEach(a=>urls.current.add(a.local!))
+  library(restored);choose(0);ready(undefined);update(next,true)
+ }
  function reset(next:Project){
   if(!window.confirm("Replace your current timeline and remove its local media?"))return
-  urls.current.forEach(url=>URL.revokeObjectURL(url));urls.current.clear();library([]);choose(0);update(next,true)
+  newSession(n=>n+1);restore(next,[])
  }
  async function render(){
   if(!canvas.current||!approved||!rights||busy)return
@@ -92,6 +104,7 @@ export default function Editor(){
     <label className={styles.drop}><Music size={16}/>Background music<input disabled={!rights} type="file" accept="audio/mpeg,audio/wav" onChange={e=>{select(e.target.files?.[0],"music");e.target.value=""}}/></label>
     {music&&<><audio controls src={music.local}/><button onClick={()=>update({...p,music:null},true)}>Remove soundtrack</button></>}
     <p>Clips are muted. Music loops across the timeline. Narration stops at the end of each scene. Files up to 12 MB each.</p>
+    <Backup key={session} project={p} assets={media} rights={rights} restore={restore}/>
     <button onClick={()=>download(new Blob([JSON.stringify({...p,music:null,scenes:p.scenes.map(x=>({...x,media:null,voice:null,trim:0,approved:false}))})],{type:"application/json"}),"storyboard.json")}>Save storyboard</button>
     <label>Open storyboard<input type="file" accept=".json" onChange={async e=>{
       const f=e.target.files?.[0];e.target.value=""

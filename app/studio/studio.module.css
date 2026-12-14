@@ -35,3 +35,9 @@
 .studio article{display:grid;gap:8px}
 @media(max-width:950px){.grid{grid-template-columns:1fr 1.5fr}.grid>fieldset{grid-column:1/-1;grid-template-columns:1fr 1fr}}
 @media(max-width:680px){.grid,.grid>fieldset{grid-template-columns:100%}.studio input,.studio textarea,.studio select{font-size:16px}.stack{grid-template-columns:100%}.stage canvas{max-height:43vh}}
+
+.studio .backup{border:1px solid #35586a;border-radius:12px;padding:12px;background:#0d1626}
+.backup summary{cursor:pointer;font-weight:650;color:#84efd7;min-height:30px}
+.studio .backup>*+*{margin-top:10px}
+.studio .backup button,.studio .backup output{display:block;width:100%;white-space:normal}
+.backup summary:focus-visible{outline:2px solid #84efd7;outline-offset:4px}
