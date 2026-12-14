@@ -16,6 +16,8 @@ export default function AccountMenu() {
       <a href="/trust/creators?view=friends">Friends</a>
       <a href="/trust/creators?view=earnings">Earnings</a>
       <a href="/trust/app/settings">Settings</a>
+      <a href="/orders">My orders</a>
+      <a href="/trust/app/billing">Payments</a>
       <button className="text-left" onClick={()=>void signOut({callbackUrl:"/login"})}>Sign out</button>
     </div>
   </details>;

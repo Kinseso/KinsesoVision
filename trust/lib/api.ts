@@ -154,6 +154,17 @@ export async function handle(r: Request, e: Env) {
         fail(403, "Invalid signature");
       const event = JSON.parse(raw),
         o = event.data.object;
+      if(o?.metadata?.purpose==="marketplace"){
+        if(event.livemode!==false || o.livemode!==false || o.mode!=="payment" ||
+           !["checkout.session.completed","checkout.session.expired"].includes(event.type))return json(false)
+        t=str.parse(o.client_reference_id)
+        const order=await need("shop_orders",uuid.parse(o.metadata.order))
+        if(order.session!==o.id || order.total!==o.amount_total || o.currency!=="gbp" || order.status!=="Awaiting test payment")return json(false)
+        const expired=event.type==="checkout.session.expired" && o.status==="expired" && o.payment_status==="unpaid"
+        if(!expired && !(event.type==="checkout.session.completed" && o.status==="complete" && o.payment_status==="paid"))return json(false)
+        await edit("shop_orders",order,{status:expired?"Expired":"Test paid",checkout:null,event:str.parse(event.id)})
+        return json({received:true})
+      }
       if (
         event.livemode ||
         event.type !== "checkout.session.completed" ||
@@ -203,6 +214,7 @@ export async function handle(r: Request, e: Env) {
     )
       fail(400, "Invalid request");
     if(k==="shop"){
+      if(get && id==="options")return json({stripe:!!e.STRIPE_KEY?.startsWith("sk_test_")&&!!e.STRIPE_SECRET})
       if(get && !id)return json({orders:await list("shop_orders"),saved:(await read("shop_saved","me"))?.items||[]})
       if(post && id==="save"){
         const items=z.array(z.string().refine(v=>catalog.some(p=>p.id===v))).max(catalog.length).parse(data.items)
@@ -221,9 +233,35 @@ export async function handle(r: Request, e: Env) {
         }
         return json(await add("shop_orders",{...order,status:"Submitted",currency:"GBP",simulation:true},token))
       }
+      if(post && id==="checkout"){
+        if(!e.STRIPE_KEY?.startsWith("sk_test_")||!e.STRIPE_SECRET)fail(409,"Stripe test setup required")
+        const order=await need("shop_orders",uuid.parse(data.id))
+        if(order.status==="Awaiting test payment")return json({url:order.checkout})
+        if(order.status!=="Submitted"||!order.simulation||calculate(order.items).total!==order.total)fail(409,"Order unavailable")
+        const back=url.origin+"/orders"
+        const body=new URLSearchParams({
+          mode:"payment","payment_method_types[0]":"card",client_reference_id:t,
+          "metadata[purpose]":"marketplace","metadata[order]":order.id,
+          "line_items[0][price_data][currency]":"gbp",
+          "line_items[0][price_data][unit_amount]":String(order.total),
+          "line_items[0][price_data][product_data][name]":"Kinseso trial order "+order.id.slice(0,8),
+          "line_items[0][quantity]":"1",success_url:back,cancel_url:back
+        })
+        const response=await fetch("https://api.stripe.com/v1/checkout/sessions",{
+          method:"POST",signal:AbortSignal.timeout(7000),body,
+          headers:{Authorization:"Bearer "+e.STRIPE_KEY,"Idempotency-Key":await hash("marketplace|"+t+"|"+order.id)}
+        })
+        if(!response.ok)fail(409,"Test checkout unavailable")
+        const session=await response.json() as Row
+        if(session.livemode!==false||!/^cs_test_[a-zA-Z0-9]+$/.test(session.id)||session.amount_total!==order.total||
+          session.currency!=="gbp"||session.client_reference_id!==t||!session.url?.startsWith("https://checkout.stripe.com/"))fail(409,"Checkout verification failed")
+        await edit("shop_orders",order,{session:session.id,checkout:session.url,status:"Awaiting test payment"})
+        return json({url:session.url})
+      }
       if(post && id==="cancel"){
         const order=await need("shop_orders",uuid.parse(data.id))
         if(order.status==="Cancelled")return json(order)
+        if(order.status!=="Submitted")fail(409,"Checkout already started")
         return json(await edit("shop_orders",order,{status:"Cancelled"}))
       }
       fail(404,"Unknown shop action")

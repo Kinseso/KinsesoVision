@@ -76,3 +76,11 @@ body {
 .kv-guide ol{list-style:decimal;padding-left:22px}
 @media(max-width:1020px){.kv-top nav{display:none}}
 @media print{.kv-top,.suite button,.suite input,.kv-guide{display:none}.suite,.suite *{background:white!important;color:black!important}}
+.suite .cards article label{margin:9px 0}
+.suite article .primary{margin-top:auto}
+.suite .story{max-width:74ch;margin:24px auto;font-size:18px}
+.suite .story p{margin:1.3em 0}
+@media print{.suite article input,.suite article select{display:block;border:0;width:100%}.suite .cards{display:block}.suite article{break-inside:avoid}}
+@media screen{.print-cover{display:none}}
+@media print{.suite article label{display:block}.suite article input{display:block!important;max-width:100%}}
+.kv-dir button{min-height:44px;text-decoration:underline}

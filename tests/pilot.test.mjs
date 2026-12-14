@@ -978,3 +978,33 @@ test("Shop validates quotes, scopes records and replays order references",async(
  await call("shop/cancel",{id:token},"other",404)
  assert.equal((await call("shop/cancel",{id:token},"buyer")).status,"Cancelled")
 })
+test("Marketplace checkout verifies tenant, total, signed settlement and replay",async()=>{
+ const before=global.fetch,id=crypto.randomUUID(),owner="shopper"
+ const session={id:"cs_test_123",url:"https://checkout.stripe.com/c/pay/test",client_reference_id:owner,amount_total:499,currency:"gbp",livemode:false,mode:"payment",metadata:{purpose:"marketplace",order:id}}
+ await call("shop/order",{token:id,lines:[{id:"express",option:"Morning",qty:1}],total:499},owner)
+ await call("shop/checkout",{id},owner,409)
+ let requests=0
+ try{
+ env.STRIPE_KEY="sk_test_mock"
+ global.fetch=async(url,opts)=>{
+  requests++
+  assert.equal(opts.body.get("line_items[0][price_data][unit_amount]"),"499")
+  return Response.json({...session,livemode:requests===1})
+ }
+ await call("shop/checkout",{id},"stranger",404)
+ await call("shop/checkout",{id},owner,409)
+ for(let i=0;i<2;i++)assert.equal((await call("shop/checkout",{id},owner)).url,session.url)
+ assert.equal(requests,2)
+ await call("shop/cancel",{id},owner,409)
+ async function notify(change){
+ const event={id:"evt_shop",livemode:false,type:"checkout.session.completed",data:{object:{...session,payment_status:"paid",status:"complete",...change}}}
+ const t=Math.floor(Date.now()/1000)
+ const h=createHmac("sha256",env.STRIPE_SECRET).update(t+"."+JSON.stringify(event)).digest("hex")
+ return call("webhooks/billing",event,"",200,"POST",{"stripe-signature":"t="+t+",v1="+h})
+ }
+ for(const change of [{amount_total:1},{id:"other"},{currency:"usd"},{payment_status:"unpaid"},{livemode:true}])assert.equal(await notify(change),false)
+ assert.equal((await notify({})).received,true)
+ assert.equal(await notify({}),false)
+ assert.equal((await call("shop",undefined,owner)).orders[0].status,"Test paid")
+ }finally{global.fetch=before;delete env.STRIPE_KEY}
+})

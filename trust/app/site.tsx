@@ -139,7 +139,7 @@ function Logo() {
 function PilotLink({className}:{className:string}){
   const {status}=useSession();
   if(status==="loading") return null;
-  return status==="authenticated" ? <a className={className} href="/trust/app">Open app</a> :
+  return status==="authenticated" ? <a className={className} href="/trust/app/dashboard">Open dashboard</a> :
     <a className={className} href="/register">Start pilot</a>;
 }
 function Home() {
@@ -220,6 +220,7 @@ function Home() {
   );
 }
 function Info({ path }: { path: string }) {
+  const {status}=useSession();
   const [msg, set] = useState(""),
     [step, next] = useState(0);
   const f = features.find((x) => x.path === path),
@@ -311,7 +312,7 @@ function Info({ path }: { path: string }) {
           </button>
         </section>
       )}
-      {path === "contact" ? (
+      {path==="contact" && status!=="authenticated" ? (status==="loading"?<p>Checking account…</p>:<a className="btn" href="/login">Sign in to submit a test enquiry</a>) : path === "contact" ? (
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -320,7 +321,7 @@ function Info({ path }: { path: string }) {
                 "contact",
                 Object.fromEntries(new FormData(e.currentTarget)),
               );
-              set("Enquiry saved.");
+              set("Test enquiry saved in the pilot. No email has been sent.");
             } catch (e: any) {
               set(e.message);
             }
@@ -334,7 +335,7 @@ function Info({ path }: { path: string }) {
             Message
             <textarea name="message" required maxLength={300} />
           </label>
-          <button type="submit">Send enquiry</button>
+          <button type="submit">Save test enquiry</button>
         </form>
       ) : path === "register" ? (
         <button

@@ -51,3 +51,25 @@ test("Placement waits for visibility, cancels a hidden read and displays the ser
     delete global.document;delete global.window;delete global.IntersectionObserver;
   }
 });
+test("Quotes keep cover categories separate and total instalments including fees",()=>{
+ let kind="Car"
+ const info={"CarAmode":"monthly","CarAInitial payment (£)":"80","CarAPayments left":"11","CarAEach payment (£)":"45","CarAOther fees (£)":"3.50","CarBAnnual premium (£)":"540"}
+ const Page=load("app/(sectors)/insurance/page.tsx",{react:{useState:x=>[x==="Car"?kind:typeof x==="object"?info:x,()=>{}]}}).default
+ const html=()=>renderToStaticMarkup(React.createElement(Page))
+ assert.match(html(),/£578.50/)
+ assert.match(html(),/£540.00/)
+ info["CarAPayments left"]="13"
+ assert.doesNotMatch(html(),/£578.50/)
+ kind="Van"
+ assert.doesNotMatch(html(),/£540.00/)
+})
+test("Local web search returns directory aliases and article content",()=>{
+ let query="renewal"
+ const directory=load("app/Directory.tsx",{})
+ const Search=load("app/Tools.tsx",{react:{useState:x=>[x===""?query:x,()=>{}]},"./Directory":directory,"./articles":load("app/articles.ts",{})}).Search
+ const html=()=>renderToStaticMarkup(React.createElement(Search))
+ assert.match(html(),/href="\/insurance"/)
+ assert.match(html(),/href="\/blog\/compare-cover"/)
+ query="camera gps"
+ assert.match(html(),/href="\/trust\/app\/live"/)
+})

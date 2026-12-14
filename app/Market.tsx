@@ -22,6 +22,7 @@ export default function Market({initial=""}:{initial?:string}){
 function Shop({user,initial}:{user?:string;initial:string}){
  const [category,filter]=useState(initial==="Orders"?"":initial),[term,search]=useState(""),[sort,orderBy]=useState("featured"),[tab,show]=useState(initial==="Orders"?"Orders":"Browse")
  const [lines,set]=useState<Line[]>([]),[saved,save]=useState<string[]>([]),[orders,history]=useState<Order[]>([]),[notice,say]=useState(""),[busy,lock]=useState(false),[ready,enable]=useState(false)
+ const [stripe,configure]=useState(false)
  const key="kv.shop."+user,token=useRef(""),working=useRef(false)
  const [opts,choose]=useState<Record<string,string>>({})
  const total=lines.length?calculate(lines).total:0
@@ -31,6 +32,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
  useEffect(()=>{
   if(!user)return
   try{const b=JSON.parse(sessionStorage.getItem(key)||"null");if(b){calculate(b.lines);set(b.lines);token.current=b.token}}catch{}
+  void shop("/options").then(x=>configure(x.stripe)).catch(()=>configure(false))
   void load().catch(()=>say("Could not load your account. Refresh to retry."))
  },[user])
  function change(items:Line[]){
@@ -77,16 +79,21 @@ function Shop({user,initial}:{user?:string;initial:string}){
  <b>{catalog.find(p=>p.id===l.id)?.name} · {l.option}</b>
  <select disabled={busy} aria-label={"Quantity for "+l.id+" "+l.option} value={l.qty} onChange={e=>change(lines.map(x=>x===l?{...x,qty:Number(e.target.value)}:x))}>{Array.from({length:10},(_,i)=><option key={i}>{i+1}</option>)}</select>
  {money(calculate([l]).total)}<button disabled={busy} onClick={()=>change(lines.filter(x=>x!==l))}>Remove</button></div>)}
- <p>No extra test fees. Cancel any trial order from Orders.</p>
+ <p>No extra test fees. Cancel submitted orders before starting a test payment.</p>
  <button className="primary" disabled={!lines.length||busy||!ready} onClick={()=>void run(async()=>{
  const receipt=await shop("/order",{lines,total,token:token.current})
  change([]);show("Orders");say("Trial order saved · "+receipt.id.slice(0,8));await load()
  })}>Place test order · {money(total)}</button></article>}
  {tab==="Orders"&&<><h2>My latest test orders</h2>
  {ready&&!orders.length&&<p>No test orders yet.</p>}
+ {ready&&<p>{stripe?"Use Stripe test cards only. Checkout locks cancellation until expiry. Reopen Orders to refresh confirmation.":"Stripe test checkout needs provider configuration. Trial orders remain available."}</p>}
  {orders.map(o=><article key={o.id}><small>{new Date(o.created).toLocaleString()} · {o.id.slice(0,8)}</small>
  <h2>{o.status} · {money(o.total)}</h2>
  {o.items.map(l=><p key={l.id+l.option}>{l.qty} × {l.name} · {l.option} · {money(l.price*l.qty)}</p>)}
+ {stripe&&["Submitted","Awaiting test payment"].includes(o.status)&&<button className="primary" disabled={busy} onClick={()=>void run(async()=>{
+ const session=await shop("/checkout",{id:o.id})
+ location.assign(session.url)
+ })}>{o.status==="Submitted"?"Pay with Stripe · test only":"Resume test checkout"}</button>}
  {o.status==="Submitted"&&<button disabled={busy} onClick={()=>void run(async()=>{if(confirm("Cancel this test order?")){await shop("/cancel",{id:o.id});await load()}})}>Cancel order</button>}
  </article>)}</>}
  </main>
