@@ -916,7 +916,7 @@ export default function Desk({ page: p }: { page: string }) {
                     </p>
                   )}
                   <section className="panel">
-                    <div className="row"><a href="/crypto">Crypto terminal</a><a href="/trust/creators?view=advertise">Campaign payments</a><a href="/trust/creators?view=earnings">Earnings</a></div>
+                    <div className="row"><a href="/payments">Card payment availability</a><a href="/crypto">Crypto terminal</a><a href="/trust/creators?view=advertise">Campaign payments</a><a href="/trust/creators?view=earnings">Earnings</a></div>
                     <h3>
                       Test billing • {d.plans.selection?.plan || "Free pilot"}
                     </h3>

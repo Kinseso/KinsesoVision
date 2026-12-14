@@ -21,7 +21,7 @@ const instructions:Record<string,string>={
  "/dating":"Explore example profiles or use a private adult test room with another account.",
  "/match":"Filter fictional profiles, like, pass or save, then open Connections.",
  "/crypto":"Run a practice order and a bot. Check the portfolio and stop the bot. Optional wallet check reads ETH only.",
- "/trust/app/billing":"Review the simulated plan selection. No real payment or subscription.",
+ "/payments":"Check card availability and open Test plans without paying.","/trust/app/billing":"Review the simulated plan selection. No real payment or subscription.",
  "/trust/creators?view=earnings":"Check test credits after a second account sends one test tip.",
  "/trust/creators?view=advertise":"Create a sample campaign. Check eligible reads using another account.",
  "/orders":"Check a submitted trial order and cancel it before payment.",

@@ -1,0 +1,24 @@
+import {getServerSession} from "next-auth"
+import {authOptions} from "@/app/lib/auth"
+import {hosted} from "./config"
+export const dynamic="force-dynamic"
+export default async function Payments(){
+ const signed=!!(await getServerSession(authOptions))?.user
+ const {checkout,portal}=hosted(process.env)
+ return <main className="mx-auto max-w-3xl p-6 space-y-6">
+  <h1 className="text-3xl font-bold">Payments and billing</h1>
+  <section className="rounded-2xl bg-slate-900 text-white p-6 space-y-4">
+   <h2 className="text-xl font-semibold">Stripe checkout</h2>
+   {!checkout?<p>Card payments are currently unavailable.</p>:!signed?<a href="/login">Sign in to review payment options</a>:<>
+    <p>Real payment for <strong>{checkout.name}</strong>. Review the amount, currency and any recurring charges on Stripe before paying. This purchase does not fund your wallet or change test orders or storage limits.</p>
+    <a className="inline-block rounded-lg bg-teal-300 text-slate-950 p-3" href={checkout.link} rel="noreferrer">Review on Stripe ↗</a>
+   </>}
+   {signed&&portal&&<p><a className="underline" rel="noreferrer" href={portal}>Manage existing billing on Stripe ↗</a></p>}
+   <p>Never share card details in chat. Withdrawals are unavailable.</p>
+  </section>
+  <section className="space-y-3"><h2 className="text-xl font-semibold">Practice services</h2>
+   <p>These tools use simulated balances. No money moves.</p>
+   <div className="flex flex-wrap gap-5 underline"><a href="/trust/app/billing">Test plans</a><a href="/trust/creators?view=earnings">Test earnings</a><a href="/crypto">Crypto terminal</a></div>
+  </section>
+ </main>
+}

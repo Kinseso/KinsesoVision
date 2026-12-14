@@ -8,9 +8,9 @@ export const metadata={title:"Kinseso Vision",description:"TrustCloud, creators 
 export default function Layout({children}:{children:React.ReactNode}){
  return <html lang="en"><body><SessionBoundary>
  <header className="kv-top"><a className="kv-logo" href="/">Kinseso <span>Vision</span></a>
- <Launcher/><nav><a href="/marketplace">Marketplace</a><a href="/trust/app/dashboard">TrustCloud</a><a href="/trust/creators">Social Hub</a><a href="/crypto">Crypto</a><a href="/trust/app/billing">Payments</a></nav>
+ <Launcher/><nav><a href="/marketplace">Marketplace</a><a href="/trust/app/dashboard">TrustCloud</a><a href="/trust/creators">Social Hub</a><a href="/crypto">Crypto</a><a href="/payments">Payments</a></nav>
  <SocialAlerts/><AccountMenu/></header>
- <aside className="bg-slate-900 text-center py-2 px-3 text-sm text-teal-200">Beta · Use sample content only. No real payments, trades or insurance cover.</aside>
+ <aside className="bg-slate-900 text-center py-2 px-3 text-sm text-teal-200">Beta · Use sample content only. Test orders and trades. No insurance cover. Check Payments for card availability.</aside>
  <SectionArt/>
  {children}
  <Support/>

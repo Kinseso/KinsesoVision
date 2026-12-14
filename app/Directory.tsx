@@ -8,7 +8,7 @@ export const groups = [
   ["Social & creators",Users,[
     ["Social Hub","/trust/creators"],["Friends & messages","/trust/creators?view=friends"],["Creator design studio","/trust/creators?view=design"],["Calls & broadcasts","/trust/creators?view=live"],["My profile","/profile"],["Saved posts","/trust/creators?view=saved"],["Blog & video guides","/blog"],["Kinseso Dating","/dating"],["Discover profiles","/match"]]],
   ["Money & campaigns",Wallet,[
-    ["Crypto terminal","/crypto"],["Payments & billing","/trust/app/billing"],["My earnings","/trust/creators?view=earnings"],["Advertise","/trust/creators?view=advertise"],["Orders","/orders"],["Pricing","/trust/pricing"]]],
+    ["Crypto terminal","/crypto"],["Payments & billing","/payments"],["My earnings","/trust/creators?view=earnings"],["Advertise","/trust/creators?view=advertise"],["Orders","/orders"],["Pricing","/trust/pricing"]]],
   ["Explore",Compass,[
     ["Health • wellbeing journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
@@ -41,7 +41,7 @@ export const aliases:Record<string,string>={
  "/trust/app/evidence":"cloud recordings footage vault",
  "/trust/app/live":"camera dashcam driving gps video",
  "/trust/app/settings":"notifications alerts",
- "/trust/app/billing":"pay subscription card invoice stripe",
+ "/payments":"pay subscription card invoice stripe",
  "/trust/creators?view=live":"voice video streaming broadcast",
  "/trust/creators?view=design":"creative studio media creator tools editor photo video",
  "/crypto":"wallet exchange paper trading bots",
@@ -55,7 +55,7 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  return <section className="kv-dir">
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
- <p>Use sample content only. Payments, trading and orders are simulated. Insurance tools cannot issue cover.</p><div className="kv-actions">
+ <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
  <a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
  <label><Search size={19}/><input type="search" placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)}/></label>
  <small role="status">{shown.reduce((n,g)=>n+g.items.length,0)} services</small><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20}/>{name}</h2>
