@@ -1,7 +1,7 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
 import {Clapperboard,Download,ImagePlus,Plus,Check,Music} from "lucide-react"
-import {blank,scene,looks,ratios,duration,projectSchema,subtitles,type Project,type Scene} from "../../lib/creative/project"
+import {references,blank,scene,looks,ratios,duration,projectSchema,subtitles,type Project,type Scene} from "../../lib/creative/project"
 import {download,loadVisual,movie,paint,seek,type Asset} from "../render"
 import styles from "../studio.module.css"
 
@@ -44,19 +44,25 @@ export default function Editor(){
  function edit(patch:Partial<Scene>){
   update({...p,scenes:p.scenes.map((v,n)=>n===i?{...v,approved:false,...patch}:v)})
  }
- function select(file:File|undefined,audio=false){
+ function select(file:File|undefined,audio:false|"music"|"voice"=false){
   if(!file)return
   if(!rights||busy)return
   const types=audio?["audio/mpeg","audio/wav"]:["image/png","image/jpeg","video/mp4","video/webm"]
   if(file.size>12000000||!file.size||!types.includes(file.type)){say("Choose a supported file up to 12 MB.");return}
   const id=crypto.randomUUID(),local=URL.createObjectURL(file)
   urls.current.add(local)
-  const previous=media.find(a=>a.id===(audio?p.music:s.media))
-  if(previous?.local){URL.revokeObjectURL(previous.local);urls.current.delete(previous.local)}
-  library(old=>[...old.filter(a=>a!==previous),{id,local,mime:file.type,generated:false}])
-  if(audio)update({...p,music:id},true)
+  library(old=>[...old,{id,local,mime:file.type,generated:false}])
+  if(audio==="music")update({...p,music:id},true)
+  else if(audio==="voice")edit({voice:id})
   else edit({media:id,trim:0})
  }
+ useEffect(()=>{
+  const used=new Set(references(p))
+  const unused=media.filter(a=>!used.has(a.id))
+  if(!unused.length)return
+  for(const item of unused)if(item.local){URL.revokeObjectURL(item.local);urls.current.delete(item.local)}
+  library(old=>old.filter(a=>!unused.includes(a)))
+ },[p,media])
  function reset(next:Project){
   if(!window.confirm("Replace your current timeline and remove its local media?"))return
   urls.current.forEach(url=>URL.revokeObjectURL(url));urls.current.clear();library([]);choose(0);update(next,true)
@@ -71,6 +77,7 @@ export default function Editor(){
   }catch{say(control.signal.aborted?"Rendering stopped.":"Could not render. Check the media format and keep this tab active in a WebM browser.")}
   finally{report(undefined);abort.current=null}
  }
+ const speech=media.find(a=>a.id===s.voice)
  const music=media.find(a=>a.id===p.music)
  return <main className={styles.studio} id="studio">
   <header><div><small><Clapperboard size={16}/> KINSESO &nbsp; / &nbsp; LOCAL EDITOR</small><h1>AI Creative Pilot</h1></div><a href="/trust/creators?view=design">Social Hub ↗</a></header>
@@ -82,9 +89,9 @@ export default function Editor(){
     <label>Format<select value={p.ratio} onChange={e=>update({...p,ratio:e.target.value as Project["ratio"]},true)}>{ratios.map((x,n)=><option key={x} value={x}>{["Vertical","Landscape","Square"][n]} · {x}</option>)}</select></label>
     <label>Quality<select value={p.size} onChange={e=>update({...p,size:Number(e.target.value) as Project["size"]},true)}>{[540,720,1080].map(x=><option key={x} value={x}>{x}p</option>)}</select></label>
     <label><input type="checkbox" checked={rights} onChange={e=>confirm(e.target.checked)}/> I have rights and consent to use these materials. I am using sample content only.</label>
-    <label className={styles.drop}><Music size={16}/>Music or narration<input disabled={!rights} type="file" accept="audio/mpeg,audio/wav" onChange={e=>{select(e.target.files?.[0],true);e.target.value=""}}/></label>
+    <label className={styles.drop}><Music size={16}/>Background music<input disabled={!rights} type="file" accept="audio/mpeg,audio/wav" onChange={e=>{select(e.target.files?.[0],"music");e.target.value=""}}/></label>
     {music&&<><audio controls src={music.local}/><button onClick={()=>update({...p,music:null},true)}>Remove soundtrack</button></>}
-    <p>Clips are muted. The soundtrack loops across the timeline. Files up to 12 MB each.</p>
+    <p>Clips are muted. Music loops across the timeline. Narration stops at the end of each scene. Files up to 12 MB each.</p>
     <button onClick={()=>download(new Blob([JSON.stringify({...p,music:null,scenes:p.scenes.map(x=>({...x,media:null,voice:null,trim:0,approved:false}))})],{type:"application/json"}),"storyboard.json")}>Save storyboard</button>
     <label>Open storyboard<input type="file" accept=".json" onChange={async e=>{
       const f=e.target.files?.[0];e.target.value=""
@@ -103,6 +110,16 @@ export default function Editor(){
      <div className={styles.timeline}>{p.scenes.map((item,n)=><button key={n} disabled={busy} aria-pressed={i===n} onClick={()=>choose(n)}><small>{n+1} · {item.duration}s {item.approved?"✓":""}</small>{item.title||"Untitled"}</button>)}</div>
      <div className={styles.bar}>
       <button disabled={busy||p.scenes.length>=8||duration(p)>175} onClick={()=>{update({...p,scenes:[...p.scenes,scene("New scene")]});choose(p.scenes.length)}}><Plus size={15}/>Scene</button>
+      <button disabled={busy||p.scenes.length>=8||duration(p)+s.duration>180} onClick={()=>{
+       const scenes=p.scenes.slice()
+       scenes.splice(i+1,0,{...s})
+       update({...p,scenes},true);choose(i+1)
+      }}>Duplicate scene</button>
+      <button disabled={busy||i===p.scenes.length-1} onClick={()=>{
+       const scenes=p.scenes.slice()
+       scenes.splice(i,1);scenes.splice(i+1,0,s)
+       update({...p,scenes},true);choose(i+1)
+      }}>Move later</button>
       <button disabled={busy||!i} onClick={()=>{const list=p.scenes.slice();list.splice(i,1);list.splice(i-1,0,s);update({...p,scenes:list},true);choose(i-1)}}>Move earlier</button>
       <button disabled={busy||p.scenes.length===1} onClick={()=>{update({...p,scenes:p.scenes.filter(x=>x!==s)},true);choose(0)}}>Cut scene</button>
      </div>
@@ -113,6 +130,7 @@ export default function Editor(){
      <div className={styles.bar}>
       <button disabled={!rights||!s.approved||busy||preview!==s} onClick={()=>canvas.current?.toBlob(b=>{if(b)download(b,"scene.png")})}>Save PNG</button>
       <button disabled={!approved||!rights||busy} onClick={()=>download(new Blob([subtitles(p)],{type:"text/vtt"}),"captions.vtt")}>Captions</button>
+      <button disabled={!approved||!rights||busy||!subtitles(p,"srt")} onClick={()=>download(new Blob([subtitles(p,"srt")],{type:"application/x-subrip"}),"captions.srt")}>Save SRT</button>
       <button className={styles.primary} disabled={!approved||!rights||busy||preview!==s} onClick={render}>Render WebM</button>
      </div>
      {busy&&<><progress value={progress} max={100}/><button onClick={()=>abort.current?.abort()}>Cancel · {progress}%</button></>}
@@ -124,6 +142,10 @@ export default function Editor(){
     <h2>02 &nbsp; Edit scene</h2>
     <label>Headline<input maxLength={85} value={s.title} onChange={e=>edit({title:e.target.value})}/></label>
     <label>Caption<textarea rows={3} maxLength={220} value={s.caption} onChange={e=>edit({caption:e.target.value})}/></label>
+    <label>Narration script<textarea rows={3} maxLength={500} value={s.narration} onChange={e=>edit({narration:e.target.value})}/></label>
+    <p>When the caption is empty, subtitle files use this script. Attach a recording for spoken audio.</p>
+    <label className={styles.drop}>Scene narration<input disabled={!rights} type="file" accept="audio/mpeg,audio/wav" onChange={e=>{select(e.target.files?.[0],"voice");e.target.value=""}}/></label>
+    {speech&&<><audio controls aria-label="Narration preview" src={speech.local}/><button onClick={()=>edit({voice:null})}>Remove narration</button></>}
     <label>Duration · {s.duration}s<input type="range" min={1} max={Math.min(30,180-duration(p)+s.duration)} value={s.duration} onChange={e=>edit({duration:+e.target.value})}/></label>
     <label>Palette<select value={s.look} onChange={e=>edit({look:e.target.value as Scene["look"]})}>{looks.map(x=><option key={x}>{x}</option>)}</select></label>
     <label className={styles.drop} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();select(e.dataTransfer.files[0])}}><ImagePlus size={17}/>Drop or choose a photo or clip

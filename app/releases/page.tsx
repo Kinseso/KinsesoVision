@@ -5,6 +5,10 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Narrate each scene</h2>
+   <p>Write a script, add your own recording and check the audio before rendering. Duplicate scenes, move them in either direction and export timed subtitles in SRT or WebVTT. These tools run on your device.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Business reports on your device</h2>
    <p>Open a sample or a CSV from your spreadsheet. Compare grouped amounts, check excluded rows and download the results. No account or cloud upload is required.</p>
    <a href="/analytics" className="inline-block text-teal-200 underline">Try Business analytics</a>

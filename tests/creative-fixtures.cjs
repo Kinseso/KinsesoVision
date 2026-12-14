@@ -1,5 +1,5 @@
 // Single development acceptance run. No HTTP handler or user-controlled input.
-const {check}=require("./check-creative-access.cjs")
+const {check}=require("../scripts/check-creative-access.cjs")
 const {openAI,generate}=require("../app/lib/creative/provider.ts")
 const models={textModel:"gpt-4.1-mini",voiceModel:"tts-1",imageModel:"gpt-image-2",transcriptionModel:"whisper-1",videoModel:"disabled"}
 const steps=[
@@ -71,18 +71,4 @@ async function suite(env,send,claim,record){
   if(stop)return
  }
 }
-async function run(env){
- if(env.VERCEL_ENV!=="preview"||env.VERCEL_GIT_COMMIT_REF!=="trustcloud-development"||
-   env.VERCEL_GIT_REPO_OWNER?.toLowerCase()!=="kinseso"||env.VERCEL_GIT_REPO_SLUG?.toLowerCase()!=="kinsesovision"||
-   env.VERCEL_GIT_COMMIT_MESSAGE?.trim()!=="Run reserved Creative Pilot development acceptance"||env.CREATIVE_SPEND_APPROVED)return
- const db=new (require("@prisma/client").PrismaClient)()
- try{
-  await suite(env,fetch,async cents=>await db.$executeRaw`UPDATE "CreativeAcceptance" SET started=now(),reservation_us_cents=${cents}::int
-   WHERE campaign='dec14-creative-qa' AND started IS NULL AND expires>now() AND reservation_us_cents=0
-   AND NOT EXISTS (SELECT 1 FROM "BusinessConfig")`===1,async(k,v)=>{
-   await db.$executeRaw`UPDATE "CreativeAcceptance" SET results=results||${JSON.stringify({[k]:v})}::jsonb WHERE campaign='dec14-creative-qa'`
-  })
- }finally{await db.$disconnect()}
-}
 module.exports={suite,wave}
-if(require.main===module)run(process.env).catch(()=>console.log("Pilot QA stopped safely"))

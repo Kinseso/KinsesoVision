@@ -1,6 +1,6 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-const {suite}=require('../scripts/preview-catalogue.cjs')
+const {suite}=require('./creative-fixtures.cjs')
 const {pcmAudio}=require('../app/lib/creative/policy.ts')
 const {authorised}=require('../app/lib/creative/provider.ts')
 const env={OPENAI_API_KEY:"mock"}
