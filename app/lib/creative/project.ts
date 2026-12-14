@@ -31,14 +31,16 @@ export function dimensions(p:Project){
 export function references(p:Project){
  return [...new Set([p.music,...p.scenes.flatMap(s=>[s.media,s.voice])].filter((id):id is string=>!!id))]
 }
-export function subtitles(p:Project){
+export function subtitles(p:Project,format:"vtt"|"srt"="vtt"){
+ let cue=0
+ const srt=format==="srt"
  let time=0
- const stamp=(s:number)=>new Date(s*1000).toISOString().slice(11,23)
- return "WEBVTT\n\n"+p.scenes.map(s=>{
+ const stamp=(s:number)=>new Date(s*1000).toISOString().slice(11,23).replace(".",srt?",":".")
+ return (srt?"":"WEBVTT\n\n")+p.scenes.map(s=>{
   const start=time
   time+=s.duration
   const line=(s.caption||s.narration).replace(/\s+/g," ").trim().replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
-  return line?stamp(start)+" --> "+stamp(time)+"\n"+line+"\n\n":""
+  return line?(srt?String(++cue)+"\n":"")+stamp(start)+" --> "+stamp(time)+"\n"+line+"\n\n":""
  }).join("")
 }
 // Offline templates never contact a provider or consume credits.
