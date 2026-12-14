@@ -5,6 +5,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Plan a trip, a project or a shopping budget</h2>
+   <p>Reorder stops before opening directions, track milestones and edit sample wellbeing entries. Build a sample spending plan across the catalogue and download a cost breakdown without signing in.</p>
+   <div className="flex flex-wrap gap-4 text-teal-200 underline"><a href="/map">Routes</a><a href="/roadmap">Roadmap</a><a href="/health">Journal</a><a href="/marketplace">Marketplace</a><a href="/browser">Search</a></div>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Reopen a project with its media</h2>
    <p>Download one encrypted project with your clips, pictures, soundtrack and narration. Turn on optional autosave to recover your latest work in this browser. Keep your passphrase safe. We cannot recover it.</p>
   </article>
