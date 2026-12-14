@@ -4,6 +4,12 @@ import type {NextRequest} from "next/server"
 export function middleware(req:NextRequest){
  const path=req.nextUrl.pathname
  const env=process.env.VERCEL_ENV
+ if(env==="production"&&req.headers.get("x-forwarded-proto")==="http"){
+  const secure=new URL("https://www.kinsesogroups.co.uk")
+  secure.pathname=path
+  secure.search=req.nextUrl.search
+  return NextResponse.redirect(secure,308)
+ }
  let host=""
  try{host=new URL(process.env.DATABASE_URL||"").hostname}catch{}
  const local=["127.0.0.1","localhost"].includes(host)&&!process.env.VERCEL
@@ -16,7 +22,7 @@ export function middleware(req:NextRequest){
  const response=NextResponse.next()
  response.headers.set("X-Content-Type-Options","nosniff")
  response.headers.set("Referrer-Policy","strict-origin-when-cross-origin")
- response.headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'")
+ response.headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'"+(production?"; upgrade-insecure-requests":""))
  if(path.startsWith("/api/"))response.headers.set("Cache-Control","private, no-store")
  return response
 }
