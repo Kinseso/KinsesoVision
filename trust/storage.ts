@@ -54,6 +54,7 @@ export async function preview(r:Request){
     }
    }
    const response=await handle(r,{DB,BUCKET,
+      LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})
    if(response.status>=500)throw Error("Pilot operation failed")

@@ -12,11 +12,12 @@ export const groups = [
   ["Explore",Compass,[
     ["Health • wellbeing journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
-    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Logistics • delivery planner","/logistics"],["AI • incident review","/ai"],["Statistics • my activity","/stats"]]],
+    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Statistics • my activity","/stats"]]],
   ["About Kinseso",Info,[
     ["About","/trust/about"],["Privacy","/trust/privacy"],["Demo","/trust/demo"],["Roadmap","/roadmap"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
 export const aliases:Record<string,string>={
+ "/logistics":"pickup collection delivery planner courier shop groceries shopping call",
  "/insurance":"motor car home business van claims quotes renewal excess landlord travel fleet",
  "/browser":"google news images videos",
  "/trust/creators":"community feed social posts wall",

@@ -5,7 +5,6 @@ import {articles} from "./articles"
 const tools={
  health:["Wellbeing journal","Record your own observations for this session. No medical assessment or automatic monitoring.",["Activity","Sleep duration","Energy level","Notes for my next appointment"]],
  dating:["Dating preferences","Private practice profile. No public directory, personal details or contact with real matches.",["Display alias","Interests","Relationship goals","Boundaries"]],
- logistics:["Delivery planner","Plan a trial delivery. Use area names only. No courier is dispatched.",["Collection area","Destination area","Parcel size","Preferred window"]],
  roadmap:["Project roadmap","Keep track of a milestone and its evidence. No endorsement assessment.",["Milestone","Owner role","Evidence required","Next action"]],
  map:["Route planner","Open a route in Google Maps. Only the two places you enter are sent when you open the link.",["Starting place","Destination"]]
 } as const
@@ -17,7 +16,6 @@ export default function Tool({kind}:{kind:keyof typeof tools}){
  <article>{fields.map(f=><label key={f}>{f}<input maxLength={150} value={values[f]||""} onChange={e=>write({...values,[f]:e.target.value})}/></label>)}
  <div className="bar">{kind==="map"?ready&&<a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(values[fields[0]])+"&destination="+encodeURIComponent(values[fields[1]])}>Open directions ↗</a>:<button className="primary" disabled={!ready} onClick={()=>{set([fields.map(f=>f+" · "+(values[f]||"—")).join("\n"),...rows]);write({})}}>Add entry</button>}
  <button onClick={()=>{write({});set([])}}>Clear all</button>
- {kind==="logistics"&&<><a href="/map">Route planner</a><a href="/orders">My orders</a></>}
 
  {kind==="dating"&&<a href="/match">Try example matches</a>}</div></article>
  {rows.length>0&&<><button onClick={()=>window.print()}>Print or save PDF</button>{rows.map((r,i)=><article key={i}><p style={{whiteSpace:"pre-line"}}>{r}</p><button onClick={()=>set(rows.filter((_,j)=>j!==i))}>Remove entry</button></article>)}</>}

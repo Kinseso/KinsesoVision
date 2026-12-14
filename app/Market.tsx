@@ -50,6 +50,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
  <small>KINSESO　/　SAMPLE CATALOGUE</small>
  <h1>{initial||"Marketplace"}</h1>
  <p>Trial orders in GBP. No charges, deliveries or appointments. All sellers, availability and prices are examples.</p>
+ <a href="/logistics">Shopping Call · Request shopping or local pickup →</a>
  <MediaGuide name="shop"/>
  <div className="bar">{["Browse","Saved","Basket","Orders"].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>{show(t);say("");if(t==="Saved"){filter("");search("")}if(t==="Orders"&&user)void run(load)}}>{t==="Basket"&&<ShoppingBag size={17}/>}{t}{t==="Basket"?" · "+money(total):t==="Saved"?" · "+saved.length:""}</button>)}</div>
  {!user&&<a href="/login">Sign in to save items or try checkout →</a>}

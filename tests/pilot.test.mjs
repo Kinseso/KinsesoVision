@@ -1008,3 +1008,79 @@ test("Marketplace checkout verifies tenant, total, signed settlement and replay"
  assert.equal((await call("shop",undefined,owner)).orders[0].status,"Test paid")
  }finally{global.fetch=before;delete env.STRIPE_KEY}
 })
+const requestJob=()=>({id:crypto.randomUUID(),zone:"BD7",kind:"Shopping",items:"Milk",from:"Example shop",to:"Example door",limit:2000})
+const board=user=>call("local",undefined,user)
+test("Shopping Call protects private details, budget, approval and handover",async()=>{
+ const input=requestJob(),{id}=input
+ for(const user of ["client","rider","otherRider"])await call("local/register",{name:user,zone:"BD7"},user)
+ await call("local/create",input,"client")
+ await call("local/create",input,"client")
+ const {jobs}=await board("client")
+ assert.equal(jobs.length,1)
+ const {invite,pin}=jobs[0]
+ assert.deepEqual((await board("rider")).pool,[])
+ await call("local/accept",{id,invite},"client",403)
+ await call("local/accept",{id},"rider",403)
+ await call("local/accept",{id,invite},"rider")
+ await call("local/accept",{id,invite},"otherRider",409)
+ assert.equal((await board("rider")).jobs[0].pin,undefined)
+ await call("local/quote",{id,cost:2001,rev:1},"rider",400)
+ await call("local/quote",{id,cost:1599,rev:1},"rider")
+ await call("local/collected",{id,rev:2},"rider",409)
+ await call("local/approve",{id,total:1,rev:2},"client",409)
+ await call("local/approve",{id,total:2098,rev:2},"rider",409)
+ await call("local/approve",{id,total:2098,rev:2},"client")
+ await call("local/approve",{id,total:2098,rev:2},"client",409)
+ await call("local/collected",{id,rev:3},"rider")
+ await call("local/deliver",{id,rev:4,pin:"bad"},"rider",409)
+ await call("local/deliver",{id,rev:4,pin},"rider")
+ assert.equal((await board("client")).jobs[0].state,"Delivered")
+})
+test("Pickup board is staff-only and district scoped. Cancellation blocks acceptance",async()=>{
+ env.LOCAL_COURIERS="driver"
+ try{
+ const input={...requestJob(),kind:"Pickup",limit:0},id=input.id
+ await call("local/create",input,"sender")
+ await call("local/register",{name:"Driver",zone:"BD1"},"driver")
+ assert.equal((await board("driver")).pool.length,0)
+ await call("local/accept",{id},"driver",403)
+ await call("local/register",{name:"Driver",zone:"BD7"},"driver")
+ const listing=(await board("driver")).pool.find(x=>x.id===id)
+ assert.deepEqual(listing,{id,kind:"Pickup",zone:"BD7",limit:0,fee:299})
+ await call("local/accept",{id},"driver")
+ assert.equal((await board("sender")).jobs[0].total,299)
+ await call("local/cancel",{id,rev:1},"sender")
+ await call("local/accept",{id},"driver",409)
+ }finally{delete env.LOCAL_COURIERS}
+})
+test("Local test checkout checks signature, amount, reference and reuse of saved card customer",async()=>{
+ const before=global.fetch
+ let customers=0
+ env.STRIPE_KEY="sk_test_mock"
+ try{
+ global.fetch=async(url,opts)=>{
+ if(url.endsWith("/customers")){customers++;return Response.json({id:"cus_test",livemode:false})}
+ assert.equal(opts.body.get("saved_payment_method_options[payment_method_save]"),"enabled")
+ assert.equal(opts.body.get("customer"),"cus_test")
+ return Response.json({id:"cs_test_local",url:"https://checkout.stripe.com/c/pay/mock",customer:"cus_test",currency:"gbp",amount_total:299,livemode:false})
+ }
+ await call("local/register",{name:"Driver",zone:"BD7"},"worker8")
+ for(let i=0;i<2;i++){
+ const input={...requestJob(),kind:"Pickup",limit:0},id=input.id
+ await call("local/create",input,"customer8")
+ const job=(await board("customer8")).jobs.find(j=>j.id===id)
+ await call("local/accept",{id,invite:job.invite},"worker8")
+ await call("local/approve",{id,rev:1,total:299},"customer8")
+ await call("local/receipt",{id},"worker8",404)
+ const notify=async amount_total=>{
+ const event={id:"evt_order",type:"checkout.session.completed",livemode:false,data:{object:{metadata:{order:id,purpose:"local"},amount_total,client_reference_id:"customer8",customer:"cus_test",mode:"payment",status:"complete",payment_status:"paid",currency:"gbp",id:"cs_test_local",livemode:false}}}
+ const t=Math.floor(Date.now()/1000),h=createHmac("sha256",env.STRIPE_SECRET).update(t+"."+JSON.stringify(event)).digest("hex")
+ return call("webhooks/billing",event,"",200,"POST",{"stripe-signature":"t="+t+",v1="+h})
+ }
+ assert.equal(await notify(1),false)
+ assert.equal(await notify(299),true)
+ assert.equal(await notify(299),false)
+ }
+ assert.equal(customers,1)
+ }finally{global.fetch=before;delete env.STRIPE_KEY}
+})

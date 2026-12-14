@@ -1,3 +1,4 @@
+import {localJobs} from "./local.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
@@ -7,6 +8,7 @@ type Env = {
   STRIPE_KEY?: string;
   STRIPE_SECRET?: string;
   PRICES?: string;
+  LOCAL_COURIERS?: string;
   ADMIN_ID?: string;
   WORKER_KEY?: string;
   WORKER_OWNER?: string;
@@ -154,6 +156,7 @@ export async function handle(r: Request, e: Env) {
         fail(403, "Invalid signature");
       const event = JSON.parse(raw),
         o = event.data.object;
+      if(o?.metadata?.purpose==="local")return json(await localJobs(q,e,"","receipt",{...event,id:o.metadata.order},url.origin))
       if(o?.metadata?.purpose==="marketplace"){
         if(event.livemode!==false || o.livemode!==false || o.mode!=="payment" ||
            !["checkout.session.completed","checkout.session.expired"].includes(event.type))return json(false)
@@ -213,6 +216,11 @@ export async function handle(r: Request, e: Env) {
       JSON.stringify(data).length > 12000
     )
       fail(400, "Invalid request");
+    if(k==="local"){
+      if(get&&!id)return json(await localJobs(q,e,t,"list",{},url.origin))
+      if(post&&["register","create","accept","quote","approve","resume","cancel","collected","deliver"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
+      fail(404,"Unknown local action")
+    }
     if(k==="shop"){
       if(get && id==="options")return json({stripe:!!e.STRIPE_KEY?.startsWith("sk_test_")&&!!e.STRIPE_SECRET})
       if(get && !id)return json({orders:await list("shop_orders"),saved:(await read("shop_saved","me"))?.items||[]})
