@@ -946,3 +946,22 @@ test("Only current friends can send and read messages, and saved posts stay priv
  assert.deepEqual((await state(a)).saved,[post])
  assert.deepEqual((await state(b)).saved,[])
 })
+
+test("Invited broadcasts protect signalling and end on friendship removal",async()=>{
+ const a="NorthFriend",b="SouthFriend",c="OtherFriend";
+ const x=(await call("creators",undefined,a)).profile.id,peer=(await call("creators",undefined,b)).profile.id;
+ const signal=(action,user,data={},status=200)=>call("creators/calls",{action,...data},user,status)
+ const invite={mode:"broadcast",peer,offer:"local offer"}
+ await signal("invite",a,invite,403)
+ await call("creators/friends",{peer,action:"send"},a)
+ await call("creators/friends",{peer:x,action:"accept"},b)
+ const {id}=await signal("invite",a,invite)
+ assert.equal((await signal("list",b))[0].id,id)
+ assert.equal((await signal("list",c)).length,0)
+ await signal("check",c,{id},404)
+ await signal("answer",a,{id,answer:"secret"},409)
+ await signal("answer",b,{id,answer:"accepted"})
+ assert.equal((await signal("check",a,{id})).answer,"accepted")
+ await call("creators/friends",{peer,action:"remove"},a)
+ await signal("check",b,{id},404)
+})

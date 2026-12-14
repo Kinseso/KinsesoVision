@@ -9,7 +9,7 @@ export default function Creative({draft}:{draft:(v:string)=>void}){
    stream.current=null
    if(video.current)video.current.srcObject=null
  }
- useEffect(()=>{const v=new URLSearchParams(location.search).get("view");if(v==="design"||v==="live")show(v)
+ useEffect(()=>{const v=new URLSearchParams(location.search).get("view");if(v==="design")show(v)
  window.addEventListener("pagehide",stop);return ()=>{stop();window.removeEventListener("pagehide",stop)}},[])
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url)},[url])
  function paint(frame=0){
@@ -52,7 +52,7 @@ export default function Creative({draft}:{draft:(v:string)=>void}){
  }
  return <section className="panel">
  <div className="row">{[["design","Design a post"],["live","Camera rehearsal"]].map(([v,title])=><button type="button" disabled={busy} key={v} onClick={()=>{stop();say("");show(mode===v?"":v)}}>{title}</button>)}</div>
- {mode==="live"&&<><p>Private rehearsal only. Broadcasting is unavailable. No recording or upload.</p>
+ {mode==="live"&&<><p>Private rehearsal only. Use Calls and private broadcasts above for invitations. No recording or upload.</p>
  <video style={{maxWidth:"100%",maxHeight:320}} autoPlay playsInline muted ref={video}/>
  <div className="row"><button onClick={preview}>Preview camera</button><button onClick={()=>{stream.current?.getAudioTracks().forEach(t=>t.enabled=!audio);mic(!audio)}}>{audio?"Mute":"Unmute"}</button>
  <button onClick={()=>{stream.current?.getVideoTracks().forEach(t=>t.enabled=!camera);cam(!camera)}}>{camera?"Camera off":"Camera on"}</button><button onClick={()=>{stop();show("")}}>End rehearsal</button></div></>}

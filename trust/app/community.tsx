@@ -1,4 +1,5 @@
 "use client";
+import Calls from "./Calls";
 import Creative from "./Creative";
 import { useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
@@ -293,6 +294,7 @@ export default function Community() {
         ) : profile && data ? (
           <>
             {" "}
+            {!data.wall && <Calls friends={data.friends}/>}
             <section className="connections">
               <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
                 Unread · {data.friends.reduce((sum,f)=>sum+(f.accepted?f.unread:0),0)} · Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}

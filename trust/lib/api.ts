@@ -275,6 +275,37 @@ export async function handle(r: Request, e: Env) {
       await q("CREATE TABLE IF NOT EXISTS friendships (lo TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, hi TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(lo,hi))").run();
       await q("CREATE TABLE IF NOT EXISTS private_chat(id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER DEFAULT 0)").run();
       await q("CREATE TABLE IF NOT EXISTS saved_posts(owner TEXT, post TEXT REFERENCES posts(id) ON DELETE CASCADE, PRIMARY KEY(owner,post))").run();
+      await q("CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,host TEXT,guest TEXT,mode TEXT,offer TEXT,answer TEXT,expires INTEGER)").run()
+      if(post && id==="calls"){
+        await q("DELETE FROM calls WHERE expires<=?",now).run()
+        if(data.action==="list"){
+          const rows=await q("SELECT id,host,mode FROM calls WHERE guest=? AND answer IS NULL AND expires>?",me,now).all()
+          return json(rows.results)
+        }
+        if(data.action==="invite"){
+          const peer=uuid.parse(data.peer),[lo,hi]=[me,peer].sort()
+          const mode=z.enum(["audio","video","broadcast"]).parse(data.mode)
+          if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Choose a current friend")
+          if(await q("SELECT id FROM calls WHERE host=? AND guest=?",me,peer).first())fail(409,"Invitation already open")
+          const key=uid()
+          await q("INSERT INTO calls VALUES(?,?,?,?,?,NULL,?)",key,me,peer,mode,z.string().min(1).max(9500).parse(data.offer),now+90000).run()
+          return json({id:key})
+        }
+        const key=uuid.parse(data.id)
+        const c=await q("SELECT * FROM calls WHERE id=? AND (host=? OR guest=?)",key,me,me).first<Row>()||fail(404,"Call ended")
+        if(data.action==="leave"){
+          await q("DELETE FROM calls WHERE id=?",key).run()
+          return json(true)
+        }
+        const [lo,hi]=[c.host,c.guest].sort()
+        if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Friendship ended")
+        if(data.action==="answer" && me===c.guest && !c.answer){
+          await q("UPDATE calls SET answer=?,expires=? WHERE id=?",z.string().min(1).max(9500).parse(data.answer),now+1800000,key).run()
+          return json(true)
+        }
+        if(data.action==="check")return json({mode:c.mode,offer:c.offer,answer:c.answer})
+        fail(409,"Call action unavailable")
+      }
       if(post && id==="bookmark"){
         const pid=uuid.parse(data.post);
         if(!await q("SELECT id FROM posts WHERE id=?",pid).first())fail(404,"Post unavailable");
@@ -303,6 +334,7 @@ export async function handle(r: Request, e: Env) {
           ? q("DELETE FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi)
           : q("DELETE FROM friendships WHERE lo=? AND hi=? AND accepted=0 AND sender=?",lo,hi,action==="cancel"?me:peer);
         if (!(await statement.run()).meta.changes) fail(409,"Friend request changed. Refresh and try again.");
+        if(action==="remove")await q("DELETE FROM calls WHERE (host=? AND guest=?) OR (host=? AND guest=?)",me,peer,peer,me).run()
         return json(true);
       }
       const enrolled = !!(await q(

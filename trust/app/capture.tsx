@@ -1,4 +1,5 @@
 "use client";
+import Trip from "./Trip";
 import { useRef, useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
 import { api } from "./site";
@@ -424,10 +425,11 @@ export default function Capture({
   return (
     <section className="panel">
       <h3>SecureStream</h3>
+      <Trip/>
       <p>
         Audio off • Four-second clips • Keep this page open and the device
         awake. Only verified uploads survive camera loss. The pilot stops when
-        Shared pilot storage is full. Export important clips before clearing space.
+        shared pilot storage is full. Export important clips before clearing space.
       </p>
       {!on && (
         <>
