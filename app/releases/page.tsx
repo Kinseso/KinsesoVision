@@ -5,6 +5,10 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Reopen a project with its media</h2>
+   <p>Download one encrypted project with your clips, pictures, soundtrack and narration. Turn on optional autosave to recover your latest work in this browser. Keep your passphrase safe. We cannot recover it.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Narrate each scene</h2>
    <p>Write a script, add your own recording and check the audio before rendering. Duplicate scenes, move them in either direction and export timed subtitles in SRT or WebVTT. These tools run on your device.</p>
   </article>

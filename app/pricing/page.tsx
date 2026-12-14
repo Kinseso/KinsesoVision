@@ -9,7 +9,13 @@ export default async function PricingPage(){
  const session=await getServerSession(authOptions)
  const user=session?.user as {id?:string}|undefined
  const account=user?.id?await billingAccess(user.id).catch(()=>null):null
- const {settings}=await current()
+ const config=await current().catch(()=>null)
+ if(!config)return <main className="mx-auto max-w-5xl p-6">
+  <h1 className="text-3xl font-bold">Kinseso TrustCloud subscriptions</h1>
+  <p role="status" className="my-4">Current plan details are temporarily unavailable. Subscription checkout is not yet available.</p>
+  <a className="underline" href="/pricing">Try again</a>
+ </main>
+ const {settings}=config
  const plans=tierKeys.filter(id=>settings.plans[id].available).map(id=>({id,...settings.plans[id]}))
  const trial=settings.trialEligible?settings.trialDays:0
  const enabled=settings.checkout&&!settings.maintenance?checkoutConfig():null
