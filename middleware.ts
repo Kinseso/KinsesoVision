@@ -18,7 +18,7 @@ export function middleware(req:NextRequest){
  const production=env==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"&&
    !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
  if(!local&&!test&&!production)return new NextResponse("Service configuration unavailable.",{status:503})
- if(path.startsWith("/api/")&&!/^\/api\/(auth|v1)\//.test(path))return NextResponse.json({error:"Legacy endpoint unavailable"},{status:403})
+ if(path.startsWith("/api/")&&!/^\/api\/(auth|v1)\//.test(path)&&!["/api/billing/status","/api/billing/checkout","/api/billing/webhook"].includes(path))return NextResponse.json({error:"Legacy endpoint unavailable"},{status:403})
  const response=NextResponse.next()
  if(production)response.headers.set("Strict-Transport-Security","max-age=31536000")
  response.headers.set("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self)")
