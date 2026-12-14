@@ -1,6 +1,6 @@
 "use client"
 import {useEffect,useRef,useState,type FormEvent} from "react"
-type Job={id:string;mine:boolean;state:string;kind:string;zone:string;limit:number;fee:number;total:number;from:string;to:string;items:string;name:string;paid:string;pin:string;invite:string;rev:number;created:number}
+type Job={reason?:string;history?:{state:string;time:number;total?:number}[];id:string;mine:boolean;state:string;kind:string;zone:string;limit:number;fee:number;total:number;from:string;to:string;items:string;name:string;paid:string;pin:string;invite:string;rev:number;created:number}
 type Board={staff?:{name:string;area:string};approved:boolean;pool:Job[];jobs:Job[];stripe:boolean;account:string}
 const gb=(v:number)=>"£"+(v/100).toFixed(2)
 async function api(action="",data?:object){
@@ -47,6 +47,9 @@ export default function Logistics(){
   const call=(action:string,extra={})=>void run(action,{id:j.id,rev:j.rev,...extra})
   return <article key={j.id}><small>{j.zone} · {j.id.slice(0,8)} · {new Date(j.created).toLocaleString("en-GB")}</small>
   <h2>{j.kind} · {j.state}</h2>
+  <details><summary>Request history</summary>
+   <ol>{(j.history||[{state:"Created",time:j.created,total:undefined}]).map((entry,i)=><li key={i}><strong>{entry.state}</strong> {entry.total?gb(entry.total):""} · {new Date(entry.time).toLocaleString("en-GB")}</li>)}</ol>
+  </details>
   <p>{j.from} → {j.to}</p><p style={{whiteSpace:"pre-wrap"}}>{j.items}</p>
   {j.name&&<p>Courier · {j.name}</p>}
   <p>{j.limit>0&&<>Shopping limit {gb(j.limit)} · </>}Delivery {gb(j.fee)}</p>
@@ -54,6 +57,13 @@ export default function Logistics(){
   {j.mine&&j.state==="Open"&&<><p>Waiting for local personnel. To invite a registered tester in {j.zone}, share this private code with them only.</p>
   <input aria-label="Private invitation" readOnly value={j.id+"."+j.invite} onFocus={e=>e.target.select()}/>
   <button onClick={()=>navigator.clipboard.writeText(j.id+"."+j.invite).then(()=>say("Invitation copied."),()=>say("Select and copy the code manually."))}>Copy invitation</button></>}
+  {j.reason&&j.state==="Accepted"&&<p>Price review requested · {j.reason}</p>}
+  {j.mine&&j.state==="Quoted"&&j.kind==="Shopping"&&<details><summary>Ask for a revised price</summary>
+   <form onSubmit={e=>call("reprice",{reason:fields(e).reason})}>
+    <label>Reason<select name="reason"><option>Check the price</option><option>Remove unavailable items</option><option>Review substitutions</option></select></label>
+    <button>Return quote to shopper</button>
+   </form>
+  </details>}
   {j.mine&&j.state==="Accepted"&&<p>Waiting for the shopper to confirm the exact price.</p>}
   {!j.mine&&j.state==="Accepted"&&<form onSubmit={e=>call("quote",{cost:Math.round(Number(fields(e).cost)*100)})}><label>Items total before delivery (£)<input name="cost" type="number" min=".01" max={j.limit/100} step=".01" required/></label><button>Send price for approval</button></form>}
   {j.mine&&j.state==="Quoted"&&<button className="primary" onClick={()=>{if(confirm("Approve "+gb(j.total)+" in test mode?"))call("approve",{total:j.total})}}>Approve {gb(j.total)} · {board?.stripe?"Stripe test checkout":"simulate payment"}</button>}
@@ -63,13 +73,18 @@ export default function Logistics(){
   {j.mine&&j.state==="On the way"&&<p>Give this code to the courier only at handover · <strong>{j.pin}</strong></p>}
   {!j.mine&&j.state==="On the way"&&<form onSubmit={e=>call("deliver",{pin:fields(e).pin.trim().toLowerCase()})}><label>Customer handover code<input required name="pin" maxLength={8}/></label><button>Confirm delivery</button></form>}
   {["Open","Accepted","Quoted"].includes(j.state)&&<button onClick={()=>{if(confirm("Cancel this request?"))call("cancel")}}>Cancel request</button>}
+  <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("kinseso:request-help",{detail:j.id.slice(0,8)}))}>Get help with this request</button>
   </article>
  }
  return <main className="suite"><small>LOCAL LOGISTICS　/　BETA</small><h1>Shopping Call</h1>
  <p>Ask a local shopper to buy and deliver your list, or request collection of an item. Test accounts only. Use fictional locations and goods. No real purchases or dispatch.</p>
+ <section aria-label="How Shopping Call works" className="grid gap-3 sm:grid-cols-3">
+  {[["1 · Request","Choose shopping or pickup and enter a sample postcode district."],["2 · Review","Check the delivery fee and total. Ask for a new shopping quote before approval."],["3 · Handover","Track progress under My requests. Only give the code at delivery."]].map(([title,body])=><article key={title}><strong>{title}</strong><p>{body}</p></article>)}
+ </section>
  <output role="status">{note}</output>
  {!board&&<div className="bar"><a href="/login">Sign in</a><button onClick={()=>void refresh()}>Retry</button></div>}
  {board&&<fieldset disabled={busy} style={{minWidth:0}}><div className="bar">{["Shopping","Pickup","My requests","Courier desk"].map(x=><button key={x} aria-pressed={tab===x} onClick={()=>{open(x);say("")}}>{x}</button>)}<button onClick={()=>void refresh()}>Refresh</button></div>
+ <p role="status">{board.jobs.filter(j=>j.mine&&j.state==="Quoted").length>0&&<button onClick={()=>open("My requests")}>Review pending quotes →</button>}</p>
  <p>{board.stripe?"Stripe test cards only. Save a test card at checkout if offered.":"Simulated payment only. Never enter card details here."} Updates every 20 seconds.</p>
  {shopping||tab==="Pickup"?<form key={tab} onChange={()=>token.current=""} onSubmit={e=>{
  const f=fields(e);token.current||=crypto.randomUUID()

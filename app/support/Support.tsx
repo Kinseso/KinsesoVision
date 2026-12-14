@@ -10,17 +10,28 @@ type Desk={more?:boolean,tickets:Ticket[],ready:boolean,staff:boolean,ref:string
 export default function Support(){
  const {data,status}=useSession()
  const [opened,toggle]=useState(false)
+ const [request,context]=useState("")
+ useEffect(()=>{
+  function showRequest(e:Event){
+   const ref=(e as CustomEvent).detail
+   if(typeof ref!=="string"||!/^[a-f0-9]{8}$/.test(ref))return
+   if(opened&&!window.confirm("Open help for this request? Any unsent draft will be lost."))return
+   context(ref);toggle(true)
+  }
+  window.addEventListener("kinseso:request-help",showRequest)
+  return ()=>window.removeEventListener("kinseso:request-help",showRequest)
+ },[opened])
  const launcher=useRef<HTMLButtonElement>(null)
- function close(){toggle(false);launcher.current?.focus()}
+ function close(){context("");toggle(false);launcher.current?.focus()}
  return <div className="kv-help">
- <button ref={launcher} className="kh-launch" aria-expanded={opened} aria-label="Customer support" onClick={()=>toggle(!opened)}><MessagesSquare size={21}/><span>Help</span></button>
- {opened&&<Panel key={(data?.user as {id?:string})?.id||status} close={close}/>}
+ <button ref={launcher} className="kh-launch" aria-expanded={opened} aria-label="Customer support" onClick={()=>opened?close():toggle(true)}><MessagesSquare size={21}/><span>Help</span></button>
+ {opened&&<Panel request={request} key={request+((data?.user as {id?:string})?.id||status)} close={close}/>}
  </div>
 }
-function Panel({close}:{close:()=>void}){
+function Panel({close,request}:{close:()=>void;request:string}){
  const [offset,page]=useState(0)
- const [history,append]=useState<(Answer&{question:string})[]>([]),[draft,edit]=useState("")
- const [desk,load]=useState<Desk>(),[human,transfer]=useState(false),[selected,select]=useState("")
+ const [history,append]=useState<(Answer&{question:string})[]>([]),[draft,edit]=useState(request?"Shopping Call request "+request+" — I need help with ":"")
+ const [desk,load]=useState<Desk>(),[human,transfer]=useState(!!request),[selected,select]=useState("")
  const [busy,lock]=useState(false),[note,say]=useState(""),[resolve,finish]=useState(false)
  const nonce=useRef(""),pending=useRef(false),seq=useRef(0)
  const log=useRef<HTMLDivElement>(null)
@@ -33,7 +44,8 @@ function Panel({close}:{close:()=>void}){
    const r=await fetch("/api/v1/support?offset="+offset,{cache:"no-store",signal:AbortSignal.timeout(9000),...(send?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:draft,id:selected,nonce:nonce.current,close:resolve})}:{})})
    const result=await r.json()
    if(n!==seq.current)return
-   if(!r.ok){say(result.error||"Inbox unavailable.");return}
+   if(!r.ok){if(r.status===403||r.status===401)load(undefined);say(result.error||"Inbox unavailable.");return}
+   if(result.staff&&!desk?.staff&&request)edit("")
    load(result)
    if(send){edit("");nonce.current="";finish(false);say(result.staff?"Reply saved.":result.ready?"Sent to the support inbox.":"Saved. No staff account is connected yet.")}
   }catch{if(n===seq.current)say("Connection interrupted. Recheck the inbox before retrying.")}
@@ -64,7 +76,7 @@ function Panel({close}:{close:()=>void}){
  <div className="kh-log" ref={log} role="log" aria-live="polite">
  {!inbox?<><p>I’m an automated guide. What can I help you find?</p>
  {history.map((a,i)=><div key={i}><p className="kh-mine">{a.question}</p><p>{a.text} {a.url&&<a href={a.url}>Open page ↗</a>}</p></div>)}</>:<>
- {!desk?.staff&&<p>{!desk?"Checking inbox…":!desk.ready?"Staff access is pending. Requests can be saved, but nobody can reply yet.":"Leave a message for the team. Replies appear here. No immediate response is guaranteed."} Only messages you send here are shared.</p>}
+ {!desk?.staff&&<p>{!desk?"Checking inbox…":!desk.ready?"Staff access is pending. Requests can be saved, but nobody can reply yet.":"Leave a message for the team. Replies appear here. No immediate response is guaranteed."} Review the message before sending. Leave out addresses and handover codes.</p>}
  {ticket&&<><small>Request {ticket.id.slice(0,8)} · {ticket.closed?"Resolved":ticket.messages.at(-1)?.staff?"Staff replied":"Waiting for staff"}</small>
  {ticket.messages.map((m,i)=><p key={i} className={m.staff===desk?.staff?"kh-mine":""}><small>{m.staff?"Support team":"Customer"} · {new Date(m.time).toLocaleString()}</small>{m.text}</p>)}</>}
  </>}

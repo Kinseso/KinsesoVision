@@ -1051,7 +1051,8 @@ test("Shopping Call protects private details, budget, approval and handover",asy
  await call("local/create",input,"client")
  const {jobs}=await board("client")
  assert.equal(jobs.length,1)
- const {invite,pin}=jobs[0]
+ const {invite}=jobs[0]
+ assert.equal(jobs[0].pin,undefined)
  assert.deepEqual((await board("rider")).pool,[])
  await call("local/accept",{id,invite},"client",403)
  await call("local/accept",{id},"rider",403)
@@ -1067,7 +1068,10 @@ test("Shopping Call protects private details, budget, approval and handover",asy
  await call("local/approve",{id,total:2098,rev:2},"client",409)
  await call("local/collected",{id,rev:3},"rider")
  await call("local/deliver",{id,rev:4,pin:"bad"},"rider",409)
+ const {pin}= (await board("client")).jobs[0]
+ assert.match(pin,/^[a-f0-9]{8}$/)
  await call("local/deliver",{id,rev:4,pin},"rider")
+ assert.equal((await board("client")).jobs[0].pin,undefined)
  assert.equal((await board("client")).jobs[0].state,"Delivered")
 })
 test("Pickup board is staff-only and district scoped. Cancellation blocks acceptance",async()=>{
@@ -1117,4 +1121,34 @@ test("Local test checkout checks signature, amount, reference and reuse of saved
  }
  assert.equal(customers,1)
  }finally{global.fetch=before;delete env.STRIPE_KEY}
+})
+
+test("Shopping price review withdraws old approval and records revised totals",async()=>{
+ const input=requestJob(),{id}=input
+ await call("local/create",input,"buyer24")
+ await call("local/register",{name:"Tester",zone:"BD7"},"shopper24")
+ const {invite}=(await board("buyer24")).jobs[0]
+ await call("local/accept",{id,invite},"shopper24")
+ await call("local/quote",{id,cost:1500,rev:1},"shopper24")
+ const review={id,rev:2,reason:"Review substitutions"}
+ await call("local/reprice",review,"shopper24",409)
+ await call("local/reprice",review,"buyer24")
+ await call("local/approve",{id,rev:2,total:1999},"buyer24",409)
+ const job=(await board("shopper24")).jobs[0]
+ assert.equal(job.total,null)
+ assert.equal(job.reason,review.reason)
+ assert.equal(job.invite,undefined)
+ await call("local/quote",{id,cost:1100,rev:3},"shopper24")
+ await call("local/approve",{id,rev:4,total:1599},"buyer24")
+ const final=(await board("buyer24")).jobs[0]
+ assert.deepEqual(final.history.map(x=>x.state),["Open","Accepted","Quoted","Accepted","Quoted","Approved"])
+ assert.deepEqual(final.history.filter(x=>x.total).map(x=>x.total),[1999,1599])
+})
+test("Shopping help escalates delivery issues and filters private invitations",async()=>{
+ const {answer,sensitive}=await import("../app/support/answers.ts")
+ assert.ok(answer("late delivery").handoff)
+ assert.ok(answer("wrong item").handoff)
+ assert.ok(sensitive(crypto.randomUUID()+".abcdef1234567890"))
+ assert.ok(sensitive("handover code: 1234abcd"))
+ assert.equal(sensitive("Shopping Call request ab12cd34 — I need help with delivery"),false)
 })

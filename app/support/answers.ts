@@ -1,7 +1,7 @@
 export type Answer={text:string,url?:string,handoff?:boolean}
 const topics:[RegExp,string,string][]=[
  [/password|sign in|log ?in|register|account access/,"Open Login. Use Forgot password if available. If you’re locked out, choose Talk to a person. Never share a password or code.","/login"],
- [/shopping call|courier|pickup|pick up|delivery|logistics/,"Go to Shopping Call and choose shopping or collection. Use a sample location and invite a registered tester. Deliveries are simulated.","/logistics"],
+ [/shopping call|courier|pickup|pick up|delivery|logistics/,"Open Shopping Call and choose Shopping or Pickup. Use sample details and invite a registered tester. My requests shows progress and lets you request a revised shopping quote before approval. Deliveries are simulated.","/logistics"],
  [/order|basket|checkout|purchase/,"Open Orders to view your trial order. You can cancel a submitted order before checkout starts.","/orders"],
  [/insurance|vehicle|quote|policy|cover/,"Select a cover type and enter existing quotes. For a car, van or fleet, Change vehicle lets you compare replacement costs. Kinseso cannot issue or amend cover.","/insurance"],
  [/camera|record|dashcam|gps|device/,"Register a device, then open SecureStream while stationary. Record a sample scene and check that the clip is verified in the vault.","/blog/recording-check"],
@@ -31,9 +31,9 @@ export function answer(input:string):Answer{
  const q=input.trim().toLowerCase().replace(/[?!.,]+$/,"")
  if(/\b(human|person|agent|advis[oe]r|representative|staff|manager|operator|supervisor|someone|customer (service|care|support)|speak to|talk to|live support|live chat|real people|support team|call me|contact support|speak with|escalate)\b/.test(q))
   return {text:"I can pass a message to the support team. Review the text and send your request below.",handoff:true}
- if(/refund|charged|disput|fraud|scam|abuse|harass|unsafe|underage|threat|hacked|stolen|unauthori[sz]ed|lost access|locked out|complain|breach|delete (my |the )?(account|data)|failed|broken|not work|doesn.t work|didn.t help|still stuck|not helpful|missing order|payment issue|double charge|need to speak|suspended|blocked account|not received|can.t (log|sign)|cannot (log|sign)/.test(q))
+ if(/refund|charged|disput|fraud|scam|abuse|harass|unsafe|underage|threat|hacked|stolen|unauthori[sz]ed|lost access|locked out|complain|breach|delete (my |the )?(account|data)|failed|broken|not work|doesn.t work|didn.t help|still stuck|not helpful|missing order|missing delivery|late delivery|courier didn.t|wrong item|damaged item|payment issue|double charge|need to speak|suspended|blocked account|not received|can.t (log|sign)|cannot (log|sign)/.test(q))
   return {text:"This needs a person to review it. Send a brief description without private details. This inbox is not an emergency service.",handoff:true}
  const hit=topics.find(([pattern])=>pattern.test(q))
  return hit?{text:hit[1],url:hit[2]}:{text:"I don’t have a reliable answer for that. You can send the question to a person below.",handoff:true}
 }
-export const sensitive=(s:string)=>/(?:\d[ -]*){12,}|(?:password|passcode|pin|otp|recovery phrase|seed phrase|verification code)\s*(?:is|:|=)\s*\S+|\b(?:sk_live_|sk_test_)|\b[\w.+-]+@[\w.-]+\.\w+/i.test(s)
+export const sensitive=(s:string)=>/(?:\d[ -]*){12,}|(?:[a-f0-9-]{36}\.[a-f0-9]{16})|(?:handover code|password|passcode|pin|otp|recovery phrase|seed phrase|verification code)\s*(?:is|:|=)\s*\S+|\b(?:sk_live_|sk_test_)|\b[\w.+-]+@[\w.-]+\.\w+/i.test(s)

@@ -19,7 +19,7 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
   const jobs=(await q("SELECT * FROM local_jobs WHERE owner=? OR courier=? ORDER BY created DESC LIMIT 60",user,user).all<Row>()).results.map(row=>{
    const {pin,invite,session,checkout,customer,...details}=JSON.parse(row.body)
    const mine=row.owner===user
-   return {id:row.id,mine,state:row.state,rev:row.rev,created:row.created,...details,...(mine?{pin,invite}:{})}
+   return {id:row.id,mine,state:row.state,rev:row.rev,created:row.created,...details,...(mine&&row.state==="Open"?{invite}:{}),...(mine&&row.state==="On the way"?{pin}:{})}
   })
   const pool=approved?(await q("SELECT id,body FROM local_jobs WHERE area=? AND state='Open' AND owner<>? ORDER BY created DESC LIMIT 30",staff!.area,user).all<Row>()).results.map(row=>{
    const {kind,zone,limit,fee}=JSON.parse(row.body)
@@ -42,7 +42,7 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
    return true
   }
   if(Number(await q("SELECT count(*) AS n FROM local_jobs WHERE owner=? AND state NOT IN ('Delivered','Cancelled')",user).first("n"))>=5)deny(409,"Finish or cancel an active request first")
-  const body={...input,fee:input.kind==="Shopping"?499:299,invite:code(),pin:code().slice(0,8)}
+  const body={...input,history:[{state:"Open",time:now}],fee:input.kind==="Shopping"?499:299,invite:code(),pin:code().slice(0,8)}
   await q("INSERT INTO local_jobs VALUES(?,?,NULL,?,'Open',0,?,?)",id,user,input.zone,JSON.stringify(body),now).run()
   return true
  }
@@ -50,7 +50,8 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
  if(!job)deny(404,"Request unavailable")
  const b=JSON.parse(job!.body),mine=user===job!.owner,assigned=user===job!.courier
  async function change(state:string,extra:Row={},courier=job!.courier){
-  const result=await q("UPDATE local_jobs SET state=?,body=?,courier=?,rev=rev+1 WHERE id=? AND rev=?",state,JSON.stringify({...b,...extra,updated:now}),courier,id,job!.rev).run()
+  const history=[...(b.history||[{state:"Open",time:job!.created}]),{state,time:now,total:extra.total??undefined}].slice(-30)
+  const result=await q("UPDATE local_jobs SET state=?,body=?,courier=?,rev=rev+1 WHERE id=? AND rev=?",state,JSON.stringify({...b,...extra,history,updated:now}),courier,id,job!.rev).run()
   if(!result.meta.changes)deny(409,"Request changed. Refresh to review.")
   return true
  }
@@ -70,10 +71,14 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
  if(!mine&&!assigned)deny(403,"Private request")
  if(data.rev!==job!.rev)deny(409,"Request changed. Review the new details.")
  if(action==="cancel"&&(mine||assigned)&&["Open","Accepted","Quoted"].includes(state))return change("Cancelled")
+ if(action==="reprice"&&mine&&state==="Quoted"&&b.kind==="Shopping"){
+  const reason=z.enum(["Check the price","Remove unavailable items","Review substitutions"]).parse(data.reason)
+  return change("Accepted",{reason,total:null})
+ }
  if(action==="quote"&&assigned&&state==="Accepted"){
   const cost=money.min(1).parse(data.cost)
   if(cost>b.limit)deny(400,"Above the customer’s limit")
-  return change("Quoted",{total:b.fee+cost})
+  return change("Quoted",{total:b.fee+cost,reason:null})
  }
  if(action==="approve"&&mine&&state==="Quoted"&&data.total===b.total){
   if(!stripe)return change("Approved",{paid:"Simulated"})

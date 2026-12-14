@@ -222,7 +222,7 @@ export async function handle(r: Request, e: Env) {
       fail(400, "Invalid request");
     if(k==="local"){
       if(get&&!id)return json(await localJobs(q,e,t,"list",{},url.origin))
-      if(post&&["register","create","accept","quote","approve","resume","cancel","collected","deliver"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
+      if(post&&["register","create","accept","quote","reprice","approve","resume","cancel","collected","deliver"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
       fail(404,"Unknown local action")
     }
     if(k==="shop"){
