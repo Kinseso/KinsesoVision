@@ -15,12 +15,14 @@ let user=paid
 const config=settings.defaults()
 config.creativeEnabled=true
 config.ai.dailyPence=20
+config.plans.professional.images=1
 const pending=[]
 let calls=0
-Object.assign(env,{OPENAI_API_KEY:"mock",CREATIVE_SPEND_APPROVED:"preview",
+Object.assign(env,{CREATIVE_APPROVED_MODELS:"gpt-image-1",CREATIVE_MODEL_MAX_PENCE:'{"gpt-image-1":{"image":10}}',OPENAI_API_KEY:"mock",CREATIVE_SPEND_APPROVED:"preview",
  CREATIVE_RATES_VALID_UNTIL:"2099-01-01",CREATIVE_MAX_PENCE:'{"image":10,"video":10}'})
 global.fetch=async()=>{throw Error("No network allowed")}
 const mocks={
+ "node:crypto":require("node:crypto"),"@/app/lib/creative/credits":require("../app/lib/creative/credits.ts"),
  "next/server":{after:fn=>pending.push(fn)},
  "next-auth":{getServerSession:async()=>({user:{id:user}})},
  "@/app/lib/auth":{},"@/lib/prisma":{prisma:db},
@@ -28,7 +30,7 @@ const mocks={
  "@/app/lib/business-settings":settings,
  "@/app/lib/entitlements":require("../app/lib/entitlements.ts"),
  "@/app/lib/creative/policy":require("../app/lib/creative/policy.ts"),
- "@/app/lib/creative/provider":{openAI:()=>({}),generate:async()=>{
+ "@/app/lib/creative/provider":{...require("../app/lib/creative/provider.ts"),configured:()=>({}),generate:async()=>{
   calls++
   return {bytes:Buffer.from("mock"),mime:"image/png"}
  }}
@@ -39,9 +41,10 @@ const compiled=ts.transpileModule(fs.readFileSync("app/api/v1/creative-jobs/rout
 new Function("exports","require",compiled)(route,k=>mocks[k])
 const origin="https://fixture.invalid"
 const post=requestId=>route.POST(new Request(origin,{method:"POST",headers:{origin,"content-type":"application/json"},
- body:JSON.stringify({kind:"image",prompt:"Mock",rights:true,consent:true,requestId})}))
+ body:JSON.stringify({kind:"image",quote:"1/image/gpt-image-1/10",prompt:"Mock",rights:true,consent:true,requestId})}))
 const asset=id=>route.GET(new Request(origin+"?id="+id))
 async function run(){
+ await db.$executeRaw`INSERT INTO "StudioCredits"(receipt,owner,category,credits,pence,actor) VALUES('test',${paid},'image',1,0,'qa')`
  const id=randomUUID()
  const duplicate=await Promise.all([post(id),post(id)])
  assert.deepEqual(duplicate.map(x=>x.status).sort(),[200,202])
@@ -50,6 +53,12 @@ async function run(){
  assert.equal(pending.length,2)
  await Promise.all(pending.map(fn=>fn()))
  assert.equal(calls,2)
+ const usage=await (await route.GET(new Request(origin))).json()
+ assert.equal(usage.imagesUsed,1)
+ assert.equal(usage.extra.image,0)
+ config.ai.dailyPence=200
+ assert.equal((await post(randomUUID())).status,429)
+ config.ai.dailyPence=20
  assert.equal(await (await asset(id)).text(),"mock")
  user="free"+env.QA_ID
  assert.equal((await asset(id)).status,404)

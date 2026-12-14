@@ -11,7 +11,7 @@ if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
 def prisma(*args):
  subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 prisma("push","--skip-generate")
-for migration in ["configuration","creative-storage"]:
+for migration in ["configuration","creative-storage","studio"]:
  prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
 uid=secrets.token_hex(12)
 ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
@@ -26,6 +26,10 @@ await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',statu
 subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 del env['QA_PASSWORD']
 subprocess.run(['node','tests/local-creative.cjs'],env=env,check=True)
+env.update(NODE_OPTIONS="--require="+os.path.abspath("tests/local-provider.cjs"),
+ OPENAI_API_KEY="fixture-only",CREATIVE_SPEND_APPROVED="preview",CREATIVE_RATES_VALID_UNTIL="2099-01-01",
+ CREATIVE_APPROVED_MODELS="gpt-4.1-mini,gpt-image-1",
+ CREATIVE_MODEL_MAX_PENCE=json.dumps({"gpt-4.1-mini":{"assistant":1,"storyboard":2},"gpt-image-1":{"image":10}}))
 server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p','3456'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
 try:
  time.sleep(3)
@@ -62,6 +66,8 @@ try:
   assert post(paid,'creative-jobs',{}).status==503
   assert get(paid,'company').status==200
   print('Professional camera limit, creative isolation, spending gate and analytics passed.')
+  from studio_browser import check_studio
+  check_studio(paid,free,url)
   admin=login('admin')
   subject=post(admin,'control',dict(action='lookup',email='free'+uid+'@example.invalid')).json()
   change=dict(action='suspend',ref=subject['ref'],email=subject['email'],revision=subject['revision'])
@@ -73,12 +79,30 @@ try:
   assert post(admin,'control',change).status==409
   assert get(free,'account').status in [401,403]
   print('Account confirmation, action binding, replay protection and session revocation passed.')
+  assert get(paid,'studio-admin').status==403
+  assert get(paid,'studio-credits').json()['packages']==[]
+  jobs=get(admin,'studio-admin').json()
+  assert jobs['metrics']['reserved']==20 and jobs['metrics']['pending']==2
+  for op in [dict(type='charge',reference=jobs['jobs'][0]['reference'],pence=8,receipt='mock-line-1'),dict(type='promo',email='paid'+uid+'@example.invalid',category='video',credits=3,receipt='mock-grant-1')]:
+   review=post(admin,'studio-admin',dict(op=op)).json()
+   body=dict(op=op,**review)
+   assert post(admin,'studio-admin',body).status==403
+   body['confirm']=op['type'].upper()
+   assert post(admin,'studio-admin',body).status==200
+   assert post(admin,'studio-admin',body).status==409
+  metrics=get(admin,'studio-admin').json()['metrics']
+  assert metrics['actual']==8 and metrics['committed']==20
+  assert get(paid,'creative-jobs').json()['extra']['video']==3
+  print('Admin cost reconciliation, conservative cap, promotional credits and replay rejection passed.')
   config=get(admin,'configuration')
   assert config.status==200,config.status
   base=config.json()
   assert post(admin,'configuration',{},'https://example.invalid').status==403
   data=dict(expires=4102444800000,revision=base['revision'],reason='Local QA change',settings=base['settings'])
   data['settings']['plans']['professional']['cameras']=2
+  data['settings']['creativeEnabled']=True
+  data['settings']['plans']['professional']['text']=4
+  data['settings']['ai']['perMinute']=10
   review=post(admin,'configuration',data)
   assert review.status==200,review.status
   assert review.json()["expires"]<=int(time.time()*1000)+120000
@@ -89,6 +113,26 @@ try:
   assert post(admin,'configuration',data).status==409
   assert get(paid,'account').json()['data']['limits']['cameras']==2
   assert len(get(paid,'devices').json()['data'])==3
+  offers=get(paid,'creative-jobs').json()['offers']
+  assert set(offers)=={'assistant','storyboard','image'}
+  for kind in ['assistant','storyboard','image']:
+   import uuid
+   job=dict(kind=kind,prompt='QA fixture',rights=True,consent=True,requestId=str(uuid.uuid4()))
+   assert post(paid,'creative-jobs',dict(job,quote="outdated")).status==409
+   job['quote']=offers[kind]['quote']
+   assert post(paid,'creative-jobs',job).status==202
+   for _ in range(30):
+    output=get(paid,'creative-jobs?id='+job['requestId'])
+    if output.ok:break
+    time.sleep(.25)
+   assert output.status==200,(kind,output.status)
+   if kind=='image':assert output.body().startswith(b'\x89PNG')
+   if kind=='assistant':assert 'close-up' in output.text()
+   if kind=='storyboard':assert output.json()['scenes'][0]['title']=='Mock campaign'
+  summary=get(paid,'creative-jobs').json()
+  assert summary['textUsed']==2 and summary['imagesUsed']==2
+  assert get(admin,'studio-admin').json()['metrics']['committed']==33
+  print('Authenticated background jobs, model quote binding, asset serving and mock deductions passed.')
   rollback=dict(restore=base['revision'],revision=base['revision']+1,reason='Rollback QA limits')
   rollback.update(post(admin,'configuration',rollback).json())
   rollback['confirm']='APPLY '+str(base['revision']+2)

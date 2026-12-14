@@ -1,9 +1,11 @@
 import {z} from "zod"
-export const kinds=["image","edit","script","story","subtitles","caption","hashtags","advert","brief","video","voice"] as const
+export const kinds=["assistant","storyboard","image","edit","script","story","subtitles","caption","hashtags","advert","brief","video","voice"] as const
 export type Kind=typeof kinds[number]
 export const requestSchema=z.object({
  kind:z.enum(kinds),prompt:z.string().trim().min(1).max(1500),
  requestId:z.string().uuid(),rights:z.literal(true),consent:z.literal(true),
+ voice:z.enum(["alloy","nova","onyx","shimmer"]).optional(),
+ quote:z.string().max(140).optional(),
  image:z.string().max(2600000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/).optional()
 }).strict().refine(x=>x.kind==="edit"?!!x.image:!x.image||x.kind==="video")
 export type JobInput=z.infer<typeof requestSchema>

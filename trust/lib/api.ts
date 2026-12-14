@@ -630,7 +630,34 @@ export async function handle(r: Request, e: Env) {
           },
         });
       }
-      if (post && id === "posts" && !a) {
+      let dispatch:string|undefined
+      if(id==="schedule"){
+        if(get){
+          const queue=(await list("studio_queue")).sort((x,y)=>x.due-y.due)
+          const stats=await q("SELECT count(DISTINCT p.id) posts,count(r.post) likes FROM posts p LEFT JOIN reactions r ON r.post=p.id AND r.kind='like' WHERE p.creator=?",me).first()
+          return json({profile:true,queue,stats})
+        }
+        if(del&&a){
+          const result=await q("DELETE FROM records WHERE tenant=? AND kind='studio_queue' AND id=?",t,uuid.parse(a)).run()
+          if(!result.meta.changes)fail(404,"Post already handled or unavailable")
+          return json({canceled:true})
+        }
+        if(!post||!e.creativeAccess||!await e.creativeAccess())fail(403,"Active creative subscription required")
+        if(!a){
+          const entry=z.object({original:z.literal(true),approved:z.literal(true),caption:text(470),due:z.number().int().nonnegative()}).strict().parse(data)
+          if(entry.due&&(entry.due<=now||entry.due>now+14*86400000))fail(400,"Choose a time within two weeks")
+          const [count]=(await q("SELECT count(*) n FROM records WHERE tenant=? AND kind='studio_queue'",t).all<Row>()).results
+          if(count.n>=10)fail(409,"Remove a scheduled post first")
+          return json(await add("studio_queue",{caption:"AI-assisted · "+entry.caption,due:entry.due||now,creator:me}))
+        }
+        if(data.dispatch!==true)fail(400,"Dispatch confirmation missing")
+        dispatch=uuid.parse(a)
+        const entry=await need("studio_queue",dispatch)
+        if(entry.creator!==me||entry.due>now||entry.due+300000<now)fail(409,"Posting time or profile changed. Cancel expired posts.")
+        // Never allow the dispatch request to change the approved text or monetise it.
+        Object.assign(data,{caption:entry.caption,topic:"Creative Pilot",link:"",price:0,original:true,ads:false})
+      }
+      if (post && ((id === "posts" && !a)||dispatch)) {
         const pid = uid();
         const price = data.price ? pennies.parse(data.price) : 0;
         const premium = price ? text(6000).parse(data.premium) : "";
@@ -687,6 +714,7 @@ export async function handle(r: Request, e: Env) {
             ),
             q("INSERT INTO offers VALUES(?,?,?,?)", pid, price, premium, ads),
             q("INSERT INTO credits VALUES(?,?,?)", pid, actor!.name, receipt),
+            ...(dispatch?[q("DELETE FROM records WHERE tenant=? AND kind='studio_queue' AND id=?",t,dispatch),audit("studio.publish",pid)]:[]),
             ...digests.map((d) =>
               q("INSERT INTO fingerprints VALUES(?,?)", d, pid),
             ),

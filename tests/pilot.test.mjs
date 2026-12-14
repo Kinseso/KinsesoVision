@@ -1233,3 +1233,34 @@ test("plan controls reject spoofed grants, retain evidence and isolate team repo
   await call("evidence/"+x.id,undefined,owner,200,"DELETE")
  }finally{delete env.limits;delete env.teamSeats}
 })
+
+test("studio queue freezes approval, checks entitlement and prevents early, duplicate and cross-account dispatch",async()=>{
+ const owner="studio-publisher",other="studio-stranger"
+ await call("creators/profile",{name:"Pilot Author"},owner)
+ await call("creators/profile",{name:"Pilot Visitor"},other)
+ const input={caption:"This is my original blue clothing showcase for the new season",original:true,approved:true,due:0}
+ const path="creators/schedule"
+ try{
+  env.creativeAccess=async()=>false
+  await call(path,input,owner,403)
+  env.creativeAccess=async()=>true
+  await call(path,{...input,approved:false},owner,400)
+  const later=await call(path,{...input,due:Date.now()+60000},owner)
+  await call(path+"/"+later.id,{dispatch:true},owner,409)
+  await call(path+"/"+later.id,undefined,other,404,"DELETE")
+  await call(path+"/"+later.id,undefined,owner,200,"DELETE")
+  const entry=await call(path,input,owner)
+  const target=path+"/"+entry.id
+  assert.equal((await call(path,undefined,other)).queue.length,0)
+  await call(target,{dispatch:true},other,404)
+  env.creativeAccess=async()=>false
+  await call(target,{dispatch:true},owner,403)
+  env.creativeAccess=async()=>true
+  await call(target,{dispatch:true,caption:"modified",price:1200,ads:true},owner)
+  await call(target,{dispatch:true},owner,404)
+  const result=await call(path,undefined,owner)
+  assert.equal(result.queue.length,0)
+  assert.equal(result.stats.posts,1)
+  assert.ok((await call("creators",undefined,owner)).items.some(x=>x.caption==="AI-assisted · "+input.caption))
+ }finally{delete env.creativeAccess}
+})

@@ -1,10 +1,12 @@
-import type {JobInput} from "./policy"
+import type {JobInput,Kind} from "./policy"
 export type Result={mime:string,bytes:Buffer}
 export interface CreativeProvider{
  moderate:(text:string,image?:string)=>Promise<boolean>
  create:(input:JobInput)=>Promise<Result>
 }
 const instructions={
+ assistant:"You are a creative director. Reply conversationally to the latest request. Recommend a format, specific scene sequence, script, visual style, licensed music direction, narration and publishing strategy. Never claim to have generated assets or published a post. Do not invent endorsements.",
+ storyboard:'Return only valid JSON without markdown. Use {"ratio":"9:16","post":"social copy","scenes":[{"title":"opening","visual":"shot description","narration":"spoken script","caption":"one short subtitle","duration":5}]}. Choose 9:16, 16:9 or 1:1. Use 1 to 8 scenes of 1 to 30 integer seconds each and match requested total time up to 180 seconds. Keep each scene under 55 words. Include a clear closing action. No unsupported claims.',
  story:"Write a short original story.",subtitles:"Create a WebVTT subtitle draft from the supplied transcript. Mark estimated timings.",
  script:"Write a short original script.",caption:"Write a social caption under 400 characters.",
  hashtags:"Suggest up to eight relevant hashtags.",advert:"Write truthful short advertising copy without unsupported claims.",
@@ -26,7 +28,7 @@ export function openAI(key:string,send:typeof fetch=fetch,models={textModel:"gpt
    const result=await (await call("moderations",{model:"omni-moderation-latest",input})).json()
    return result.results?.[0]?.flagged===false
   },
-  async create({kind,prompt,image}){
+  async create({kind,prompt,image,voice}){
    const form=new FormData()
    form.set("prompt",prompt)
    if(image){
@@ -54,10 +56,10 @@ export function openAI(key:string,send:typeof fetch=fetch,models={textModel:"gpt
     throw Error("Video timed out")
    }
    if(kind==="voice"){
-    const audio=await call("audio/speech",{model:models.voiceModel,voice:"alloy",input:prompt})
+    const audio=await call("audio/speech",{model:models.voiceModel,voice:voice||"alloy",input:prompt})
     return {mime:"audio/mpeg",bytes:Buffer.from(await audio.arrayBuffer())}
    }
-   const result=await (await call("responses",{model:models.textModel,store:false,max_output_tokens:400,
+   const result=await (await call("responses",{model:models.textModel,store:false,max_output_tokens:kind==="storyboard"?2400:400,
      instructions:instructions[kind],input:prompt})).json()
    const text=result.output?.find((o:{type:string})=>o.type==="message")?.content?.find((c:{type:string})=>c.type==="output_text")?.text
    if(!text)throw Error()
@@ -72,4 +74,103 @@ export async function generate(provider:CreativeProvider,input:JobInput){
  if(result.mime==="text/plain"&&!await provider.moderate(result.bytes.toString()))throw Error("Review required")
  if(result.mime==="image/png"&&!await provider.moderate("Review generated image","data:image/png;base64,"+result.bytes.toString("base64")))throw Error("Review required")
  return result
+}
+
+type Models={textModel:string,imageModel:string,voiceModel:string,videoModel:string}
+export function modelFor(k:Kind,m:Models){
+ return k==="video"?m.videoModel:k==="voice"?m.voiceModel:k==="image"||k==="edit"?m.imageModel:m.textModel
+}
+export function premium(model:string){
+ return model==="gen4_turbo"||model.startsWith("veo-")||model==="eleven_multilingual_v2"
+}
+export function vendor(model:string){
+ if(model.startsWith("gemini-")||model.startsWith("veo-"))return "Google"
+ if(model==="gen4_turbo")return "Runway"
+ if(model==="eleven_multilingual_v2")return "ElevenLabs"
+ return "OpenAI"
+}
+export function authorised(model:string,env=process.env){
+ if(model==="disabled"||!env.OPENAI_API_KEY)return false
+ const provider=vendor(model)
+ if(provider==="Google"&&!env.GEMINI_API_KEY)return false
+ if(provider==="Runway"&&!env.RUNWAY_API_SECRET)return false
+ if(provider==="ElevenLabs"&&(!env.ELEVENLABS_API_KEY||!/^[a-zA-Z0-9]{20}$/.test(env.ELEVENLABS_LICENSED_STOCK_VOICE_ID||"")))return false
+ return env.CREATIVE_APPROVED_MODELS?.split(",").includes(model)===true
+}
+// Only retry idempotent status reads. An ambiguous create must never be resubmitted.
+export function configured(models:Models,env=process.env,send:typeof fetch=fetch,wait=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms))):CreativeProvider{
+ const base=openAI(env.OPENAI_API_KEY!,send,models)
+ async function request(url:string,headers:Record<string,string>,body?:object){
+  for(let n=0;;n++){
+   const response=await send(url,{method:body?"POST":"GET",headers:body?{...headers,"Content-Type":"application/json"}:headers,
+    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(body?45000:12000),redirect:"error",cache:"no-store"})
+   if(response.ok)return response
+   if(body||n>=2||(response.status!==429&&response.status<500))throw Error("Provider unavailable")
+   await wait(500*(2**n))
+  }
+ }
+ async function video(url:string,headers:Record<string,string>){
+  const response=await request(url,headers)
+  if(!response.headers.get("content-type")?.startsWith("video/mp4")||Number(response.headers.get("content-length"))>12000000)throw Error()
+  const bytes=Buffer.from(await response.arrayBuffer())
+  if(bytes.toString("ascii",4,8)!=="ftyp")throw Error()
+  return {mime:"video/mp4",bytes}
+ }
+ return {moderate:base.moderate,async create(job){
+  const {kind,prompt,image}=job,model=modelFor(kind,models)
+  if(!authorised(model,env))throw Error("Unapproved model")
+  const provider=vendor(model)
+  if(provider==="OpenAI")return base.create(job)
+  if(provider==="ElevenLabs"){
+   const res=await request("https://api.elevenlabs.io/v1/text-to-speech/"+env.ELEVENLABS_LICENSED_STOCK_VOICE_ID+"?output_format=mp3_44100_128",
+    {"xi-api-key":env.ELEVENLABS_API_KEY!},{model_id:model,text:prompt})
+   if(!res.headers.get("content-type")?.startsWith("audio/mpeg"))throw Error()
+   return {mime:"audio/mpeg",bytes:Buffer.from(await res.arrayBuffer())}
+  }
+  if(provider==="Runway"){
+   if(!image||prompt.length>1000)throw Error()
+   const root="https://api.dev.runwayml.com/v1/"
+   const headers={Authorization:"Bearer "+env.RUNWAY_API_SECRET,"X-Runway-Version":"2024-11-06"}
+   const {id}=await (await request(root+"image_to_video",headers,{model,promptImage:image,promptText:prompt,ratio:"1280:720",duration:5})).json()
+   if(!/^[0-9a-f-]{36}$/i.test(id))throw Error()
+   for(let i=0;i<18;i++){
+    await wait(5000)
+    const task=await (await request(root+"tasks/"+id,headers)).json()
+    if(task.status==="FAILED"||task.status==="CANCELED")throw Error()
+    if(task.status==="SUCCEEDED"){
+     const url=new URL(task.output[0])
+     if(url.protocol!=="https:"||!url.hostname.endsWith(".runwayml.com")||url.port||url.username||url.password)throw Error()
+     return video(url.href,{})
+    }
+   }
+   throw Error("Timed out")
+  }
+  const root="https://generativelanguage.googleapis.com/v1beta/"
+  const headers={"x-goog-api-key":env.GEMINI_API_KEY!}
+  if(kind==="video"){
+   const input=image?{image:{bytesBase64Encoded:image.split(",")[1],mimeType:image.slice(5,image.indexOf(";"))}}:{}
+   const {name}=await (await request(root+"models/"+model+":predictLongRunning",headers,
+    {instances:[{prompt,...input}],parameters:{aspectRatio:"16:9",sampleCount:1}})).json()
+   if(!/^models\/veo-3\.0-generate-001\/operations\/[\w-]+$/.test(name))throw Error()
+   for(let i=0;i<18;i++){
+    await wait(5000)
+    const task=await (await request(root+name,headers)).json()
+    if(task.error)throw Error()
+    if(task.done){
+     const url=new URL(task.response.generateVideoResponse.generatedSamples[0].video.uri)
+     if(url.origin!=="https://generativelanguage.googleapis.com"||!/^\/download\/v1beta\/files\/[\w-]+:download$/.test(url.pathname))throw Error()
+     return video(url.href,headers)
+    }
+   }
+   throw Error("Timed out")
+  }
+  if(kind==="image"||kind==="edit"||kind==="voice")throw Error()
+  const res=await request(root+"models/"+model+":generateContent",headers,{
+   systemInstruction:{parts:[{text:instructions[kind]}]},contents:[{parts:[{text:prompt}]}],
+   generationConfig:{maxOutputTokens:kind==="storyboard"?3500:1200,...(kind==="storyboard"?{responseMimeType:"application/json"}:{})}
+  })
+  const text=(await res.json()).candidates?.[0]?.content?.parts?.[0]?.text
+  if(typeof text!=="string")throw Error()
+  return {mime:"text/plain",bytes:Buffer.from(text)}
+ }}
 }

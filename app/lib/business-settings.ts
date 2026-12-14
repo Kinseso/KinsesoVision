@@ -8,7 +8,7 @@ const tier=z.object({
  name:label,pence:count.min(50).max(100000),period:z.enum(["month","year"]),
  storageGB:count.min(1).max(1000),cameras:count.min(1).max(50),days:count.min(1).max(365),
  images:count.max(1000),team:count.max(50),advanced:z.boolean(),analytics:z.enum(["none","basic","advanced"]),
- priority:z.boolean(),available:z.boolean(),recording:z.boolean(),arrival:z.boolean(),creative:z.boolean(),
+ premiumModels:z.boolean().default(false),priority:z.boolean(),available:z.boolean(),recording:z.boolean(),arrival:z.boolean(),creative:z.boolean(),
  voice:count.max(5000),text:count.max(5000)
 }).strict()
 export const schema=z.object({
@@ -16,8 +16,8 @@ export const schema=z.object({
  trialDays:count.max(90),trialEligible:z.boolean(),maintenance:z.boolean(),checkout:z.boolean(),
  upgrades:z.boolean(),downgrades:z.boolean(),promotionCodes:z.boolean(),coupon:z.string().regex(/^[a-zA-Z0-9_-]{0,80}$/),
  alerts:z.boolean(),storageAlert:count.min(1).max(100),creativeEnabled:z.boolean(),
- ai:z.object({provider:z.enum(["openai","disabled"]),textModel:z.enum(["gpt-4.1-mini","gpt-4.1-nano"]),
-  imageModel:z.enum(["gpt-image-1","gpt-image-1-mini"]),voiceModel:z.literal("gpt-4o-mini-tts"),videoModel:z.enum(["disabled","sora-2"]),
+ ai:z.object({provider:z.enum(["openai","disabled"]),textModel:z.enum(["gpt-4.1-mini","gpt-4.1-nano","gemini-2.5-flash","disabled"]),
+  imageModel:z.enum(["gpt-image-1","gpt-image-1-mini","disabled"]),voiceModel:z.enum(["gpt-4o-mini-tts","eleven_multilingual_v2","disabled"]),videoModel:z.enum(["disabled","sora-2","veo-3.0-generate-001","gen4_turbo"]),
   dailyPence:count.max(5000),monthlyPence:count.max(5000),perMinute:count.min(1).max(10)}).strict(),
  packages:z.array(z.object({name:label,kind:z.enum(["image","video","text","voice"]),credits:count.min(1).max(500),pence:count.min(50).max(100000)}).strict()).max(12),
  monthlyCostPence:count.max(100000000).nullable()
@@ -25,7 +25,7 @@ export const schema=z.object({
 export type Settings=z.infer<typeof schema>
 export const tierKeys=Object.keys(tiers) as Tier[]
 export function defaults(live=false):Settings{
- const plan=(key:Tier)=>({...tiers[key],pence:monthlyPence[key],period:"month" as const,available:true,recording:true,arrival:true,creative:true,voice:0,text:0})
+ const plan=(key:Tier)=>({...tiers[key],pence:monthlyPence[key],period:"month" as const,available:true,premiumModels:false,recording:true,arrival:true,creative:true,voice:0,text:0})
  return {plans:{essential:plan("essential"),professional:plan("professional"),premium:plan("premium")},
   trialDays:14,trialEligible:true,maintenance:false,checkout:true,upgrades:true,downgrades:true,
   promotionCodes:false,coupon:"",alerts:true,storageAlert:80,creativeEnabled:false,
@@ -39,7 +39,7 @@ export function validate(input:unknown,live:boolean){
  return s
 }
 export function allowance(s:Settings,tier:Tier|null){
- if(!tier)return {name:"Free",storageGB:0,storageBytes:0,cameras:0,days:0,images:0,team:0,advanced:false,analytics:"none",priority:false,recording:false,arrival:false,creative:false,voice:0,text:0}
+ if(!tier)return {name:"Free",storageGB:0,storageBytes:0,cameras:0,days:0,images:0,team:0,advanced:false,analytics:"none",priority:false,premiumModels:false,recording:false,arrival:false,creative:false,voice:0,text:0}
  const p=s.plans[tier]
  return {...p,storageBytes:p.recording?p.storageGB*1e9:0,cameras:p.recording?p.cameras:0}
 }

@@ -53,6 +53,7 @@ export default function Creative({draft}:{draft:(v:string)=>void}){
   const id=setInterval(()=>{const f=(Date.now()-start)/5000;paint(f);if(f>=1||!canvas.current){clearInterval(id);r.stop()}},42)
  }
  return <section id="social-design" className="panel"><MediaGuide name="create"/>
+ <a href="/studio" className="underline">Open AI Creative Pilot · projects and timeline</a>
  <div className="row">{[["design","Design a post"],["live","Camera rehearsal"]].map(([v,title])=><button type="button" disabled={busy} key={v} onClick={()=>{stop();say("");show(mode===v?"":v)}}>{title}</button>)}</div>
  {mode==="live"&&<><p>Private rehearsal only. Use Calls and private broadcasts above for invitations. No recording or upload.</p>
  <video style={{maxWidth:"100%",maxHeight:320}} autoPlay playsInline muted ref={video}/>

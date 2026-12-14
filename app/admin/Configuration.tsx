@@ -5,8 +5,8 @@ import type {Settings} from "@/app/lib/business-settings"
 type State={revision:number,settings:Settings,live:boolean,history:{revision:number,created:string,actor:string,reason:string}[]}
 const options:Record<string,string[]>={
  kind:["image","video","voice","text"],period:["month","year"],analytics:["none","basic","advanced"],provider:["disabled","openai"],
- textModel:["gpt-4.1-mini","gpt-4.1-nano"],imageModel:["gpt-image-1","gpt-image-1-mini"],
- videoModel:["disabled","sora-2"],voiceModel:["gpt-4o-mini-tts"]
+ textModel:["gpt-4.1-mini","gpt-4.1-nano","gemini-2.5-flash","disabled"],imageModel:["gpt-image-1","gpt-image-1-mini","disabled"],
+ videoModel:["disabled","sora-2","veo-3.0-generate-001","gen4_turbo"],voiceModel:["gpt-4o-mini-tts","eleven_multilingual_v2","disabled"]
 }
 const names:Record<string,string>={pence:"Price (pence)",storageGB:"Storage (GB)",days:"Retention (days)",images:"Monthly image credits",text:"Monthly text credits",voice:"Monthly voice credits",advanced:"Advanced driving and ArrivalID",team:"Reporting seats",priority:"Priority support",checkout:"Allow checkout when release gates pass",creativeEnabled:"Allow generation when spending is approved",trialEligible:"Offer a first trial",monthlyCostPence:"Estimated monthly costs (pence, blank if unknown)",storageAlert:"Storage warning (%)"}
 const btn="rounded-lg bg-teal-800 px-4 py-2 disabled:opacity-50"
@@ -69,7 +69,7 @@ export default function Configuration(){
    <fieldset disabled={busy||!!review} className="space-y-4">
     <details><summary>Billing, access and notifications</summary>{fields(form)}</details>
     {Object.entries(form.plans).map(([k,plan])=><details key={k}><summary>{plan.name} · £{(plan.pence/100).toFixed(2)} / {plan.period}</summary>{fields(plan,["plans",k])}</details>)}
-    <details><summary>AI providers and budget ceilings</summary><p>Amounts in pence. No automatic increases. Video requires separate credits.</p>{fields(form.ai,["ai"])}</details>
+    <details><summary>AI providers and budget ceilings</summary><p>Amounts in pence. No automatic increases. Video requires separate credits. OpenAI moderates inputs. Each additional provider needs independent approval and a verified rate for its model.</p>{fields(form.ai,["ai"])}</details>
     <details><summary>Credit packages</summary>
      {form.packages.map((p,i)=><div key={i}>{fields(p,["packages",String(i)])}<button onClick={()=>edit({...form,packages:form.packages.filter((_,j)=>i!==j)})}>Remove package</button></div>)}
      <button className={btn} onClick={()=>edit({...form,packages:[...form.packages,{kind:"video",name:"Video credits",credits:1,pence:100}]})}>Add package</button>
