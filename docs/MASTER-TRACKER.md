@@ -122,3 +122,22 @@ Live www.kinsesogroups.co.uk reported revision 149ab11fa0f8, available database,
 - P0 commercial release remains blocked by account review, cost validation, live event confirmation and outstanding lifecycle checks. No payment or payout changes.
 - P0 AI needs restricted credentials, confirmed model availability, consent and retention review, supplier ceilings and separate spending approval. Verify access using the Studio guide. Avatars stay deferred.
 - P1 verify protected preview with authorised sessions, run assistive technology checks and finish Social Hub profile coverage once Test 21B criteria are available. Follow the module register for hardware, safety, legal, recovery and commercial checks. The two production releases do not certify these workflows.
+
+## 14 December 2026 · Creative Pilot release
+
+|Scope|Verified|Release status|
+|---|---|---|
+|Preview 8b103b9 and [97d0f85](https://github.com/Kinseso/KinsesoVision/actions/runs/49396860641)|The Preview process authenticated to OpenAI. Six real API operations passed. [Usage breakdown and limitations](STUDIO.md#openai-development-acceptance-14-december-2026). Isolated Neon reservation consumed, no repeat or customer deduction.|Temporary provider acceptance only. No hosted UI or public paid activation.|
+|Development [063f470](https://github.com/Kinseso/KinsesoVision/actions/runs/49397458574)|Removed paid test hook. 175 tests, optimized build, synthetic PostgreSQL sign-in, MFA, ownership, quota concurrency, reconciliation, recovery, export, mobile and desktop QA passed.|[Protected Preview](https://kinseso-vision-ncjygb3cr-kingsley-iziegbe-agbeso-s-projects.vercel.app) built successfully. Authenticated browser tests ran locally with mock generation.|
+|Production f1e4554 · beta 3|148 tests and optimized build. Dependency audit found zero known issues. Chromium and FFmpeg verified SRT, scene copy, shared media removal, PNG, storyboard and audible WebM export with synthetic material.|[Live editor](https://www.kinsesogroups.co.uk/studio/local) and [release notes](https://www.kinsesogroups.co.uk/releases). No production schema change. Rollback tag rollback/pre-narration-149ab11.|
+
+### Release gates
+
+- P0 AI access. No authorised production key or commercial approval. Keep paid generation closed. The additional Preview-wide secret entry remains in place. Review other preview consumers and scope with the project owner before removing or rotating anything. Only the development branch may qualify for Preview spending.
+- P0 AI reconciliation. Compare project usage with the supplier statement. Admin figures distinguish the historical one-off USD test from live GBP quotas. Verify durable storage of real generated work, private download and deletion, hosted Preview sessions and long-running job recovery before public access. No real AI video test. OpenAI video retired. Alternative adapters remain mock-tested.
+- P0 billing. Live Stripe payouts remain unavailable with overdue diligence. Signed sandbox replay, cancellation and duplicate protection covered by regressions. Keep checkout closed pending provider clearance, positive live webhook evidence, self-service lifecycle, refunds and cost review.
+- P1 platform. Regression tests include Social Hub draft creation, free social and privacy access, evidence preservation, simulated camera interruption and ArrivalID consent withdrawal. Hardware recovery, Test 21B specification, real external publishing and commercial provider approvals remain open. No new physical device or forensic reliability claim.
+
+[Beta 3 production CI](https://github.com/Kinseso/KinsesoVision/actions/runs/49397761489) passed. All [52 menu destinations](audit/f1e4554.jsonl) loaded. Live browser checks at 390 and 1366 pixels confirmed narrative text carried into duplicated scenes with no writes. Health, headers, admin API denial and unsigned webhook rejection passed. See [deployment and rollback details](RELEASES.md).
+
+Development follow-up includes a branch-specific spending gate and a Preview-only historical administrator test summary. The local optimized build and 175 tests passed. The disposable authenticated suite checked the summary with synthetic totals. One four-second hosted editor test on loopback missed the last-frame timing threshold while concurrent browser checks were running. The isolated rerun passed the original threshold. Monitor capture timing under CPU contention before enabling longer paid exports. Browser checks against the protected hosted deployment remain open.

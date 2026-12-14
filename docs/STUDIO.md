@@ -44,3 +44,24 @@ The assistant uses a short context of recent turns. It generates suggested direc
 Run `node scripts/check-creative-access.cjs openai` in a trusted operator environment with a scoped secret injected by the credential manager. The other supported arguments are `google`, `runway` and `elevenlabs`. Use only the intended provider's credential. Never include keys in arguments, browser code, tickets or repository files. The tool reads OPENAI_API_KEY, GEMINI_API_KEY, RUNWAY_API_SECRET or ELEVENLABS_API_KEY. It sends one metadata GET to a fixed HTTPS host and rejects redirects. It never runs as part of a build or on a user request.
 
 The output contains only status information and recognised catalogue identifiers. A match cannot prove permission to generate. Missing entries may reflect pagination, regional restrictions or limited metadata permissions. Runway only checks organisation access. Verify the stock voice licence and ELEVENLABS_LICENSED_STOCK_VOICE_ID separately. Do not broaden access solely to pass a metadata check. Keep approval off until the separate cost and safety review is complete.
+
+## OpenAI development acceptance, 14 December 2026
+
+The Vercel Preview Node process used the branch credential without pulling or displaying a key. Commit 8b103b9 queried the catalogue. Commit 97d0f85 ran the provider directly in the Preview postbuild process. It did not expose a test endpoint, use a customer account or activate the hosted generation UI. Commit 063f470 removed the postbuild hook and all database claim logic. Only an injected test harness remains. Do not rerun the old build as a way to enable generation.
+
+An isolated development-only CreativeAcceptance row required an unclaimed, unexpired campaign, no existing administrator configuration and one atomic claim. The row remains consumed. It contains only aggregate validation metadata and no prompts, keys, generated files or account identifiers. No customer credit was spent. The 31 US cent test reservation is separate from the GBP subscription ledger. Preserve it for audit.
+
+|Operation|Real model|Validation|Conservative USD estimate|
+|---|---|---|---|
+|Script|gpt-4.1-mini|29 input, 17 output tokens, topic match|0.000039|
+|Assistant|gpt-4.1-mini|74 input, 141 output tokens, topic match|0.000256|
+|Speech|tts-1|30 characters, 86,400 bytes of signed PCM|0.000450|
+|Transcription|whisper-1|Converted speech to mono WAV, timed WebVTT, topic match|0.006000|
+|Image|gpt-image-2|19 input, 196 output tokens, decoded 1024 square PNG|0.006032|
+|Edit|gpt-image-2|272 input, 196 output tokens, decoded a different 1024 square PNG|0.008056|
+
+Total estimated USD 0.020833. [OpenAI pricing](https://developers.openai.com/api/docs/pricing/) on the test date was applied without cache discounts. All image input was costed at the more expensive image rate and speech recognition at a full minute. Rounded up per operation to millionths of a dollar. This is not a provider invoice. Confirm the final amount against project usage before recording a settlement. The test checked structure and topic, without judging creative quality or proving that the requested colour and lighting changes were accurate. All output buffers were ephemeral. Supplied image and text moderation was tested. The TTS test requested PCM for the transcription fixture. Interactive narration normally requests MP3.
+
+The catalogue also reported gpt-4o-mini-tts, gpt-image-2.5-flare, gpt-image-2.6-flare and gpt-image-2.6-sunburst. Listing does not prove generation rights or cost. No test ran on those variants. Retired gpt-image-1, gpt-image-1-mini and sora-2 are denied even if previously approved. Existing stored configs remain readable. Review old selections before enabling anything. The [OpenAI Sora API](https://developers.openai.com/api/docs/models/sora-2) is shut down. Other video integrations require separate supplier approval, billing and real output verification.
+
+Release gates remain closed for commercial generation. The authenticated browser fixtures use a disposable database and simulated provider. They test ownership, project reload, duplication, rendering, signed-in permissions, deductions, concurrent limits, administrator confirmation and manual cost reconciliation. They do not prove protected Preview end-to-end generation or production billing.

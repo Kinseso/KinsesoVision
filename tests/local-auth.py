@@ -13,6 +13,7 @@ def prisma(*args):
 prisma("push","--skip-generate")
 for migration in ["configuration","creative-storage","studio"]:
  prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
+prisma("execute","--schema","prisma/schema.prisma","--file","tests/acceptance-fixture.sql")
 uid=secrets.token_hex(12)
 ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
 key=secrets.token_bytes(20)
@@ -144,6 +145,8 @@ try:
   for path in ['/admin','/pricing','/trust/app/billing']:
    assert page.goto(url+path).status==200
    if path=='/admin':
+    page.get_by_text('Release progress',exact=False).first.click()
+    page.get_by_text('6 of 6 checks passed · estimated USD 0.000600',exact=False).wait_for(timeout=7000)
     page.get_by_text('Business configuration',exact=False).first.click()
     page.get_by_text('Billing, access and notifications').wait_for(timeout=12000)
    assert page.evaluate('document.documentElement.scrollWidth-innerWidth')==0,path

@@ -14,6 +14,8 @@ export type Usage={day:number,month:number,images:number,other:number,voice?:num
 export type Rates=Partial<Record<Kind,number>>
 export function budget(env=process.env){
  const live=env.VERCEL_ENV==="production"
+ const scoped=live?env.VERCEL_GIT_COMMIT_REF==="main":
+  env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="trustcloud-development"
  const rates:Rates={}
  if(env.CREATIVE_MAX_PENCE){
   const raw=JSON.parse(env.CREATIVE_MAX_PENCE)
@@ -22,7 +24,7 @@ export function budget(env=process.env){
  const otherLimit=Number(env.CREATIVE_MONTHLY_OTHER_LIMIT||0)
  return {perMinute:3,day:live?5000:200,month:live?5000:2000,rates,
   otherLimit:Number.isSafeInteger(otherLimit)&&otherLimit>0?otherLimit:0,
-  enabled:env.CREATIVE_SPEND_APPROVED===(live?"production":"preview")&&!!env.OPENAI_API_KEY&&
+  enabled:scoped&&env.CREATIVE_SPEND_APPROVED===(live?"production":"preview")&&!!env.OPENAI_API_KEY&&
     !!env.CREATIVE_RATES_VALID_UNTIL&&Date.parse(env.CREATIVE_RATES_VALID_UNTIL)>Date.now()}
 }
 export function checkReservation(kind:Kind,usage:Usage,images:number,policy:ReturnType<typeof budget>){

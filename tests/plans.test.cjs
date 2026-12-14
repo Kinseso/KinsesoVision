@@ -28,12 +28,17 @@ test("tier quotas, expiry boundary, production approval and configuration ceilin
  assert.throws(()=>validate(config,false))
 })
 test("AI requires explicit scoped approvals, positive prices, budget, rate and credits",()=>{
- const env={VERCEL_ENV:"preview",CREATIVE_RATES_VALID_UNTIL:"2099-01-01",CREATIVE_MAX_PENCE:'{"image":10,"video":40,"script":2}',OPENAI_API_KEY:"mock"}
+ const env={VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"trustcloud-development",CREATIVE_RATES_VALID_UNTIL:"2099-01-01",CREATIVE_MAX_PENCE:'{"image":10,"video":40,"script":2}',OPENAI_API_KEY:"mock"}
  const usage={minute:0,images:0,other:0,day:0,month:0,videos:0}
  assert.equal(budget(env).enabled,false)
  env.CREATIVE_SPEND_APPROVED="preview"
  const policy=budget(env)
  assert.equal(policy.enabled,true)
+ for(const branch of ["main","fork",undefined])assert.equal(budget({...env,VERCEL_GIT_COMMIT_REF:branch}).enabled,false)
+ assert.equal(budget({...env,VERCEL_ENV:"development"}).enabled,false)
+ const production={...env,VERCEL_ENV:"production",CREATIVE_SPEND_APPROVED:"production"}
+ assert.equal(budget(production).enabled,false)
+ assert.equal(budget({...production,VERCEL_GIT_COMMIT_REF:"main"}).enabled,true)
  assert.equal(checkReservation("image",usage,5,policy),null)
  for(const override of [{day:191},{month:1991},{images:5},{minute:3}])assert.ok(checkReservation("image",{...usage,...override},5,policy))
  assert.ok(checkReservation("script",usage,5,policy))
