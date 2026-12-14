@@ -180,3 +180,16 @@ Production candidate 8c51add passed 155 automated tests and the optimized build.
 These tools use existing hosting with no new chargeable services. Provider fees, operating costs and margins are unverified. See [partner readiness](PARTNER-READINESS.md). Prior billing, provider and commercial gates remain open tasks.
 
 **Production verified.** [CI 49419932467](https://github.com/Kinseso/KinsesoVision/actions/runs/49419932467) passed. [Live release](https://www.kinsesogroups.co.uk/releases) returned revision 4a7fc3fe068b. [All 54 destinations](audit/4a7fc3f.jsonl) loaded. This covers page reachability only. Live Chromium at 390 and 1366 px passed the new public fashion, goods and services simulations, investment scenarios, token and travel preview workflows. Security headers passed, anonymous control returned 403 and an unsigned webhook returned 400. Signed delivery and financial settlement remain unverified. See [deployment and rollback](RELEASES.md).
+
+## Beta 7 · Portable shopping plans and trial quotes
+
+|Area|Verified locally|Remaining gates|
+|---|---|---|
+|Marketplace, Fashion, Food, Salon, Beauty, Services and Logistics|Plan download, import preview, discard, replacement, invalid-file handling and current catalogue pricing. Plain JSON files up to 16 KiB contain choices and quantities. Keep downloads private.|P2 user research on accessibility and import across devices. No stock or booking guarantees.|
+|Crypto comparisons|BTC and ETH example fees, rounding, budget impact and input limits. Signed-in owner lookup uses a server-side trial order, checks catalogue totals and returns a two-minute fictional comparison. Cross-account, foreign origin, modified amount and cancelled order tests passed.|P0 merchant approval, settlement, network fees, compliance, refunds and signed sandbox event verification remain outstanding. The comparison cannot authorise payment or fulfilment.|
+
+[Development c0cca0e](https://github.com/Kinseso/KinsesoVision/actions/runs/49423829374) passed 193 tests locally. Production candidate passed 166 tests. Optimized builds and 390 px and 1366 px browser checks passed on both. Signed-in checks used disposable local PostgreSQL accounts. No live financial, database schema or credential changes. No new paid dependencies. Provider costs and operating margins remain unverified.
+
+**Deployed and verified.** Development CI passed and [protected Preview](https://kinseso-vision-gqb2ov3oc-kingsley-iziegbe-agbeso-s-projects.vercel.app) returned the expected revision, marketplace and release notes. A legacy budget test matched all three budget outputs. Scoping it to the original total fixed the ambiguity. The separate fee tests and full menu and release regressions passed. npm audit reported zero known vulnerabilities.
+
+[Production CI](https://github.com/Kinseso/KinsesoVision/actions/runs/49424195898) passed. [Canonical site](https://www.kinsesogroups.co.uk/marketplace) returned a18ba91882a0 and [54 directory destinations](audit/a18ba91.jsonl) loaded. Header checks passed and anonymous control access returned 403. Both public browser suites passed at 390 and 1366 px, including plan-file round trips and fee changes. Signed-in production accounts and payments were not exercised. [Release and rollback](RELEASES.md).

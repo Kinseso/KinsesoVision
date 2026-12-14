@@ -102,7 +102,7 @@ try:
             button("Review plan").click()
             main.locator('select[aria-label^="Quantity for"]').select_option("2")
             label("Spending limit (£)").fill("1")
-            main.get_by_text("over budget",exact=False).wait_for()
+            main.locator("output").filter(has_text="Estimated total").filter(has_text="over budget").wait_for()
             assert not button("Place test order").count() and "Place test order" not in main.inner_text()
             estimate=download("Download estimate")
             assert "Estimated total" in estimate
