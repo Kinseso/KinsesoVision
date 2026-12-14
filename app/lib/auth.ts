@@ -1,3 +1,4 @@
+import {member,staffInvite,type Role} from "./roles"
 import {allowAttempt} from "./accountLimits"
 import { AuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
@@ -30,11 +31,19 @@ export function reference(id:string){
  if(!secret)return null
  return createHmac("sha256",secret).update("support:user:"+id).digest("hex").slice(0,32)
 }
-async function staffKey(id:string){
+export async function invitationFor(id:string){
+ const ref=reference(id)
+ const primary=invite()
+ if(!ref)return null
+ return primary?.ref===ref?primary:staffInvite(await member(ref))
+}
+async function staffKey(id:string,access?:Role){
  const ref=reference(id)
  if(!ref)return null
  const item=invite()
  if(item?.ref===ref&&await enrolled(item))return item
+ const secondary=staffInvite(access)
+ if(secondary&&await enrolled(secondary))return secondary
  if(!(process.env.SUPPORT_STAFF_IDS||"").split(",").some(x=>x.trim()===ref))return null
  const key=JSON.parse(process.env.SUPPORT_TOTP_KEYS||"{}")[ref]
  if(typeof key!=="string"||!/^[A-Z2-7]{32}$/.test(key))throw Error("Staff configuration unavailable")
@@ -102,13 +111,15 @@ export const authOptions: AuthOptions = {
           return null
         }
 
-        const staff=await staffKey(user.id)
+        const access=await member(reference(user.id)!)
+        if(access?.mode==="suspended")return null
+        const staff=await staffKey(user.id,access)
         if(staff){
           const step=matchingStep(staff.key,String(credentials.otp||""),Date.now())
           if(step===null||!await consumeStep(staff.ref,step))return null
         }
         return {
-          staffStamp:staff?version(staff.ref+staff.key):null,
+          accessRevision:access?.revision||0,staffStamp:staff?version(staff.ref+staff.key):null,
           id: user.id,
           email: user.email,
           name: user.name, credentialVersion:version(user.password)
@@ -131,12 +142,15 @@ export const authOptions: AuthOptions = {
   callbacks: {
     async jwt({token,user}){
       if(user){
+        token.accessRevision=(user as any).accessRevision
         token.version=(user as any).credentialVersion
         token.staffStamp=(user as any).staffStamp
         token.staffUntil=Date.now()+1800000
       }
       else if(token.sub){
-        const staff=await staffKey(token.sub)
+        const access=await member(reference(token.sub)!)
+        if(access?.mode==="suspended"||(token.accessRevision??0)!==(access?.revision||0))return null as any
+        const staff=await staffKey(token.sub,access)
         if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>Date.now()):!!token.staffStamp)return null as any
         const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
@@ -144,10 +158,11 @@ export const authOptions: AuthOptions = {
       return token
     },
     async session({session,token}) { if(session.user && token.sub){
-      const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?await staffKey(token.sub):null
+      const access=token.staffStamp?await member(reference(token.sub)!):undefined
+      const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?await staffKey(token.sub,access):null
       const staffVerified=!!staff&&token.staffStamp===version(staff.ref+staff.key)
       const adminVerified=staffVerified&&!!staff&&!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===staff.ref)
-      Object.assign(session.user,{id:token.sub,staffVerified,adminVerified})
+      Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,managedStaff:staffVerified&&access?.mode==="invited"})
     } return session } },
   secret: process.env.VERCEL_ENV==="preview" ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 

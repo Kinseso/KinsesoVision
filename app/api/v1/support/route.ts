@@ -23,18 +23,19 @@ async function handle(req:NextRequest){
  const owner=hash(uid?"support:user:"+uid:"support:guest:"+guest)
  const staffKeys=(process.env.SUPPORT_STAFF_IDS||"").split(",").map(x=>x.trim()).filter(x=>/^[a-f0-9]{32}$/.test(x))
  const ref=uid?owner.slice(0,32):""
+ let primaryReady=false
  if(process.env.SUPPORT_INVITE){
   try{
    const item=invite()
-   if(item&&await enrolled(item))staffKeys.push(item.ref)
+   if(item&&await enrolled(item)){staffKeys.push(item.ref);primaryReady=true}
   }catch{return fail("Support unavailable.",503)}
  }
- const staff=!!ref&&staffKeys.includes(ref)
+ const staff=!!ref&&(staffKeys.includes(ref)||(session?.user as {managedStaff?:boolean})?.managedStaff===true)
  if(staff&&(session?.user as {staffVerified?:boolean})?.staffVerified!==true)return fail("Sign in again using your staff authenticator.",403)
  let ready=false
  try{
   const keys=JSON.parse(process.env.SUPPORT_TOTP_KEYS||"{}")
-  ready=staffKeys.some(key=>key===invite?.()?.ref||typeof keys[key]==="string"&&/^[A-Z2-7]{32}$/.test(keys[key]))
+  ready=primaryReady||staffKeys.some(key=>typeof keys[key]==="string"&&/^[A-Z2-7]{32}$/.test(keys[key]))
  }catch{ready=false}
  const offset=staff?Math.min(100000,Math.max(0,parseInt(req.nextUrl.searchParams.get("offset")||"0",10)||0)):0
  if(post&&Number(req.headers.get("content-length"))>8000)return fail("Message too long.",413)
@@ -46,6 +47,10 @@ async function handle(req:NextRequest){
  try{
   const reply=await prisma.$transaction(async tx=>{
    await tx.$executeRaw`CREATE TABLE IF NOT EXISTS "SupportDesk" (id text PRIMARY KEY, owner text UNIQUE NOT NULL, messages jsonb NOT NULL, closed boolean NOT NULL DEFAULT false, updated timestamptz NOT NULL DEFAULT now())`
+   if(!post&&req.nextUrl.searchParams.get("summary")==="1"){
+    const [row]=staff?await tx.$queryRaw<{n:number}[]>`SELECT count(*)::int AS n FROM "SupportDesk" WHERE NOT closed AND messages->-1->>'staff'='false'`:await tx.$queryRaw<{n:number}[]>`SELECT count(*)::int AS n FROM "SupportDesk" WHERE owner=${owner} AND messages->-1->>'staff'='true'`
+    return NextResponse.json({staff,count:row?.n||0})
+   }
    if(post){
     const target=staff?String(action.id||""):owner
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${target}))`

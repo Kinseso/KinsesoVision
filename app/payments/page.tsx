@@ -1,10 +1,10 @@
 import {getServerSession} from "next-auth"
 import {authOptions} from "@/app/lib/auth"
-import {hosted} from "./config"
+import {billing} from "./receipts"
 export const dynamic="force-dynamic"
 export default async function Payments(){
  const signed=!!(await getServerSession(authOptions))?.user
- const {checkout,portal}=hosted(process.env)
+ const {checkout,portal}=billing(process.env)
  return <main className="mx-auto max-w-3xl p-6 space-y-6">
   <h1 className="text-3xl font-bold">Payments and billing</h1>
   <section className="rounded-2xl bg-slate-900 text-white p-6 space-y-4">

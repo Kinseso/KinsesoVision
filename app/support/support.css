@@ -32,3 +32,4 @@
  @keyframes kh-float{50%{transform:translateY(-4px)}}
 }
 @media(max-width:600px){.kv-help .kh-launch{padding:10px 13px}.kh-panel{max-height:calc(100dvh - 75px - env(safe-area-inset-bottom))}}
+.kv-help .kh-alert{background:#ffdb93;color:#112840;border-radius:18px;text-align:center;font-weight:700;padding:4px 10px;margin-bottom:5px;font-size:13px}

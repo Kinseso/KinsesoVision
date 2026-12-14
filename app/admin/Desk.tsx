@@ -1,8 +1,9 @@
 "use client"
+import Overview from "./Overview"
 import {useEffect,useRef,useState} from "react"
 type Ticket={id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
 type Profile={id:string,name:string,area:string,seq:number,status:string,self:boolean,updated:number|null}
-type Ops={review:Profile[],available:number,capacity:number}
+type Ops={metrics:Record<string,number>,review:Profile[],available:number,capacity:number}
 const state=(t:Ticket)=>t.closed?"Resolved":t.messages.at(-1)?.staff?"Replied":"Waiting"
 const panel="rounded-2xl border border-slate-700 bg-slate-900 p-5 min-w-0"
 const button="rounded-lg bg-slate-700 px-3 py-2 text-sm hover:bg-slate-600 disabled:opacity-50 cursor-pointer"
@@ -52,9 +53,15 @@ export default function Desk({admin}:{admin:boolean}){
   const timer=setInterval(()=>{if(!document.hidden)void fetch("/api/auth/session",{cache:"no-store"}).then(r=>r.json()).then(s=>{if(!s.user?.staffVerified||(admin&&!s.user.adminVerified))location.replace("/admin")}).catch(()=>{})},30000)
   return ()=>clearInterval(timer)
  },[admin])
+ useEffect(()=>{
+  if(busy||selected||draft||query||offset||filter!=="All")return
+  const timer=setInterval(()=>{if(!document.hidden)void inbox(0)},30000)
+  return ()=>clearInterval(timer)
+ },[busy,selected,draft,query,offset,filter])
  return <main className="mx-auto max-w-6xl px-4 py-8 text-slate-100 pb-32">
  <p className="text-xs uppercase tracking-widest text-teal-300">{admin?"Administrator":"Support staff"} · Kinseso Vision</p>
- <div className="my-5 flex items-center justify-between flex-wrap gap-3"><h1 className="text-3xl font-bold">Customer support</h1><button className={button} disabled={busy} onClick={()=>inbox(offset)}>Refresh inbox</button></div>
+ {admin&&<Overview/>}
+ <div id="inbox" className="scroll-mt-40 my-5 flex items-center justify-between flex-wrap gap-3"><h1 className="text-3xl font-bold">Customer support</h1><button className={button} disabled={busy} onClick={()=>inbox(offset)}>Refresh inbox</button></div>
  <p role="status" className="mb-3 text-teal-200">{busy?"Updating…":message}</p>
  <fieldset disabled={busy} className="grid gap-4 md:grid-cols-[minmax(280px,2fr)_3fr]">
  <section className={panel}>
@@ -69,11 +76,12 @@ export default function Desk({admin}:{admin:boolean}){
  <section className={panel}>{ticket?<><h2 className="font-bold">Request #{ticket.id.slice(0,8)} · {state(ticket)}</h2>
  <div className="max-h-80 my-4 overflow-auto" key={ticket.id} ref={el=>{if(el)el.scrollTop=el.scrollHeight}}>{ticket.messages.map((m,i)=><div key={i} className={"mb-3 p-3 rounded-xl whitespace-pre-wrap break-words "+(m.staff?"ml-6 bg-teal-950":"mr-6 bg-slate-800")}><small className="block text-slate-300">{m.staff?"Support":"Customer"} · {new Date(m.time).toLocaleString("en-GB")}</small>{m.text}</div>)}</div>
  <textarea className="w-full border border-slate-600 p-3 rounded-lg" rows={4} aria-label="Staff reply" placeholder="Reply without including personal details or codes" value={draft} maxLength={800} onChange={e=>{edit(e.target.value);nonce.current=""}}/>
- <div className="flex flex-wrap gap-3 mt-3"><button className={primary} disabled={!draft.trim()} onClick={()=>inbox(offset,false)}>{ticket.closed?"Reply and reopen":"Send reply"}</button><button className={button} disabled={!draft.trim()} onClick={()=>inbox(offset,true)}>Reply and resolve</button></div></>:<p>Select a conversation to read and reply. Refresh the inbox to check for new messages.</p>}</section>
+ <div className="flex flex-wrap gap-3 mt-3"><button className={primary} disabled={!draft.trim()} onClick={()=>inbox(offset,false)}>{ticket.closed?"Reply and reopen":"Send reply"}</button><button className={button} disabled={!draft.trim()} onClick={()=>inbox(offset,true)}>Reply and resolve</button></div></>:<p>Select a conversation to read and reply. New requests appear automatically while the inbox is idle.</p>}</section>
  </fieldset>
- {admin&&<section className={panel+" mt-5"}>
+ {admin&&<section id="cloud" className={panel+" mt-5 scroll-mt-40"}>
  <div className="flex flex-wrap justify-between gap-3"><h2 className="text-xl font-bold">TrustCloud and couriers</h2><button className={button} disabled={busy} onClick={()=>operations()}>{ops?"Refresh operations":"Load operations"}</button></div>
- {ops&&<><p className="mt-5">Shared recording storage · {(ops.available/1e6).toFixed(1)} MB free of {ops.capacity/1e6} MB</p>
+ {ops&&<><div className="flex flex-wrap gap-4 my-3 text-teal-200">{Object.entries(ops.metrics||{}).map(([label,value])=><span key={label}>{label} · {value}</span>)}</div>
+ {ops.available<ops.capacity*.2&&<p role="alert" className="text-amber-200">Storage is below 20% free. Review capacity before recording more clips.</p>}<p className="mt-5">Shared recording storage · {(ops.available/1e6).toFixed(1)} MB free of {ops.capacity/1e6} MB</p>
  <progress aria-label="Storage used" className="w-full accent-teal-300" value={ops.capacity-ops.available} max={ops.capacity}/>
  <p className="my-4 text-sm text-slate-300">Check identity and district before approval. Approval opens the local test board. Suspension blocks new jobs and leaves current assignments in place.</p>
  {!ops.review.length&&<p>No courier profiles yet.</p>}

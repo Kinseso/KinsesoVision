@@ -72,7 +72,7 @@ test("Sign-in distinguishes throttling and outages while keeping invalid account
  const api={},credentials={email:"test@example.invalid",password:"local test only"}
  let allowed=false,row
  const prisma={user:{findFirst:async()=>row}}
- new Function("exports","require","console",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>allowed}:k==="@/lib/prisma"?{prisma}:require(k),{error:()=>{}})
+ new Function("exports","require","console",code)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>allowed}:k==="@/lib/prisma"?{prisma}:require(k),{error:()=>{}})
  const seed="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
  assert.equal(api.matchingStep(seed,"287082",59000),1)
  assert.equal(api.matchingStep(seed,"287082",150000),null)
@@ -96,7 +96,7 @@ test("Staff login requires a fresh code and expires the elevated session",async(
  let now=59000,used=false
  const row={id,password:await require("bcrypt").hash("example",4)}
  const prisma={user:{findFirst:async()=>row,findUnique:async()=>row},$executeRaw:async()=>{},$queryRaw:async()=>{if(used)return [];used=true;return [{ref}]}}
- new Function("exports","require","process","Date",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
+ new Function("exports","require","process","Date",code)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
  const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
  assert.equal(await login(""),null)
  const user=await login("287082")
@@ -140,7 +140,7 @@ test("Invited staff retain normal access until confirmation, then need a new OTP
  $executeRaw:async(sql,ref,value)=>{if(sql[0].startsWith("INSERT"))stamp=value;return 1},
  $queryRaw:async sql=>{if(sql[0].startsWith("SELECT"))return stamp?[{stamp}]:[]
  if(used)return [];used=true;return [{}]}}
- new Function("exports","require","process","Date",code)(api,k=>k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
+ new Function("exports","require","process","Date",code)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
  const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
  env.SUPPORT_INVITE=JSON.stringify({ref:api.reference(row.id),key:"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
  const user=await login("")
@@ -158,7 +158,7 @@ test("Only invited account with current password can see setup key before enrolm
  const code=ts.transpileModule(fs.readFileSync("app/api/v1/staff-setup/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
  let id="other",active=false
  const api={},origin="https://test.invalid",password=await require("bcrypt").hash("sample",4)
- const mocks={"next-auth":{getServerSession:async()=>({user:{id}})},"@/app/lib/auth":{invite:()=>({ref:"agent",key:"test"}),reference:x=>x,enrolled:async()=>active},"@/app/lib/accountLimits":{allowAttempt:async()=>true},"@/lib/prisma":{prisma:{user:{findUnique:async()=>({password,email:"user@example.invalid"})}}}}
+ const mocks={"next-auth":{getServerSession:async()=>({user:{id}})},"@/app/lib/auth":{invitationFor:()=>({ref:"agent",key:"test"}),reference:x=>x,enrolled:async()=>active},"@/app/lib/accountLimits":{allowAttempt:async()=>true},"@/lib/prisma":{prisma:{user:{findUnique:async()=>({password,email:"user@example.invalid"})}}}}
  new Function("exports","require","process",code)(api,k=>mocks[k]||require(k),{env:{ACCOUNT_ORIGIN:origin}})
  const start=(password="sample",source=origin)=>api.POST(new Request(origin,{method:"POST",headers:{origin:source,"content-type":"application/json"},body:JSON.stringify({action:"start",password})}))
  assert.equal((await start()).status,403)
@@ -170,4 +170,47 @@ test("Only invited account with current password can see setup key before enrolm
  assert.equal((await ok.json()).key,"test")
  active=true
  assert.equal((await start()).status,409)
+})
+test("Live Stripe receipts reject altered, expired, unpaid and unrelated sessions",()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/payments/receipts.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const api={},secret="unit-test",t=1800000000
+ new Function("exports","require",code)(api,k=>k==="./config"?{hosted:()=>({checkout:{name:"example"}})}:require(k))
+ const body={id:"cs_live_abc123",object:"checkout.session",payment_link:"plink_a",livemode:true,payment_status:"paid",currency:"gbp",amount_total:1500}
+ const check=(patch={},extra="",age=0)=>{
+  const raw=JSON.stringify({type:"checkout.session.completed",livemode:true,data:{object:{...body,...patch}}})
+  const sig=require("node:crypto").createHmac("sha256",secret).update(t+"."+raw).digest("hex")
+  return api.receipt(raw+extra,"t="+t+",v1="+sig,secret,"plink_a",(t+age)*1000)
+ }
+ assert.deepEqual(check(),{id:body.id,amount:1500,currency:"gbp"})
+ for(const change of [{livemode:false},{payment_status:"unpaid"},{payment_link:"other"}])assert.equal(check(change),null)
+ assert.throws(()=>check({}," "))
+ assert.throws(()=>check({},"",301))
+ assert.equal(api.billing({}).checkout,null)
+})
+test("Suspension and changed access revision invalidate member sessions",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/lib/auth.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ let mode="member",revision=0
+ const api={},row={id:"member",password:await require("bcrypt").hash("example",4)}
+ const prisma={user:{findFirst:async()=>row,findUnique:async()=>row}}
+ new Function("exports","require","process",code)(api,k=>k==="./roles"?{member:async()=>({mode,revision}),staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env:{NEXTAUTH_SECRET:"example"}})
+ const login=()=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example"},{headers:{}})
+ const jwt=api.authOptions.callbacks.jwt
+ const token=await jwt({token:{sub:row.id},user:await login()})
+ assert.ok(await jwt({token}))
+ mode="suspended"
+ assert.equal(await login(),null)
+ assert.equal(await jwt({token}),null)
+ mode="member";revision++
+ assert.equal(await jwt({token}),null)
+ assert.ok(await login())
+})
+test("Account control denies support-only staff and protects the administrator from self suspension",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/api/v1/control/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const api={},user={id:"owner",adminVerified:false}
+ const mocks={"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{}}
+ new Function("exports","require",code)(api,k=>mocks[k]||require(k))
+ const post=()=>api.POST(new Request("https://example.org/api/v1/control",{method:"POST",headers:{origin:"https://example.org","content-type":"application/json"},body:JSON.stringify({email:"test@example.org",ref:"owner",action:"suspend"})}))
+ assert.equal((await post()).status,403)
+ user.adminVerified=true
+ assert.equal((await post()).status,403)
 })

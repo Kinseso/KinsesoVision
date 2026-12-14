@@ -84,7 +84,7 @@ const other = [
   [
     "pricing",
     "Pilot plans",
-    "Prices are pending approval. Each pilot workspace supports five paired devices, up to 64 MB of recordings per account within a shared 128 MB pilot limit with up to 4 MB per clip and seven days of standard clip access (30 days for saved clips). No payment is required.",
+    "Prices are pending approval. Each pilot workspace supports five paired devices, up to 96 MB of recordings per account within a shared 256 MB pilot limit with up to 4 MB per clip and seven days of standard clip access (30 days for saved clips). No payment is required.",
   ],
   [
     "contact",

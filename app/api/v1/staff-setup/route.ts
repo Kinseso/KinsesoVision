@@ -1,5 +1,5 @@
 import {getServerSession} from "next-auth"
-import {authOptions,activate,enrolled,invite,reference} from "@/app/lib/auth"
+import {authOptions,activate,enrolled,invitationFor,reference} from "@/app/lib/auth"
 import {allowAttempt} from "@/app/lib/accountLimits"
 import {prisma} from "@/lib/prisma"
 import bcrypt from "bcrypt"
@@ -10,7 +10,7 @@ export async function POST(req:Request){
  try{
   const session=await getServerSession(authOptions)
   const id=(session?.user as {id?:string})?.id
-  const item=invite()
+  const item=id?await invitationFor(id):null
   if(!id||!item||reference(id)!==item.ref)return reply("Sign in with the invited account.",403)
   if(await enrolled(item))return reply("Already enrolled. Use Staff sign-in.",409)
   const input=await req.json()

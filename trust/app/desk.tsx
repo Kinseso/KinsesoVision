@@ -163,7 +163,7 @@ export default function Desk({ page: p }: { page: string }) {
       </select>
     </label>
   );
-  const capacity=(d?.account?.workspaceBytes||64000000)/1e6
+  const capacity=(d?.account?.workspaceBytes||96000000)/1e6
   const storageWarning=d?.account?.sharedFull?"Shared storage may not fit a full clip. Keep local copies and contact support.":d?.account?.sharedLow?"Shared storage is running low. Keep local copies.":used>=capacity*0.8?"Account storage nearing capacity. Export important clips before deleting.":""
   const stats = (
     <div className="grid">
@@ -177,7 +177,7 @@ export default function Desk({ page: p }: { page: string }) {
           <h3>{value}</h3>
           {label==="Storage"&&<>
             <progress aria-label="Account storage used" max={capacity} value={Math.min(capacity,used)} style={{width:"100%"}}/>
-            <small>Includes pending clips · 4 MB per clip · 128 MB shared across accounts</small>
+            <small>Includes pending clips · 4 MB per clip · 256 MB shared across accounts</small>
           </>}
         </div>
       ))}

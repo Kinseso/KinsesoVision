@@ -12,6 +12,7 @@ type Desk={more?:boolean,tickets:Ticket[],ready:boolean,staff:boolean,ref:string
 export default function Support(){
  const {data,status}=useSession()
  const [opened,toggle]=useState(false)
+ const [alert,notify]=useState("")
  const [mini,minimise]=useState(false)
  const [request,context]=useState("")
  useEffect(()=>{
@@ -26,10 +27,27 @@ export default function Support(){
   window.addEventListener("kinseso:request-help",showRequest)
   return ()=>{window.removeEventListener("kinseso:request-help",showRequest);window.removeEventListener("kinseso:open-chat",openChat)}
  },[opened])
+ useEffect(()=>{
+  notify("")
+  if((opened&&!mini)||status==="loading")return
+  let active=true
+  async function check(){
+   if(document.hidden)return
+   try{
+    const r=await fetch("/api/v1/support?summary=1",{cache:"no-store",signal:AbortSignal.timeout(9000)})
+    const result=await r.json()
+    if(active)notify(r.ok&&result.count?(result.staff?result.count+" waiting":"Staff replied"):"")
+   }catch{if(active)notify("")}
+  }
+  void check()
+  const timer=setInterval(check,30000)
+  return ()=>{active=false;clearInterval(timer)}
+ },[opened,mini,status,(data?.user as {id?:string})?.id])
  const launcher=useRef<HTMLButtonElement>(null)
  function hide(){minimise(true);launcher.current?.focus()}
  function close(){minimise(false);context("");toggle(false);launcher.current?.focus()}
  return <div className="kv-help">
+ {alert&&(!opened||mini)&&<div role="status" className="kh-alert">{alert}</div>}
  <button ref={launcher} className="kh-launch" aria-expanded={opened&&!mini} aria-label={mini?"Resume customer support chat":opened?"Minimise customer support chat":"Chat with customer support"} onClick={()=>opened&&!mini?hide():(minimise(false),toggle(true))}><MessagesSquare size={21}/><span>{mini?"Resume":opened?"Hide":"Chat"}</span></button>
  {opened&&<Panel mini={mini} hide={hide} request={request} key={request+((data?.user as {id?:string})?.id||status)} close={close}/>}
  </div>

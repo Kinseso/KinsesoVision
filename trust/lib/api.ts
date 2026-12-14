@@ -2,8 +2,8 @@ import {localJobs} from "./local.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
-export const workspaceBytes=64_000_000
-export const sharedBytes=128_000_000
+export const workspaceBytes=96_000_000
+export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
 type Env = {
   availableBytes?:()=>Promise<number>;
@@ -947,7 +947,12 @@ export async function handle(r: Request, e: Env) {
       if (!e.ADMIN_ID || t !== e.ADMIN_ID) fail(403, "Administrator only");
       if(id==="operations"&&(get||post)){
         const review=await localJobs(q,e,t,"review",post?data:{},url.origin)
-        return json({review,capacity:sharedBytes,available:await e.availableBytes?.()})
+        const counts=(await q("SELECT kind,count(*) AS total FROM records WHERE kind IN ('devices','uploads','enquiries','audit','billing_events','shop_orders','incidents') GROUP BY kind").all<Row>()).results
+        const total=(kind:string)=>Number(counts.find(r=>r.kind===kind)?.total||0)
+        const community=await q("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('creators','posts')").first<number>("n")
+        const social=community===2?await q("SELECT (SELECT count(*) FROM creators) AS Creators,(SELECT count(*) FROM posts) AS Posts").first<Row>():{}
+        const metrics={...social,"Marketplace orders":total("shop_orders"),"Local requests":await q("SELECT count(*) AS n FROM local_jobs").first<number>("n"),Incidents:total("incidents"),Devices:total("devices"),"Clip records":total("uploads"),Enquiries:total("enquiries"),"Audit events":total("audit"),"Test billing events":total("billing_events"),"Courier profiles":Array.isArray(review)?review.length:0}
+        return json({review,metrics,capacity:sharedBytes,available:await e.availableBytes?.()})
       }
       return json(
         (
