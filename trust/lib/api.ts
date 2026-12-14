@@ -1,3 +1,4 @@
+import type {Limits} from "../../app/lib/entitlements.ts"
 import {localJobs} from "./local.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
@@ -6,6 +7,8 @@ export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
 type Env = {
+  limits?:Limits;
+  teamSeats?:(owner:string)=>Promise<number>;
   creativeAccess?:()=>Promise<boolean>;
   availableBytes?:()=>Promise<number>;
   DB: D1Database;
@@ -1000,7 +1003,7 @@ export async function handle(r: Request, e: Env) {
         insert("notifications", d.episode, alert),
         q(
           "UPDATE records SET body=json_set(body,'$.until',max(json_extract(body,'$.until'),?),'$.saved',1) WHERE tenant=? AND kind='uploads' AND id=? AND json_extract(body,'$.until')>?",
-          now + 30 * 86400000,
+          now + (e.limits?.days??30) * 86400000,
           t,
           latest || "",
           now,
@@ -1050,11 +1053,55 @@ export async function handle(r: Request, e: Env) {
       "SELECT coalesce(sum(json_extract(body,'$.bytes')),0) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
       t,
     ).first<number>("total"))
+    const quota=e.limits
+    const capacity=quota?.storageBytes??workspaceBytes
+    const cameraCount=async()=>Number(await q(
+      "SELECT count(*) AS total FROM records WHERE tenant=? AND kind='devices' AND coalesce(json_extract(body,'$.revoked'),0)=0",t
+    ).first<number>("total"))
+    async function checkCamera(device:string){
+      if(!quota)return
+      const allowed=await q("SELECT id FROM records WHERE tenant=? AND kind='devices' AND coalesce(json_extract(body,'$.revoked'),0)=0 ORDER BY created,id LIMIT ?",t,quota.cameras).all<Row>()
+      if(!allowed.results.some(x=>x.id===device))fail(403,"Camera allowance exceeded. Review your plan or revoke unused cameras.")
+    }
+    // Team seats share aggregate reports only. Never switch the authenticated tenant.
+    if(k==="team"){
+      if(get&&!id){
+        const grants=(await q("SELECT id,body FROM records WHERE kind='team' AND json_extract(body,'$.recipient')=?",await hash(t)).all<Row>()).results
+        return json({seats:await list("team"),reports:grants.map(g=>({id:g.id,label:JSON.parse(g.body).label}))})
+      }
+      if(post&&!id){
+        if(!quota?.team)fail(403,"Business required")
+        const recipient=z.string().regex(/^[a-f0-9]{64}$/).parse(data.recipient)
+        if(recipient===await hash(t))fail(400,"Choose another account")
+        const seats=await list("team")
+        if(seats.length>=quota!.team||seats.some(x=>x.recipient===recipient))fail(409,"Seat unavailable")
+        return json(await add("team",{recipient,label:str.parse(data.label)}))
+      }
+      if(del&&id){
+        await q("DELETE FROM records WHERE kind='team' AND id=? AND (tenant=? OR json_extract(body,'$.recipient')=?)",id,t,await hash(t)).run()
+        return json({removed:true})
+      }
+      fail(404,"Unknown team action")
+    }
+    if (k === "company" && get){
+      if(id){
+        const owner=await q("SELECT tenant FROM records WHERE kind='team' AND id=? AND json_extract(body,'$.recipient')=?",id,await hash(t)).first<string>("tenant")
+        if(!owner||!e.teamSeats) return json("Access unavailable",403)
+        const n=await e.teamSeats(owner)
+        const seats=(await q("SELECT id FROM records WHERE kind='team' AND tenant=? ORDER BY created,id LIMIT ?",owner,n).all<Row>()).results
+        if(!seats.some(s=>s.id===id))fail(403,"Seat unavailable")
+        return json(await q("SELECT count(*) AS incidents,sum(CASE WHEN json_extract(body,'$.status')='Confirmed' THEN 1 ELSE 0 END) AS confirmed FROM records WHERE tenant=? AND kind='incidents'",owner).first())
+      }
+      if(!quota||quota.analytics==="none")fail(403,"Company analytics requires Professional or Business.")
+      const result=await q("SELECT count(*) AS incidents,sum(CASE WHEN json_extract(body,'$.status')='Confirmed' THEN 1 ELSE 0 END) AS confirmed FROM records WHERE tenant=? AND kind='incidents'",t).first()
+      const trend=quota?.analytics==="advanced"?(await q("SELECT date(created/1000,'unixepoch') AS day,count(*) AS clips,sum(json_extract(body,'$.bytes')) AS bytes FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND created>=? GROUP BY day ORDER BY day DESC",t,now-30*86400000).all()).results:undefined
+      return json({cameras:await cameraCount(),bytes:await reserved(),result,trend})
+    }
     if (k === "account" && get){
       const usage=await reserved()
       const available=e.availableBytes?await e.availableBytes():sharedBytes
       return json({
-        usage,workspaceBytes,sharedBytes,clipBytes,
+        usage,workspaceBytes:capacity,sharedBytes,clipBytes,limits:quota,cameras:await cameraCount(),
         sharedLow:available<clipBytes*2,
         sharedFull:available<clipBytes,
         registered: !!(await read("profiles", "me")),
@@ -1076,8 +1123,8 @@ export async function handle(r: Request, e: Env) {
     if (k === "devices") {
       if (get) return json((await list(k)).map(({ secret, ...x }) => x));
       if (post && !id) {
-        if ((await list(k)).filter((x) => !x.revoked).length >= 5)
-          fail(409, "Pilot device limit reached");
+        if (await cameraCount() >= (quota?.cameras??5))
+          fail(409, "Camera limit reached. Review subscription options.");
         return json(
           await add(k, {
             label: str.parse(data.label),
@@ -1092,6 +1139,7 @@ export async function handle(r: Request, e: Env) {
           await edit(k, d, { revoked: true, secret: null, status: "Revoked" }),
         );
       if (d.revoked) fail(403, "Device revoked");
+      if(post&&["pair","heartbeat","simulate"].includes(a))await checkCamera(id)
       if (post && a === "simulate") {
         const event = z
           .enum(["Removal", "Power cut", "Impact"])
@@ -1151,6 +1199,7 @@ export async function handle(r: Request, e: Env) {
     }
     const valid = async (i: string, key: string) => {
       const d = await need("devices", i);
+      await checkCamera(i)
       if (
         d.revoked ||
         !d.secret ||
@@ -1187,7 +1236,7 @@ export async function handle(r: Request, e: Env) {
             );
           return json(x);
         }
-        if ((await reserved()) + b.bytes > workspaceBytes)
+        if ((await reserved()) + b.bytes > capacity)
           fail(409, "Storage full. Your account has reached its recording limit.");
         if(e.availableBytes && (await e.availableBytes())<b.bytes)
           fail(409,"Storage full. Shared capacity is low. Keep your local copy and contact support.");
@@ -1231,7 +1280,7 @@ export async function handle(r: Request, e: Env) {
           ticket: null,
           received: obj.uploaded.getTime(),
           verified: ok ? Date.now() : null,
-          until: now + (ok ? 7 : 1) * 86400000,
+          until: now + (ok ? (quota?.days??7) : 1) * 86400000,
           status: ok ? "Verified" : "Quarantined",
         });
         if (ok)
@@ -1342,11 +1391,12 @@ export async function handle(r: Request, e: Env) {
         return json(true);
       }
       const x = await clip(id);
+      if(post&&a==="save"&&quota&&!quota.days)fail(403,"Subscription required for extended retention")
       if (post && a === "save")
         return json(
           await edit("uploads", x, {
             saved: true,
-            until: Math.max(x.until, now + 30 * 86400000),
+            until: Math.max(x.until, now + (quota?.days??30) * 86400000),
           }),
         );
       if (get && a === "media") {
@@ -1411,6 +1461,10 @@ export async function handle(r: Request, e: Env) {
         return json(await edit(k, await need(k, id), b));
     }
     if (k === "arrival-id") {
+      if(!get&&!del&&quota&&!quota.cameras)fail(403,"ArrivalID requires a subscription.")
+      if(post&&id==="consents"&&quota&&!quota.advanced&&
+        (z.array(z.string()).parse(data.attributes??["alias"]).some(v=>v!=="alias")||data.hours===168))
+        fail(403,"Extended sharing requires advanced ArrivalID.")
       if (get && id === "profile") return json(await read("arrival", "me"));
       if (m === "PUT" && id === "profile")
         return json(
@@ -1478,6 +1532,7 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "billing") {
+      if(e.limits&&!get)fail(410,"Use the subscription page for billing.")
       if (get)
         return json({
           plans,

@@ -1,3 +1,4 @@
+import {activeTier,resourcesEnabled,limits} from "@/app/lib/entitlements"
 import {getServerSession} from "next-auth"
 import {authOptions,invite,enrolled} from "@/app/lib/auth"
 import {prisma} from "@/lib/prisma"
@@ -5,7 +6,7 @@ import {createHmac,randomUUID} from "node:crypto"
 import {NextRequest,NextResponse} from "next/server"
 import {sensitive} from "@/app/support/answers"
 export const dynamic="force-dynamic"
-type Ticket={id:string,owner:string,closed:boolean,updated:Date,messages:{text:string,staff:boolean,time:number,nonce:string}[]}
+type Ticket={priority?:boolean,id:string,owner:string,closed:boolean,updated:Date,messages:{priority?:boolean,text:string,staff:boolean,time:number,nonce:string}[]}
 const fail=(error:string,status:number)=>NextResponse.json({error},{status})
 async function handle(req:NextRequest){
  const post=req.method==="POST"
@@ -61,14 +62,15 @@ async function handle(req:NextRequest){
     if(!messages.some(m=>m.nonce===action.nonce&&m.staff===staff)){
      if(staff&&action.lastTime!==undefined&&messages.at(-1)?.time!==action.lastTime)return fail("A new message arrived. Refresh and read it before replying.",409)
      if(messages.filter(m=>m.staff===staff&&time-m.time<60000).length>=10)return fail("Please wait a minute before sending more.",429)
-     messages.push({text:action.text.trim(),staff,time,nonce:action.nonce})
+     const priority=!!uid&&!staff&&resourcesEnabled()&&limits(activeTier(await tx.billingAccount.findUnique({where:{userId:uid}}))).priority
+     messages.push({priority,text:action.text.trim(),staff,time,nonce:action.nonce})
      const body=JSON.stringify(messages.slice(-100))
      if(prior)await tx.$executeRaw`UPDATE "SupportDesk" SET messages=${body}::jsonb,closed=${staff&&action.close===true},updated=now() WHERE id=${prior.id}`
      else await tx.$executeRaw`INSERT INTO "SupportDesk"(id,owner,messages) VALUES(${randomUUID()},${owner},${body}::jsonb)`
     }
    }
-   const tickets=staff?await tx.$queryRaw<Ticket[]>`SELECT id,messages,closed,updated FROM "SupportDesk" ORDER BY closed ASC,updated DESC,id LIMIT 21 OFFSET ${offset}`:await tx.$queryRaw<Ticket[]>`SELECT id,messages,closed,updated FROM "SupportDesk" WHERE owner=${owner}`
-   return NextResponse.json({...base,more:staff&&tickets.length>20,tickets:tickets.slice(0,20).map(({id,closed,messages})=>({id,closed,messages:messages.map(({text,time,staff})=>({text,time,staff}))}))})
+   const tickets=staff?await tx.$queryRaw<Ticket[]>`SELECT id,messages,closed,updated,coalesce(messages->-1->>'priority'='true',false) AS priority FROM "SupportDesk" ORDER BY closed ASC,priority DESC,updated DESC,id LIMIT 21 OFFSET ${offset}`:await tx.$queryRaw<Ticket[]>`SELECT id,messages,closed,updated FROM "SupportDesk" WHERE owner=${owner}`
+   return NextResponse.json({...base,more:staff&&tickets.length>20,tickets:tickets.slice(0,20).map(({id,closed,messages,priority})=>({id,closed,priority,messages:messages.map(({text,time,staff})=>({text,time,staff}))}))})
   })
   if(post&&!uid&&reply.ok)reply.cookies.set("kv-support",guest+"."+hash("guest:"+guest),{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/",maxAge:2592000})
   return reply

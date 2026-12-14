@@ -1,7 +1,7 @@
 "use client"
 import Overview from "./Overview"
 import {useEffect,useRef,useState} from "react"
-type Ticket={id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
+type Ticket={priority?:boolean,id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
 type Profile={id:string,name:string,area:string,seq:number,status:string,self:boolean,updated:number|null}
 type Ops={metrics:Record<string,number>,review:Profile[],available:number,capacity:number}
 const state=(t:Ticket)=>t.closed?"Resolved":t.messages.at(-1)?.staff?"Replied":"Waiting"
@@ -69,7 +69,7 @@ export default function Desk({admin}:{admin:boolean}){
  <input className="my-3 w-full rounded-lg border border-slate-600 p-3" type="search" placeholder="Search this page" aria-label="Search requests on this page" value={query} onChange={e=>search(e.target.value)}/>
  <div className="flex gap-2 flex-wrap">{["All","Waiting","Replied","Resolved"].map(f=><button className={button+" aria-pressed:ring-2 ring-teal-300"} key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>{f}</button>)}</div>
  <div className="my-4 max-h-96 overflow-auto">{matches.map(t=><button key={t.id} aria-pressed={selected===t.id} className="w-full text-left p-3 border-b border-slate-700 aria-pressed:bg-slate-800" onClick={()=>{if(selected!==t.id&&(!draft||confirm("Discard this draft?"))){reset();select(t.id);say("")}}}>
- <span className="text-teal-200">{state(t)}</span> · #{t.id.slice(0,8)}<span className="block truncate">{t.messages.at(-1)?.text}</span></button>)}
+ <span className="text-teal-200">{t.priority?"Priority · ":""}{state(t)}</span> · #{t.id.slice(0,8)}<span className="block truncate">{t.messages.at(-1)?.text}</span></button>)}
  {!busy&&!matches.length&&<p>No matching conversations.</p>}</div>
  <div className="flex justify-between"><button className={button} disabled={!offset||!!draft} onClick={()=>inbox(offset-20)}>Previous</button><button className={button} disabled={!more||!!draft} onClick={()=>inbox(offset+20)}>Next</button></div>
  </section>

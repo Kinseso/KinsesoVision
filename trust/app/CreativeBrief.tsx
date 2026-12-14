@@ -1,4 +1,5 @@
 "use client"
+import CreativeJobs from "./CreativeJobs"
 import {useEffect,useState} from "react"
 
 const endpoint="/api/v1/creative"
@@ -37,7 +38,7 @@ export default function CreativeBrief({idea,edit,draft}:{idea:string,edit:(s:str
  if(canSave===undefined)return null
  return <details>
   <summary>AI Creative Pilot · private brief</summary>
-  <p>Plan one project with the headline above. Generation is offline. Saving never publishes or sends your brief to an AI provider.</p>
+  <p>Plan one project with the headline above. Saving never publishes or sends your brief to an AI provider.</p>
   <label>Format<select value={format} onChange={e=>setFormat(e.target.value)}>
    {["Image","Video","Script"].map(f=><option key={f}>{f}</option>)}
   </select></label>
@@ -52,5 +53,6 @@ export default function CreativeBrief({idea,edit,draft}:{idea:string,edit:(s:str
    <button type="button" disabled={!caption.trim()||busy} onClick={()=>draft(caption.trim())}>Copy to New post for review</button>
   </div>
   <output>{note}</output>
+  <CreativeJobs prompt={[idea,caption].join("\n").trim()} draft={draft}/>
  </details>
 }

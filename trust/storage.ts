@@ -1,4 +1,4 @@
-import {hasPaidAccess} from "@/app/lib/billing-access"
+import {activeTier,limits,resourcesEnabled} from "@/app/lib/entitlements"
 import {prisma} from "@/lib/prisma"
 import {DatabaseSync} from "node:sqlite"
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from "node:fs"
@@ -59,13 +59,13 @@ export async function preview(r:Request,admin?:string){
      return {body,size:body.length,uploaded:row.created,arrayBuffer:async()=>body.buffer}
     }
    }
+   const userId=r.headers.get("oai-authenticated-user-id")
+   const tier=userId&&resourcesEnabled()?activeTier(await tx.billingAccount.findUnique({
+     where:{userId},select:{plan:true,status:true,accessUntil:true}
+   })):null
    const response=await handle(r,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
-      creativeAccess:process.env.VERCEL_ENV==="preview" && process.env.VERCEL_GIT_COMMIT_REF==="trustcloud-development" ?
-        async()=>{
-          const userId=r.headers.get("oai-authenticated-user-id")
-          if(!userId)return false
-          return hasPaidAccess(await tx.billingAccount.findUnique({where:{userId},select:{plan:true,status:true,accessUntil:true}}))
-        }:undefined,
+      teamSeats:async owner=>resourcesEnabled()?limits(activeTier(await tx.billingAccount.findUnique({where:{userId:owner}}))).team:0,
+      limits:limits(tier),creativeAccess:async()=>!!tier,
       LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})

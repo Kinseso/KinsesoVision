@@ -1,6 +1,6 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
-export default function Trip(){
+export default function Trip({advanced}:{advanced:boolean}){
  const watch=useRef<number|null>(null)
  const [active,set]=useState(false),[note,say]=useState(""),[samples,record]=useState<{ts:number;speed:number|null;accuracy:number}[]>([])
  function stop(){
@@ -26,6 +26,7 @@ export default function Trip(){
  <button type="button" onClick={active?stop:start}>{active?"Stop sampling":"Start new trip"}</button>
  <output>{note}</output>
  {samples.length>0&&<><p>{samples.length} samples · {speeds.length?"Peak estimate "+Math.max(...speeds).toFixed(1)+" mph":"Speed unavailable"}</p>
+ {advanced&&speeds.length>0&&<p>Mean sampled speed {(speeds.reduce((sum,v)=>sum+v,0)/speeds.length).toFixed(1)} mph · {speeds.filter(v=>v<1).length} stationary samples · {samples.length-speeds.length} readings without speed</p>}
  <button type="button" onClick={()=>{
  const url=URL.createObjectURL(new Blob([["utc,speed_mph,accuracy_m",...samples.map(s=>[new Date(s.ts).toISOString(),s.speed,s.accuracy].join(","))].join("\n")],{type:"text/csv"}))
  const link=document.createElement("a");link.href=url;link.download="trip.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)

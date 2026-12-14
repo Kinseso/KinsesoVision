@@ -13,9 +13,11 @@ export async function digest(buf: ArrayBuffer) {
   ).join("");
 }
 export default function Capture({
+  advanced,
   device,
   owner,
 }: {
+  advanced:boolean;
   device: string;
   owner: string;
 }) {
@@ -428,7 +430,7 @@ export default function Capture({
   return (
     <section className="panel">
       <h3>SecureStream</h3><MediaGuide name="record"/>
-      <Trip/>
+      <Trip advanced={advanced}/>
       <p>
         Audio off • Four-second clips • Keep this page open and the device
         awake. Only verified uploads survive camera loss. The pilot stops when

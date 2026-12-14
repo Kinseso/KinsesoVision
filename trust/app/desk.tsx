@@ -1,4 +1,5 @@
 "use client";
+import PlanPanel from "./PlanPanel"
 import SocialLink from "./social-link";
 import { useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
@@ -163,12 +164,12 @@ export default function Desk({ page: p }: { page: string }) {
       </select>
     </label>
   );
-  const capacity=(d?.account?.workspaceBytes||96000000)/1e6
-  const storageWarning=d?.account?.sharedFull?"Shared storage may not fit a full clip. Keep local copies and contact support.":d?.account?.sharedLow?"Shared storage is running low. Keep local copies.":used>=capacity*0.8?"Account storage nearing capacity. Export important clips before deleting.":""
+  const capacity=(d?.account?.workspaceBytes??0)/1e6
+  const storageWarning=d?.account?.sharedFull?"Shared storage may not fit a full clip. Keep local copies and contact support.":d?.account?.sharedLow?"Shared storage is running low. Keep local copies.":capacity===0?"A subscription is required for new recordings. Existing evidence remains available.":used>=capacity*0.8?"Account storage nearing capacity. Export important clips before deleting.":""
   const stats = (
     <div className="grid">
       {[
-        ["Active devices", active.length + " / 5"],
+        ["Active devices", (d?.account?.cameras??0) + " / "+(d?.account?.limits?.cameras??0)],
         ["Recent verified clips", clips.length],
         ["Storage", used.toFixed(2) + " / "+capacity+" MB reserved"],
       ].map(([label, value]) => (
@@ -176,7 +177,7 @@ export default function Desk({ page: p }: { page: string }) {
           <small>{label}</small>
           <h3>{value}</h3>
           {label==="Storage"&&<>
-            <progress aria-label="Account storage used" max={capacity} value={Math.min(capacity,used)} style={{width:"100%"}}/>
+            <progress aria-label="Account storage used" max={capacity||1} value={Math.min(capacity,used)} style={{width:"100%"}}/>
             <small>Includes pending clips · 4 MB per clip · 256 MB shared across accounts</small>
           </>}
         </div>
@@ -193,6 +194,7 @@ export default function Desk({ page: p }: { page: string }) {
               ? "Kinseso Cloud Vault"
               : labels[pages.indexOf(p)] || "Unavailable"}
           </h2>
+          {d?.account&&<p>{d.account.limits.name} · <a href="/pricing">View plans and manage access</a></p>}
           <output className="notice">{msg || (!d ? "Loading…" : "")}</output>
           {msg === "Sign in required" && (
             <a
@@ -248,7 +250,7 @@ export default function Desk({ page: p }: { page: string }) {
                         >
                           {n.title} · {time(n.created)} ·{" "}
                           {n.clip
-                            ? "Last verified clip protected for 30 days"
+                            ? "Check the expiry of the last verified clip in Evidence Vault"
                             : "No confirmed clip found"}
                         </a>
                       ))}
@@ -368,6 +370,7 @@ export default function Desk({ page: p }: { page: string }) {
                     <Capture
                       key={selected}
                       device={selected}
+                      advanced={d.account.limits.advanced}
                       owner={d.account.tenant}
                     />
                   </>
@@ -427,17 +430,17 @@ export default function Desk({ page: p }: { page: string }) {
                         </small>
                         <div className="row">
                           <button
-                            type="button"
+                            type="button" disabled={!d.account.limits.days}
                             onClick={() =>
                               act(
                                 "evidence/" + x.id + "/save",
                                 {},
                                 "POST",
-                                "Saved for at least 30 days",
+                                "Retention updated",
                               )
                             }
                           >
-                            Keep for 30 days
+                            Keep for {d.account.limits.days} days
                           </button>
                           <button type="button" onClick={() => watch(x.id)}>
                             Play
@@ -779,6 +782,7 @@ export default function Desk({ page: p }: { page: string }) {
                                   width: "auto",
                                   marginRight: 10,
                                 }}
+                                disabled={!d.account.limits.advanced&&field!=="alias"}
                                 name="attributes"
                                 value={field}
                                 defaultChecked={field === "alias"}
@@ -792,7 +796,7 @@ export default function Desk({ page: p }: { page: string }) {
                           <select name="hours" defaultValue="24">
                             <option value="1">One hour</option>
                             <option value="24">One day</option>
-                            <option value="168">Seven days</option>
+                            <option disabled={!d.account.limits.advanced} value="168">Seven days</option>
                           </select>
                         </label>
                         <button type="submit">
@@ -914,52 +918,7 @@ export default function Desk({ page: p }: { page: string }) {
                   {storageWarning&&<p role="status">{storageWarning}</p>}
                   <section className="panel">
                     <div className="row"><a href="/payments">Card payment availability</a><a href="/crypto">Crypto terminal</a><a href="/trust/creators?view=advertise">Campaign payments</a><a href="/trust/creators?view=earnings">Earnings</a></div>
-                    <h3>
-                      Test billing • {d.plans.selection?.plan || "Free pilot"}
-                    </h3>
-                    <p>
-                      These plans simulate a selection. No live charges or quota
-                      changes.
-                    </p>
-                    <div className="row">
-                      {d.plans.plans.map((plan: string) => (
-                        <button
-                          type="button"
-                          key={plan}
-                          onClick={() =>
-                            run(async () => {
-                              const x = await api("billing/checkout", { plan });
-                              if (x.url) location.assign(x.url);
-                            })
-                          }
-                        >
-                          {plan}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => act("billing/checkout", { cancel: true })}
-                    >
-                      Cancel simulation
-                    </button>
-                    <p>
-                      Test payment confirmations · {d.plans.invoices.length}
-                    </p>
-                    {d.plans.invoices.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          run(async () =>
-                            location.assign(
-                              (await api("billing/portal", {})).url,
-                            ),
-                          )
-                        }
-                      >
-                        Manage test subscription
-                      </button>
-                    )}
+                    <PlanPanel limits={d.account.limits}/>
                   </section>
                 </>
               )}

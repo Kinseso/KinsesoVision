@@ -1192,3 +1192,43 @@ test("creative briefs are private, gated on save and removable after expiry",asy
   assert.equal((await call("creative",undefined,"one")).draft,null)
  }finally{delete env.creativeAccess}
 })
+
+test("plan controls reject spoofed grants, retain evidence and isolate team reports",async()=>{
+ const {limits}=await import("../app/lib/entitlements.ts")
+ const owner="tier-test",other="seat-test"
+ try{
+  env.limits=limits("essential")
+  const device=(await call("devices",{label:"one"},owner)).id
+  await call("devices",{label:"two",plan:"premium"},owner,409)
+  const {key}=await call("devices/"+device+"/pair",{},owner)
+  const bytes=readFileSync("tests/test.webm")
+  const x=await call("uploads/init",{device,key,sequence:10,bytes:bytes.length,sha256:await hash(bytes),capture:Date.now()},owner)
+  await call("uploads/"+x.id+"/bytes",bytes,owner,200,"PUT",{"x-ticket":x.ticket,"x-device":key,"content-length":String(bytes.length),"content-type":"video/webm"})
+  const clip=await call("uploads/"+x.id+"/complete",{key},owner)
+  assert.ok(Math.abs(clip.until-Date.now()-7*86400000)<5000)
+  await call("company",undefined,owner,403)
+  await call("arrival-id/profile",{name:"Test"},owner,200,"PUT")
+  await call("arrival-id/consents",{recipient:"test",hours:168},owner,403)
+  env.limits=limits("professional")
+  assert.equal((await call("company",undefined,owner)).trend,undefined)
+  await call("team",{label:"unit",recipient:await hash(other)},owner,403)
+  env.limits=limits("premium")
+  env.teamSeats=async id=>id===owner?5:0
+  const {id}=await call("team",{label:"unit",recipient:await hash(other)},owner)
+  for(let n=1;n<5;n++)await call("team",{label:"unit",recipient:await hash(other+n)},owner)
+  await call("team",{label:"extra",recipient:await hash("extra")},owner,409)
+  assert.ok((await call("company",undefined,owner)).trend)
+  env.limits=limits(null)
+  assert.equal((await call("company/"+id,undefined,other)).incidents,0)
+  await call("company/"+id,undefined,"stranger",403)
+  await call("evidence/"+x.id,undefined,other,404)
+  await call("team/"+id,undefined,owner,200,"DELETE")
+  await call("company/"+id,undefined,other,403)
+  await call("devices/"+device+"/pair",{},owner,403)
+  await call("devices",{label:"upgrade"},owner,409)
+  await call("billing/checkout",{plan:"Business"},owner,410)
+  assert.equal((await call("evidence/"+x.id,undefined,owner)).until,clip.until)
+  await call("settings",{delete:true},owner)
+  await call("evidence/"+x.id,undefined,owner,200,"DELETE")
+ }finally{delete env.limits;delete env.teamSeats}
+})

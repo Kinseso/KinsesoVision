@@ -1,3 +1,4 @@
+import {resourcesEnabled} from "./entitlements"
 const sandbox={essential:"price_1UmXIfJQmRqVm2CuQOaTNboP",professional:"price_1UmXIhJQmRqVm2CuiAbbVRKX",premium:"price_1UmXIjJQmRqVm2CuwlA9hAvL"}
 const live={essential:"price_1UmWrCJQmRqVm2CuLlg6zKF1",professional:"price_1UmWroJQmRqVm2CuqifRv3QE",premium:"price_1UmWsFJQmRqVm2CuxadalpY6"}
 export function stripeConfig(){
@@ -17,4 +18,19 @@ export async function stripeRequest(path:string,body?:URLSearchParams,idempotenc
  const response=await fetch("https://api.stripe.com/v1/"+path,{method:body?"POST":"GET",headers,body,cache:"no-store"})
  if(!response.ok)throw Error("Stripe request failed")
  return response.json()
+}
+
+// Configuring webhook verification alone must never open checkout.
+export function checkoutConfig(){
+ try{
+  const cfg=stripeConfig()
+  const origin=process.env.KINSESO_BILLING_ORIGIN
+  if(!cfg.secret||!origin||new URL(origin).origin!==origin)return null
+  if(cfg.isLive){
+   if(!resourcesEnabled()||process.env.VERCEL_GIT_COMMIT_REF!=="main"||origin!=="https://www.kinsesogroups.co.uk"||
+      process.env.KINSESO_LIVE_CHECKOUT!=="true"||process.env.KINSESO_BILLING_SANDBOX==="true")return null
+  }else if(process.env.KINSESO_BILLING_SANDBOX!=="true"||
+     (process.env.VERCEL && (process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="trustcloud-development"||!origin.startsWith("https://"))))return null
+  return {isLive:cfg.isLive,prices:cfg.prices,origin}
+ }catch{return null}
 }

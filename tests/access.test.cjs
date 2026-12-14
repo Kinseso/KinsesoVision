@@ -121,7 +121,7 @@ test("Support refuses stale resolutions and staff replies from customer sessions
  const prior={id:"ticket",messages:[{staff:false,time:20,text:"please help"}]}
  let writes=0
  const tx={$executeRaw:async sql=>{if(sql[0].includes("UPDATE"))writes++},$queryRaw:async()=>[prior]}
- const mocks={"next-auth":{getServerSession:async()=>({user:{id,staffVerified:true}})},"@/app/lib/auth":{authOptions:{secret}},"@/lib/prisma":{prisma:{$transaction:f=>f(tx)}},"@/app/support/answers":{sensitive:()=>false}}
+ const mocks={"next-auth":{getServerSession:async()=>({user:{id,staffVerified:true}})},"@/app/lib/auth":{authOptions:{secret}},"@/lib/prisma":{prisma:{$transaction:f=>f(tx)}},"@/app/lib/entitlements":require("../app/lib/entitlements.ts"),"@/app/support/answers":{sensitive:()=>false}}
  new Function("exports","require","process",code)(api,k=>mocks[k]||require(k),{env})
  const reply=lastTime=>api.POST({method:"POST",url:"https://example.org/api/v1/support",headers:new Headers({origin:"https://example.org","content-type":"application/json"}),cookies:new Map(),nextUrl:new URL("https://example.org"),json:async()=>({text:"We can help",nonce:crypto.randomUUID(),id:"ticket",close:true,lastTime})})
  assert.equal((await reply(10)).status,409)

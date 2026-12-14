@@ -33,6 +33,7 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  const start=Math.floor(Date.now()/1000)
  const sub={customer:"cus_test",items:{data:[item]},status:"trialing",trial_start:start,trial_end:start+3600}
  const deps={
+  "./entitlements":require("../app/lib/entitlements.ts"),
   "@/lib/prisma":{prisma:db},
   "@/app/lib/stripe-signature":require("../app/lib/stripe-signature.ts"),
   "@/app/lib/stripe-billing":{
