@@ -1,7 +1,7 @@
 "use client"
 import {useSession} from "next-auth/react"
 import {useEffect,useRef,useState} from "react"
-import {MessagesSquare,X} from "lucide-react"
+import {MessagesSquare,Minus,X} from "lucide-react"
 import {groups} from "../Directory"
 import {answer,supportDraft,suggestions,sensitive,type Answer} from "./answers"
 import "./support.css"
@@ -12,25 +12,36 @@ type Desk={more?:boolean,tickets:Ticket[],ready:boolean,staff:boolean,ref:string
 export default function Support(){
  const {data,status}=useSession()
  const [opened,toggle]=useState(false)
+ const [mini,minimise]=useState(false)
  const [request,context]=useState("")
  useEffect(()=>{
   function showRequest(e:Event){
    const ref=(e as CustomEvent).detail
    if(typeof ref!=="string"||!/^[a-f0-9]{8}$/.test(ref))return
    if(opened&&!window.confirm("Open help for this request? Any unsent draft will be lost."))return
-   context(ref);toggle(true)
+   context(ref);minimise(false);toggle(true)
   }
+  function openChat(){minimise(false);toggle(true)}
+  window.addEventListener("kinseso:open-chat",openChat)
   window.addEventListener("kinseso:request-help",showRequest)
-  return ()=>window.removeEventListener("kinseso:request-help",showRequest)
+  return ()=>{window.removeEventListener("kinseso:request-help",showRequest);window.removeEventListener("kinseso:open-chat",openChat)}
  },[opened])
  const launcher=useRef<HTMLButtonElement>(null)
- function close(){context("");toggle(false);launcher.current?.focus()}
+ function hide(){minimise(true);launcher.current?.focus()}
+ function close(){minimise(false);context("");toggle(false);launcher.current?.focus()}
  return <div className="kv-help">
- <button ref={launcher} className="kh-launch" aria-expanded={opened} aria-label="Customer support" onClick={()=>opened?close():toggle(true)}><MessagesSquare size={21}/><span>Help</span></button>
- {opened&&<Panel request={request} key={request+((data?.user as {id?:string})?.id||status)} close={close}/>}
+ <button ref={launcher} className="kh-launch" aria-expanded={opened&&!mini} aria-label={mini?"Resume customer support chat":opened?"Minimise customer support chat":"Chat with customer support"} onClick={()=>opened&&!mini?hide():(minimise(false),toggle(true))}><MessagesSquare size={21}/><span>{mini?"Resume":opened?"Hide":"Chat"}</span></button>
+ {opened&&<Panel mini={mini} hide={hide} request={request} key={request+((data?.user as {id?:string})?.id||status)} close={close}/>}
  </div>
 }
-function Panel({close,request}:{close:()=>void;request:string}){
+function Panel({close,request,mini,hide}:{mini:boolean;hide:()=>void;close:()=>void;request:string}){
+ const focus=useRef<HTMLButtonElement>(null)
+ const [area,setArea]=useState<readonly [string,string]>()
+ useEffect(()=>{
+  if(mini)return
+  focus.current?.focus()
+  setArea(menu.find(([,path])=>path===location.pathname+location.search)||menu.find(([,path])=>path===location.pathname))
+ },[mini])
  const [offset,page]=useState(0)
  const [history,append]=useState<(Answer&{question:string})[]>([]),[draft,edit]=useState(request?"Shopping Call request "+request+" — I need help with ":"")
  const [desk,load]=useState<Desk>(),[human,transfer]=useState(!!request),[selected,select]=useState("")
@@ -55,16 +66,17 @@ function Panel({close,request}:{close:()=>void;request:string}){
  }
  useEffect(()=>{void sync();return ()=>{seq.current++}},[offset])
  useEffect(()=>{
-  if(!human&&!desk?.staff)return
+  if(mini||(!human&&!desk?.staff))return
+  void sync()
   const timer=setInterval(()=>{if(!document.hidden)void sync()},10000)
   return ()=>clearInterval(timer)
- },[human,desk?.staff,offset])
+ },[human,desk?.staff,offset,mini])
  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[history.length,human,ticket?.messages.at(-1)?.time,selected])
  function ask(q:string){
   if(!q.trim())return
   if(sensitive(q)){say("Remove email addresses, passwords, card details and codes first.");return}
   say("")
-  const a=answer(q,history.at(-1),menu)
+  const a=answer(q,history.at(-1)??(area?{text:"",url:area[1]}:undefined),menu)
   append(items=>[...items.slice(-19),{...a,question:q}])
   if(a.handoff){nonce.current="";transfer(true);edit(supportDraft(q,history.at(-1),menu));say(a.text);void sync()}else edit("")
  }
@@ -77,14 +89,14 @@ function Panel({close,request}:{close:()=>void;request:string}){
   say("Review your message before sending. Earlier chat stays private.")
   void sync()
  }
- return <section className="kh-panel" role="dialog" aria-label="Kinseso support" onKeyDown={e=>{if(e.key==="Escape"&&!busy)close()}}>
- <header><strong>{desk?.staff?"Staff inbox":human?"Human support":"Kinseso assistant"}</strong><button autoFocus disabled={busy} aria-label="Close support" onClick={close}><X size={19}/></button></header>
+ return <section hidden={mini} className="kh-panel" role="dialog" aria-label="Kinseso support" onKeyDown={e=>{if(e.key==="Escape")hide()}}>
+ <header><strong>{desk?.staff?"Staff inbox":human?"Human support":"Kinseso assistant"}</strong><div><button ref={focus} aria-label="Minimise chat" onClick={hide}><Minus size={19}/></button> <button disabled={busy} aria-label="Close support" onClick={()=>{if(!(draft.trim()||history.length)||confirm("Close chat and clear local questions and drafts? Sent support requests will remain in the inbox."))close()}}><X size={19}/></button></div></header>
  {!desk?.staff&&<div className="kh-tools"><button disabled={busy} aria-pressed={!human} onClick={()=>{transfer(false);say("");edit("");nonce.current=""}}>Assistant</button>
  <button disabled={busy} aria-pressed={human} onClick={startHandoff}>Talk to a person {desk?.tickets.length?"· Inbox":""}</button></div>}
  {desk?.staff&&(offset>0||desk.more)&&<div className="kh-tools">{[[-20,"Previous"],[20,"Next"]].map(([n,label])=><button key={label} disabled={busy||(n===-20?!offset:!desk.more)} onClick={()=>{page(offset+Number(n));select("");edit("");say("");finish(false)}}>{label}</button>)}</div>}
  {desk?.staff&&<select aria-label="Choose a conversation" disabled={busy} value={selected} onChange={e=>{select(e.target.value);edit("");finish(false);say("");nonce.current=""}}><option value="">Choose a conversation ({desk.tickets.length})</option>{desk.tickets.map(t=><option key={t.id} value={t.id}>{t.closed?"Closed":t.messages.at(-1)?.staff?"Replied":"Waiting"} · {t.id.slice(0,8)} · {t.messages.at(-1)?.text.slice(0,35)}</option>)}</select>}
  <div className="kh-log" ref={log} role="log" aria-live="polite">
- {!inbox?<><p>I’m the Kinseso automated guide. Ask a question or type “Open” followed by a menu name.</p>
+ {!inbox?<><p>I’m the Kinseso automated guide. {area&&<>You’re on {area[0]}. </>}Ask a question or type “Open” followed by a menu name.</p>
  {history.map((a,i)=><div key={i}><p className="kh-mine">{a.question}</p><p>{a.text} {a.url&&<a href={a.url}>{a.label||menu.find(([,url])=>url===a.url)?.[0]||"Open page"} ↗</a>}</p></div>)}</>:<>
  {!desk?.staff&&<p>{!desk?"Checking inbox…":!desk.ready?"Staff access is pending. Requests can be saved, but nobody can reply yet.":"Leave a message for the team. Replies appear here. No immediate response is guaranteed."} Review the message before sending. Leave out addresses and handover codes.</p>}
  {ticket&&<><small>Request {ticket.id.slice(0,8)} · {ticket.closed?"Resolved":ticket.messages.at(-1)?.staff?"Staff replied":"Waiting for staff"}</small>
@@ -94,7 +106,7 @@ function Panel({close,request}:{close:()=>void;request:string}){
  {inbox&&desk&&!desk.signedIn&&<small>Guest replies use a 30-day cookie. Return signed out on this browser or sign in before sending.</small>}
  {inbox&&desk?.ref&&<details><summary>Account support reference</summary><code>{desk.ref}</code></details>}
  {!inbox&&<div className="kh-tools kh-suggestions">
- {(history.length?suggestions(last?.url):["Create account","Shopping Call","Payments","Recording"]).map(t=><button key={t} onClick={()=>ask(t)}>{t}</button>)}
+ {(history.length?suggestions(last?.url):area?[area[0],...suggestions(area[1]).filter(x=>x!==area[0])]:["Create account","Shopping Call","Payments","Recording"]).map(t=><button key={t} onClick={()=>ask(t)}>{t}</button>)}
  {last&&<><button onClick={startHandoff}>Still need help</button><button onClick={()=>{append([]);edit("");say("");nonce.current=""}}>Clear chat</button></>}
  </div>}
  <small>Beta · Use sample details only. No passwords, codes or card numbers.</small>

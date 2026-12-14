@@ -18,9 +18,17 @@
 .kh-log p.kh-mine{background:#155058;margin:6px 0 8px 20px}
 .kh-log a{color:#81f3e3;text-decoration:underline}
 .kh-panel [role=status]{color:#ffdb93;font-size:13px}
-@media(max-width:600px){.kh-launch span{display:none}.kv-help .kh-launch{padding:12px}.kh-panel{padding:12px}}
+@media(max-width:600px){.kv-help .kh-launch{padding:12px}.kh-panel{padding:12px}}
 @media print{.kv-help{display:none}}
 .kv-help .kh-suggestions button{border:1px solid #426482;background:#10263e;color:#c5f8f0;border-radius:20px;padding:6px 11px;min-height:36px}
 .kv-help .kh-suggestions button:hover{background:#254c5d}
 .kh-log a{display:block;margin-top:6px;font-weight:600}
 .kh-panel .kh-log{scrollbar-color:#537a99 #10243b}
+.kh-panel[hidden]{display:none}
+.kh-panel header>div{display:flex;gap:5px;flex-shrink:0}
+.kv-help .kh-launch{background:linear-gradient(125deg,#a1fcdf,#54d6f9);border:1px solid #c1fff7;box-shadow:0 6px 22px #06162e66,0 0 0 4px #4adddf22}
+@media(prefers-reduced-motion:no-preference){
+ .kv-help .kh-launch[aria-expanded=false]{animation:kh-float 3.2s ease-in-out 2}
+ @keyframes kh-float{50%{transform:translateY(-4px)}}
+}
+@media(max-width:600px){.kv-help .kh-launch{padding:10px 13px}.kh-panel{max-height:calc(100dvh - 75px - env(safe-area-inset-bottom))}}

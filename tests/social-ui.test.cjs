@@ -222,3 +222,11 @@ test("Handoff includes topic without disclosing earlier questions",()=>{
  assert.equal(supportDraft("How long?",topic,[["Vault","/vault"]]),"Vault — How long?")
  assert.equal(supportDraft("x".repeat(800),topic,[["Vault","/vault"]]).length,800)
 })
+test("Shared navigation and floating chat are available without signing in",()=>{
+ const session={"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}
+ const directory=load("app/Directory.tsx",session)
+ const Support=load("app/support/Support.tsx",{...session,"../Directory":directory,"./answers":require("../app/support/answers.ts"),"./support.css":{}}).default
+ assert.match(fs.readFileSync("app/layout.tsx","utf8"),/<Support\s*\/>/)
+ assert.match(renderToStaticMarkup(React.createElement(Support)),/Chat with customer support/)
+ for(const compact of [true,false])assert.match(renderToStaticMarkup(React.createElement(directory.Directory,{compact})),/Chat with Kinseso/)
+})
