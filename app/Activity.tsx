@@ -1,6 +1,8 @@
 "use client"
 import {useEffect,useState} from "react"
 export default function Activity(){
+ const [attempt,retry]=useState(0)
+ const links:Record<string,string>={"Published posts":"/trust/creators",Followers:"/profile","Saved posts":"/trust/creators?view=saved",Friends:"/trust/creators?view=friends","Submitted test orders":"/orders","Recorded alerts":"/trust/app/settings",Devices:"/trust/app/devices"}
  const [metrics,set]=useState<[string,number][]>([]),[note,say]=useState("Checking account…")
  useEffect(()=>{
  let active=true
@@ -14,8 +16,9 @@ export default function Activity(){
  say("Your pilot activity. Lists include up to 100 recent records.")
  }).catch(e=>{if(active)say(e.message)})
  return ()=>{active=false}
- },[])
+ },[attempt])
  return <main className="suite"><h1>My activity</h1><output>{note}</output>
  {!metrics.length&&note.startsWith("Sign")&&<a href="/login">Sign in</a>}
- <div className="cards">{metrics.map(([label,n])=><article key={label}><p>{label}</p><h2>{n}</h2></article>)}</div></main>
+ <button onClick={()=>{say("Checking account…");set([]);retry(attempt+1)}} disabled={note.startsWith("Checking")}>Refresh activity</button>
+ <div className="cards">{metrics.map(([label,n])=><article key={label}><a href={links[label]}>{label}</a><h2>{n}</h2></article>)}</div></main>
 }

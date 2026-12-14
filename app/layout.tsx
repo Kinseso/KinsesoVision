@@ -1,3 +1,4 @@
+import Support from "./support/Support"
 import {SectionArt} from "./VisionMotion"
 import SocialAlerts from "./SocialAlerts"
 import "./globals.css"
@@ -12,5 +13,6 @@ export default function Layout({children}:{children:React.ReactNode}){
  <aside className="bg-slate-900 text-center py-2 px-3 text-sm text-teal-200">Beta · Use sample content only. No real payments, trades or insurance cover.</aside>
  <SectionArt/>
  {children}
+ <Support/>
  </SessionBoundary></body></html>
 }

@@ -69,7 +69,7 @@ const other = [
   [
     "privacy",
     "Privacy • pilot draft",
-    "Use synthetic scenes and aliases only. Kinseso sign-in identifies your private workspace. Joining Social Hub makes your creator name, bio, storefront, posts and replies visible to other members. Likes and follows inform recommendations. Shop clicks count towards aggregate statistics. Never post private information. Clips are accessible for seven days, extended to 30 days when saved or linked by a connection alert. Pending footage is cached on this browser until synced or cleared. Other pilot records persist until reviewed for deletion. Request removal in Settings. Never record bystanders or upload sensitive documents.",
+    "Use synthetic scenes and aliases only. Kinseso sign-in identifies your private workspace. Joining Social Hub makes your creator name, bio, storefront, posts and replies visible to other members. Likes and follows inform recommendations. Shop clicks count towards aggregate statistics. Never post private information. Clips are accessible for seven days, extended to 30 days when saved or linked by a connection alert. Pending footage is cached on this browser until synced or cleared. Other pilot records persist until reviewed for deletion. Dating test profiles are shared with invited room members. Room access expires after 24 hours. Reports are stored separately. Messages sent to human support are saved for the team. The automated assistant uses local answers and does not forward your chat history. Request removal in Settings. Never record bystanders or upload sensitive documents.",
   ],
   [
     "terms",
@@ -78,8 +78,8 @@ const other = [
   ],
   [
     "cookies",
-    "Cookie settings",
-    "Only essential platform sign-in cookies are needed. This pilot uses no optional advertising or analytics cookies. Sign out to end your session.",
+    "Cookies and browser storage",
+    "Only essential platform sign-in cookies are needed. This pilot uses no optional advertising or analytics cookies. Sign out to end your session. Guest support uses a 30-day cookie after sending a message. This browser also stores motion preferences, test results and temporary basket details.",
   ],
   [
     "pricing",
@@ -89,13 +89,13 @@ const other = [
   [
     "contact",
     "Contact us",
-    "Send a private enquiry to Kinseso Groups. Please leave out sensitive details.",
+    "For two-way support, open Help and choose Talk to a person. This form only stores a sample enquiry. No email is sent. Please leave out sensitive details.",
   ],
   ["faq", "Frequently asked questions", ""],
   [
     "register",
     "Start your pilot",
-    "Use your signed-in Sites account to set up a private workspace. Only use authorised test scenes. Audio is off.",
+    "Use your Kinseso account to set up a private workspace. Only use authorised test scenes. Audio is off.",
   ],
   [
     "demo",
@@ -234,6 +234,18 @@ function Info({ path }: { path: string }) {
       <div className="eyebrow">KINSESO TRUSTCLOUD</div>
       <h1>{f?.name || title}</h1>
       <p>{f?.detail || body}</p>
+      {path==="privacy"&&<p><a href="/trust/app/settings">Open account settings</a> · <a href="/trust/cookies">Browser storage</a></p>}
+      {path==="terms"&&<p><a href="/trust/privacy">Review privacy information</a> · <a href="/trust/contact">Test enquiries</a></p>}
+      {path==="cookies"&&<p>To remove local preferences, use the site data controls in your browser. Clearing site data can remove unsynced footage. Confirm uploads in the <a href="/trust/app/evidence">vault</a> first.</p>}
+      {path==="pricing"&&<p><a href="/trust/app/billing">Compare test billing options</a></p>}
+      {path==="ksee"&&<p><a href="/ai">Review motion flags</a> · <a href="/report">Browse reports</a></p>}
+      {path==="evidence-vault"&&<p><a href="/trust/app/evidence">Open the vault</a> · <a href="/blog/recording-check">Recording checklist</a></p>}
+      {path==="securestream"&&<p><a href="/trust/app/live">Open recording</a> · <a href="/trust/app/devices">Manage cameras</a></p>}
+      {path==="demo"&&<p><a href="/blog/recording-check">Watch the recording guide</a></p>}
+      {path==="faq"&&<>
+      <details><summary>Can I pay or take out cover?</summary><p>Orders and billing are tests. The insurance tool compares existing quotes only. <a href="/insurance">Open comparison</a></p></details>
+      <details><summary>How can I find an older menu?</summary><p>Open All apps and search for the previous name, such as Community chat, Creator tools or Reports.</p></details>
+      <details><summary>Who can see my dating profile?</summary><p>Sample discovery is fictional. Only adult testers joining your invitation room can see its test profiles. <a href="/dating">Explore Dating</a></p></details></>}
       {path === "about" && (
         <section>
           <h3>Why we started in Bradford</h3>

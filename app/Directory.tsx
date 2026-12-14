@@ -12,22 +12,38 @@ export const groups = [
   ["Explore",Compass,[
     ["Health • wellbeing journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
-    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Statistics • my activity","/stats"]]],
+    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
   ["About Kinseso",Info,[
     ["About","/trust/about"],["Privacy","/trust/privacy"],["Demo","/trust/demo"],["Roadmap","/roadmap"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
 export const aliases:Record<string,string>={
+ "/report":"reports cases export print PDF",
+ "/trust/app/dashboard":"device dashboard camera security",
+ "/trust/app/arrival-id":"arrival checklist identity",
+ "/trust/app/gateway":"partner referrals",
+ "/trust/creators?view=saved":"bookmarks favourites",
+ "/health":"health hub journal activity sleep",
+ "/salon":"barber grooming haircut",
+ "/fashion":"fashion tech clothing",
+ "/blog":"discover articles news guides",
+ "/map":"navigation directions driving walking cycling",
+ "/match":"dating matches sample matches dating profiles",
+ "/profile":"my account creator profile",
+ "/ai":"artificial intelligence motion review",
+ "/stats":"statistics analytics",
+ "/trust/creators?view=earnings":"monetisation tips rewards payouts",
+ "/trust/creators?view=advertise":"campaigns ads advertising",
  "/logistics":"pickup collection delivery planner courier shop groceries shopping call",
  "/insurance":"motor car home business van claims quotes renewal excess landlord travel fleet",
  "/browser":"google news images videos",
- "/trust/creators":"community feed social posts wall",
- "/trust/creators?view=friends":"messages chat inbox",
+ "/trust/creators":"community feed social posts wall social networking",
+ "/trust/creators?view=friends":"messages chat inbox community chat friend messages",
  "/trust/app/evidence":"cloud recordings footage vault",
  "/trust/app/live":"camera dashcam driving gps video",
  "/trust/app/settings":"notifications alerts",
  "/trust/app/billing":"pay subscription card invoice stripe",
  "/trust/creators?view=live":"voice video streaming broadcast",
- "/trust/creators?view=design":"media creator tools editor photo video",
+ "/trust/creators?view=design":"creative studio media creator tools editor photo video",
  "/crypto":"wallet exchange paper trading bots",
  "/marketplace":"shopping shop basket seller",
  "/trust/app/incidents":"reports claims evidence"
@@ -47,7 +63,20 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  {!shown.length&&<p>No services match. <button onClick={()=>search("")}>Clear search</button></p>}
  </section>
 }
+export function returnTarget(path:string){
+ return groups.some(([, ,items])=>items.some(([,url])=>url===path))||["/test-centre","/trust/creators?view=profile","/dating?tab=connections"].includes(path)?path:"/"
+}
 export function Launcher(){
+ useEffect(()=>{
+  function remember(e:MouseEvent){
+   const a=e.target instanceof Element?e.target.closest("a"):null
+   if(!a||a.origin!==location.origin||!["/login","/register"].includes(a.pathname)||["/login","/register"].includes(location.pathname))return
+   const path=returnTarget(location.pathname+location.search)
+   try{sessionStorage.setItem("kv.return",JSON.stringify({path:path==="/"?returnTarget(location.pathname):path,time:Date.now()}))}catch{}
+  }
+  document.addEventListener("click",remember,true)
+  return ()=>document.removeEventListener("click",remember,true)
+ },[])
  useEffect(()=>{
  function close(e:Event){
  if(e instanceof KeyboardEvent && e.key!=="Escape")return

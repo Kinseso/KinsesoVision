@@ -113,6 +113,14 @@ export default function Community() {
       void run(async()=>{ await api("creators/friends",{peer,action}); },label+" · Done");
     }}>{label}</button>;
   const profile = data?.profile;
+  useEffect(()=>{
+    if(!profile||editing)return
+    const mode=new URLSearchParams(location.search).get("view")
+    if(mode==="saved"||mode==="friends"||mode==="design"){
+      const frame=requestAnimationFrame(()=>document.getElementById("social-"+mode)?.scrollIntoView({block:"start"}))
+      return ()=>cancelAnimationFrame(frame)
+    }
+  },[profile?.id,editing]);
   const info = advise(caption, platform);
   const load = async () => set(await api("creators" + location.search));
   const refresh = useEffectEvent(async () => {
@@ -296,7 +304,7 @@ export default function Community() {
           <>
             {" "}
             {!data.wall && <Calls friends={data.friends}/>}
-            <section className="connections">
+            <section id="social-friends" className="connections">
               <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
                 Unread · {data.friends.reduce((sum,f)=>sum+(f.accepted?f.unread:0),0)} · Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}
               </button>
@@ -487,7 +495,7 @@ export default function Community() {
                   </section>
                 ) : (
                   <>
-                    <h3>Community feed</h3>
+                    <h3 id="social-saved">Community feed</h3>
                     <div className="row">
                       {["Latest", "For you", "Following", "My posts","Saved"].map(
                         (x) => (

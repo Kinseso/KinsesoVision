@@ -122,3 +122,72 @@ test("Motion starts paused, defers video and provides relevant section links",()
   assert.doesNotMatch(render(SectionArt),/<video/)
  }
 })
+test("Every shopping category renders matching items and comparison controls",()=>{
+ const catalog=load("trust/lib/catalog.ts",{})
+ const Market=load("app/Market.tsx",{"../trust/lib/catalog":catalog,"./MediaGuide":()=>null,"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}).default
+ for(const initial of ["Salon","Beauty","Fashion","Food","Logistics","Services"]){
+  const html=renderToStaticMarkup(React.createElement(Market,{initial}))
+  for(const p of catalog.catalog)assert.equal(html.includes('aria-label="Save '+p.name+'"'),p.category===initial,p.name)
+  assert.match(html,/Compare/)
+  assert.match(html,/Maximum unit price/)
+ }
+})
+test("Old menu searches point to their merged destinations",()=>{
+ let query=""
+ const {Directory}=load("app/Directory.tsx",{react:{useState:()=>[query,()=>{}]},"next-auth/react":{useSession:()=>({})}})
+ for(const [name,url] of [["Community chat","/trust/creators?view=friends"],["Reports","/report"],["Creator tools","/trust/creators?view=design"],["Dating profiles","/match"]]){
+  query=name
+  assert.ok(renderToStaticMarkup(React.createElement(Directory,{compact:true})).includes('href="'+url+'"'),name)
+ }
+})
+test("Support answers known topics and hands off on request, risk or uncertainty",()=>{
+ const {answer,sensitive}=require("../app/support/answers.ts")
+ for(const [q,url] of [["My order","/orders"],["car insurance","/insurance"],["camera","/blog/recording-check"],["change my profile","/profile"]])assert.equal(answer(q).url,url)
+ for(const q of ["human please","speak with someone","customer service","agent","I was charged twice","fraud on my order","delete my account","the app is broken","unknown question"])assert.equal(answer(q).handoff,true,q)
+ for(const q of ["password is sample","4242 4242 4242 4242","sample@example.org"])assert.ok(sensitive(q))
+})
+test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retries and permit assigned staff replies",async()=>{
+ const {NextRequest}=require("next/server")
+ const previous=process.env.SUPPORT_STAFF_IDS
+ delete process.env.SUPPORT_STAFF_IDS
+ const rows=[]
+ let uid="customer"
+ const db={$transaction:fn=>fn({
+  $queryRaw:async (strings,...args)=>{
+    const sql=strings.join("?")
+    if(sql.includes("advisory"))return []
+    if(sql.includes("ORDER BY"))return rows
+    return rows.filter(x=>sql.includes("WHERE id=")?x.id===args[0]:x.owner===args[0])
+  },
+  $executeRaw:async (strings,...args)=>{
+   const sql=strings.join("?")
+   if(sql.includes("INSERT"))rows.push({id:args[0],owner:args[1],messages:JSON.parse(args[2]),closed:false})
+   if(sql.includes("UPDATE"))Object.assign(rows.find(x=>x.id===args[2]),{messages:JSON.parse(args[0]),closed:args[1]})
+  }
+ })}
+ const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/support/answers":require("../app/support/answers.ts")})
+ const ask=(body,origin="https://test.invalid",cookie="")=>route[body?"POST":"GET"](new NextRequest("https://test.invalid/api/v1/support",{method:body?"POST":"GET",headers:{origin,cookie,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}))
+ try{
+ const body={nonce:crypto.randomUUID(),text:"Order issue",staff:true,close:true}
+ assert.equal((await ask(body,"https://other.invalid")).status,403)
+ await ask(body);await ask(body)
+ assert.equal(rows[0].messages.length,1)
+ assert.equal(rows[0].messages[0].staff,false)
+ uid="other"
+ assert.deepEqual((await (await ask()).json()).tickets,[])
+ uid="agent"
+ process.env.SUPPORT_STAFF_IDS=(await (await ask()).json()).ref
+ const a=await (await ask({...body,id:rows[0].id,text:"Resolved"})).json()
+ assert.ok(a.staff&&a.tickets[0].closed)
+ uid="customer"
+ const reply=(await (await ask()).json()).tickets[0]
+ assert.equal(reply.messages[1].text,"Resolved")
+ assert.ok(reply.messages[1].staff)
+ assert.equal(reply.owner,undefined)
+ uid=null
+ const g=await ask({...body,text:"Guest"})
+ assert.equal((await (await ask()).json()).tickets.length,0)
+ const cookie=g.headers.get("set-cookie").split(";")[0]
+ assert.equal((await (await ask(null,undefined,cookie)).json()).tickets[0].messages[0].text,"Guest")
+ }finally{if(previous===undefined)delete process.env.SUPPORT_STAFF_IDS;else process.env.SUPPORT_STAFF_IDS=previous}
+})

@@ -124,3 +124,13 @@ body {
  .kv-scene a{font-size:12px;text-shadow:0 1px 4px #000}
 }
 @media print{.kv-art,.kv-scene{display:none}}
+
+/* Keep the selected section clear of the persistent navigation. */
+html{scroll-padding-top:100px}
+.kv-grid a{min-height:44px}
+.kv-grid a svg{flex:none}
+.kv-dir input,.suite .bar>*{min-width:0}
+.kv-top a[aria-current=page]{text-decoration:underline;text-underline-offset:6px}
+.kv-top summary,.kv-top nav a{min-height:44px;align-content:center}
+@media(max-width:620px){html{scroll-padding-top:150px}.suite .bar :is(input,select){flex:1 1 100%;width:100%}.kv-top{padding:8px 12px}.kv-launch>div{max-height:65dvh}}
+@media print{.kv-scene,body>aside,.suite .bar,.suite a{display:none}.suite article,.suite p,.suite small{color:#111;background:white;break-inside:avoid}}

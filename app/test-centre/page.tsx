@@ -1,5 +1,5 @@
 "use client"
-import {groups} from "../Directory"
+import {groups,aliases} from "../Directory"
 import {useSession} from "next-auth/react"
 import {useEffect,useState} from "react"
 const instructions:Record<string,string>={
@@ -33,6 +33,23 @@ const instructions:Record<string,string>={
  "/stats":"Compare totals with your own posts, friends and orders.",
  "/ai":"Review motion suggestions. Automated accident detection is unavailable.",
  "/health":"Try a fictional journal entry and clear it. No medical assessment.",
+ "/report":"Filter cases by status, search by title and check the printed list matches.",
+ "/food":"Choose a meal preference. Compare prices, then clear the comparison.",
+ "/salon":"Choose a preferred UK time. Check the time on the sample basket line.",
+ "/beauty":"Compare two consultations and review the selected preferences.",
+ "/fashion":"Search by garment size. Check the variant and price in the basket.",
+ "/trust/pricing":"Review pilot limits and open test billing.",
+ "/trust/about":"Read the Bradford story and use the dashboard or pilot link.",
+ "/trust/privacy":"Find the dating and recording notices. Open account settings.",
+ "/trust/demo":"Walk through upload, verification and disconnection, then replay.",
+ "/roadmap":"Set a milestone, owner, status and target date. Print the plan and remove the entry.",
+ "/deck":"Open the Record, Create and Shop destinations and the video guide index.",
+ "/trust/faq":"Expand a question and follow the insurance comparison link.",
+ "/trust/terms":"Review recording permissions and follow the privacy link.",
+ "/trust/cookies":"Review storage information and open the vault before clearing browser data.",
+ "/trust/securestream":"Open camera management and the recording screen.",
+ "/trust/ksee":"Follow the motion review and reports links.",
+ "/trust/evidence-vault":"Open the recording checklist and vault.",
  "/trust/contact":"Use a sample enquiry. This beta saves the enquiry without sending email."
 }
 const total=groups.reduce((n,g)=>n+g[2].length,0)
@@ -45,18 +62,23 @@ export default function TestCentre(){
   set(next)
   try{localStorage.setItem(key,JSON.stringify(next))}catch{say("Progress only available in this tab.")}
  }
- const passed=Object.values(marks).filter(x=>x==="Passed").length
- const issues=Object.values(marks).filter(x=>x==="Needs work").length
+ const [term,search]=useState("")
+ const visible=groups.map(([group,,items])=>({group,items:items.filter(([title,url])=>
+   (!only||marks[url]!=="Passed")&&term.trim().toLowerCase().split(/\s+/).every(word=>[title,group,url,aliases[url],instructions[url]].join(" ").toLowerCase().includes(word)))})).filter(g=>g.items.length)
+ const passed=Object.keys(instructions).filter(url=>marks[url]==="Passed").length
+ const issues=Object.keys(instructions).filter(url=>marks[url]==="Needs work").length
  return <main className="suite"><small>KINSESO VISION · LIVE BETA</small><h1>Menu test centre</h1>
  <p>Open each link in a new tab, try the check and record the result here. Use sample content only. Progress stays in this browser for this account.</p>
  {status==="unauthenticated"&&<a href="/login">Sign in first for account tests</a>}
  <output>{passed} of {total} passed · {issues} need work · {total-passed-issues} untested. {note}</output>
- <progress value={passed} max={total} style={{width:"100%"}}/>
+ <label>Find a test<input type="search" placeholder="Try Community chat or Reports" value={term} onChange={e=>search(e.target.value)}/></label>
+ <progress aria-label="Menu checks passed" value={passed} max={total} style={{width:"100%"}}/>
  <div className="bar"><button aria-pressed={only} onClick={()=>filter(!only)}>Hide passed tests</button>
  <button onClick={()=>{if(confirm("Clear your results in this browser?"))save({})}}>Reset results</button></div>
- {groups.map(([name,,items])=><section key={name}><h2>{name}</h2>
- {items.map(([title,url])=>only&&marks[url]==="Passed"?null:<article key={url}>
+ {!visible.length&&<p>No remaining checks match. <button onClick={()=>{search("");filter(false)}}>Show all</button></p>}
+ {visible.map(({group:name,items})=><section key={name}><h2>{name}</h2>
+ {items.map(([title,url])=> <article key={url}>
  <a target="_blank" rel="noopener" href={url}>{title} ↗</a>
- <p>{instructions[url]||(["/food","/beauty","/fashion","/salon"].includes(url)?"Check the category opens with relevant products. Save a sample item and check the basket.":"Check the correct section opens and try its links and controls.")}</p>
+ <p>{instructions[url]}</p>
  <select aria-label={title+" result"} value={marks[url]||"Untested"} onChange={e=>save({...marks,[url]:e.target.value})}><option>Untested</option><option>Passed</option><option>Needs work</option></select></article>)}</section>)}</main>
 }

@@ -1,2 +1,2 @@
-import {redirect} from "next/navigation"
-export default function Page(){redirect("/trust/app/incidents")}
+import CaseList from "../CaseList"
+export default function Page(){return <CaseList/>}

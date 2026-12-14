@@ -1,6 +1,10 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs")
+const ts=require("typescript")
+const directory={}
+new Function("exports","require",ts.transpileModule(fs.readFileSync("app/Directory.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(directory,require)
+const paths=directory.groups.flatMap(([, ,items])=>items.map(([,path])=>path))
+const checks=fs.readFileSync("app/test-centre/page.tsx","utf8")
 test("Directory targets exist and are unique",()=>{
- const paths=Array.from(fs.readFileSync("app/Directory.tsx","utf8").matchAll(/\["[^"]+","(\/[^"]+)"\]/g),m=>m[1])
  assert.ok(paths.length>40)
  assert.equal(paths.length,new Set(paths).size)
  for(const p of paths)assert.ok(p.startsWith("/trust/")||["app","app/(sectors)"].some(base=>fs.existsSync(base+p+"/page.tsx")),p)
@@ -12,4 +16,21 @@ test("Guides include MP4, captions and text",()=>{
  const captions=fs.readFileSync(base+".vtt","utf8")
  for(const [a,b] of steps)assert.ok(captions.includes(a)&&captions.includes(b),title)
  }
+})
+
+for(const path of paths)test("Menu destination and task "+path,()=>{
+ assert.equal(directory.returnTarget(path),path)
+ assert.ok(checks.includes(JSON.stringify(path)+':"'),path)
+ if(path.startsWith("/trust/app/"))assert.ok(fs.readFileSync("trust/app/desk.tsx","utf8").includes(JSON.stringify(path.split("/").pop())))
+ else if(path.startsWith("/trust/creators?")){
+  const view=path.split("=")[1]
+  const file=({design:"Creative",live:"Calls",advertise:"studio",earnings:"studio"})[view]||"community"
+  assert.ok(fs.readFileSync("trust/app/"+file+".tsx","utf8").includes(JSON.stringify(view)))
+ }else if(path.startsWith("/trust/"))assert.ok(fs.readFileSync("trust/app/site.tsx","utf8").includes(JSON.stringify(path.slice(7))))
+})
+test("Sign-in return destinations must belong to the directory",()=>{
+ for(const p of ["https://example.com","//example.com","/login","/register","/api/v1/shop","/trust/creators?view=external"])assert.equal(directory.returnTarget(p),"/")
+})
+test("Legacy names remain searchable",()=>{
+ for(const [name,path] of [["community chat","/trust/creators?view=friends"],["creator tools","/trust/creators?view=design"],["barber","/salon"],["reports","/report"],["discover","/blog"]])assert.ok(directory.aliases[path].includes(name))
 })

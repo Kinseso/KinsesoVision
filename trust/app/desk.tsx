@@ -70,6 +70,9 @@ export default function Desk({ page: p }: { page: string }) {
     [filter, search] = useState(""),
     [device, choose] = useState(""),
     [url, share] = useState("");
+  useEffect(()=>{
+    if(p==="incidents"&&d&&location.hash.startsWith("#case-"))document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  },[p,!!d])
   async function load() {
     const account = await api("account");
     if (p === "dashboard") await api("maintenance", {});
@@ -618,8 +621,9 @@ export default function Desk({ page: p }: { page: string }) {
                     </label>
                     <button type="submit">Create incident</button>
                   </form>
+                  <div className="row"><a className="btn" href="/report">Search reports</a><a className="btn" href="/ai">Motion review</a></div>
                   {cases.map((x) => (
-                    <section className="panel" key={x.id}>
+                    <section className="panel" style={{scrollMarginTop:140}} id={"case-"+x.id} key={x.id}>
                       <small>
                         {time(x.capture || x.created)} · {x.status}
                       </small>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import {returnTarget} from "./Directory"
 import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -66,7 +67,13 @@ export default function AccountForm({register,recovery=false}: {register: boolea
           setError("Sign-in failed. Check your email and password and try again.");
           return;
         }
-        window.location.assign("/");
+        let destination="/"
+        try{
+          const saved=JSON.parse(sessionStorage.getItem("kv.return")||"null")
+          sessionStorage.removeItem("kv.return")
+          if(saved&&Date.now()-saved.time<900000)destination=returnTarget(saved.path)
+        }catch{}
+        window.location.assign(destination);
       }
     } catch {
       setError("Unable to connect. Please try again.");
