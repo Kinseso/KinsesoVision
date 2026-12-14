@@ -64,9 +64,14 @@ export default function Calls({friends}:{friends:Friend[]}){
     if(epoch!==generation.current){stream.getTracks().forEach(t=>t.stop());return}
     media.current=stream;if(local.current)local.current.srcObject=stream
    }
+   const config=await fetch("/api/v1/rtc",{method:"POST",cache:"no-store"})
+   if(!config.ok)throw Error()
+   const {iceServers}=await config.json()
+   if(generation.current!==epoch)return
+   say(iceServers.length>1?"Relay available":"Direct connection only. Restrictive networks may block this call.")
    for(const peer of invite?[invite.host]:selected){
     if(generation.current!==epoch)return
-    const pc=new RTCPeerConnection()
+    const pc=new RTCPeerConnection({iceServers})
     try{
      pc.ontrack=e=>{if(remote.current&&epoch===generation.current)remote.current.srcObject=e.streams[0]}
      media.current?.getTracks().forEach(track=>{
@@ -93,9 +98,10 @@ export default function Calls({friends}:{friends:Friend[]}){
   }catch{if(epoch===generation.current){end();say("Could not connect. Check permissions, invitation and network.")}}
  }
  const people=friends.filter(f=>f.accepted)
- return <section className="panel">
+ useEffect(()=>{if(new URLSearchParams(location.search).get("view")==="live")document.getElementById("call-panel")?.scrollIntoView()},[])
+ return <section className="panel" id="call-panel" style={{scrollMarginTop:120}}>
  <h3>Calls and private broadcasts</h3>
- <p>Direct connections can reveal network addresses to invited friends. Use trusted contacts on a compatible network. Invitations expire in 90 seconds. Sessions last up to 30 minutes. No replay.</p>
+ <p>Starting or answering uses Cloudflare for network discovery. Direct connections can reveal network addresses to invited friends. Use trusted contacts on a compatible network. Invitations expire in 90 seconds. Sessions last up to 30 minutes. No replay.</p>
  {!active&&<>
  {inbox.map(i=>{const host=people.find(f=>f.id===i.host);return host&&<div className="row" key={i.id}>{host.name} · {i.mode}
  <button onClick={()=>start(i)}>{i.mode==="broadcast"?"Watch":"Answer"}</button><button onClick={()=>{close(i.id);receive(inbox.filter(x=>x!==i))}}>Decline</button></div>})}

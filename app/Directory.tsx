@@ -40,7 +40,7 @@ export function Directory({compact=false}:{compact?:boolean}){
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"All services"}</h1>
  <p>Use sample content only. Payments, trading and orders are simulated. Insurance tools cannot issue cover.</p></div>
- <a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div>}
+ <a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div>}
  <label><Search size={19}/><input type="search" placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)}/></label>
  <small role="status">{shown.reduce((n,g)=>n+g.items.length,0)} services</small><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20}/>{name}</h2>
  {items.map(([title,path])=><a key={path} href={path}>{title}<ArrowUpRight size={15}/></a>)}</section>)}</div>

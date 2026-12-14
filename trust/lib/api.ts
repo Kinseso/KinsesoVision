@@ -349,6 +349,12 @@ export async function handle(r: Request, e: Env) {
       await q("CREATE TABLE IF NOT EXISTS private_chat(id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER DEFAULT 0)").run();
       await q("CREATE TABLE IF NOT EXISTS saved_posts(owner TEXT, post TEXT REFERENCES posts(id) ON DELETE CASCADE, PRIMARY KEY(owner,post))").run();
       await q("CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,host TEXT,guest TEXT,mode TEXT,offer TEXT,answer TEXT,expires INTEGER)").run()
+      if(get&&id==="alerts"){
+        return json(await q(`SELECT
+          (SELECT count(*) FROM private_chat m JOIN friendships f ON f.lo=min(m.sender,m.recipient) AND f.hi=max(m.sender,m.recipient) WHERE m.recipient=? AND m.seen=0 AND f.accepted=1) AS messages,
+          (SELECT count(*) FROM friendships WHERE (lo=? OR hi=?) AND sender<>? AND accepted=0) AS requests,
+          (SELECT count(*) FROM calls WHERE guest=? AND answer IS NULL AND expires>?) AS calls`,me,me,me,me,me,now).first())
+      }
       if(post && id==="calls"){
         await q("DELETE FROM calls WHERE expires<=?",now).run()
         if(data.action==="list"){

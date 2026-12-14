@@ -1,4 +1,5 @@
 "use client"
+import Wallet from "@/app/Wallet"
 import {useSession} from "next-auth/react"
 import {useState} from "react"
 export default function CryptoPage(){
@@ -19,7 +20,7 @@ export default function CryptoPage(){
  return <>
  <div className="p-4 text-sm bg-slate-900"><div className="flex flex-wrap gap-5 text-teal-300">
  <button onClick={rates}>Check GBP market prices</button><a href="/trust/creators?view=advertise">Fund a test campaign</a><a href="/trust/app/billing">Payments</a></div>
- <p className="mt-2" role="status">{message}</p></div>
+ <p className="mt-2" role="status">{message}</p><Wallet/></div>
  <iframe key={id} title="Kinseso Crypto • Paper trading" src={"/terminal/index.html#"+encodeURIComponent(id)} style={{display:"block",width:"100%",height:"max(640px,80dvh)",border:0}}/>
  </>
 }

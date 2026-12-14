@@ -936,8 +936,11 @@ test("Only current friends can send and read messages, and saved posts stay priv
  const msg={peer,body:"Test message",token:crypto.randomUUID()}
  await call("creators/chat",msg,a);await call("creators/chat",msg,a)
  assert.equal((await state(b)).friends[0].unread,1)
+ assert.equal((await call("creators/alerts",undefined,b)).messages,1)
+ assert.equal((await call("creators/alerts",undefined,c)).messages,0)
  await call("creators/chat",{peer},c,403)
  assert.equal((await call("creators/chat",{peer:x},b)).length,1)
+ assert.equal((await call("creators/alerts",undefined,b)).messages,0)
  assert.equal((await state(b)).friends[0].unread,0)
  await call("creators/friends",{peer,action:"remove"},a)
  await call("creators/chat",{peer},a,403)

@@ -83,3 +83,26 @@ test("Vehicle edits invalidate the quote and review for that policy type",()=>{
  assert.equal(changeCost("","0",true),null)
  assert.equal(changeCost("-12","0",true),null)
 })
+test("Wallet reads only selected Ethereum balance without signing or sending",async()=>{
+ const calls=[]
+ let text=""
+ const wallet=load("app/Wallet.tsx",{react:{useState:x=>[x,v=>{if(typeof v==="string")text=v}],useRef:()=>({current:0}),useEffect:()=>{}}}).default
+ global.window={ethereum:{request:async({method})=>{
+  calls.push(method)
+  return {eth_requestAccounts:["0x"+"a".repeat(40)],eth_chainId:"0x1",eth_getBalance:"0xde0b6b3a7640000"}[method]
+ }}}
+ try{
+ await wallet().props.children.find(c=>c.type==="button").props.onClick()
+ assert.deepEqual(calls,["eth_requestAccounts","eth_chainId","eth_getBalance","eth_chainId"])
+ assert.match(text,/1.0 ETH/)
+ }finally{delete global.window}
+})
+test("Call setup requires sign-in and matching origin and defaults to STUN",async()=>{
+ let user=null
+ const route=load("app/api/v1/rtc/route.ts",{"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{}})
+ const request=origin=>route.POST(new Request("https://test.invalid/api/v1/rtc",{headers:{origin}}))
+ assert.equal((await request("https://test.invalid")).status,401)
+ user={id:"demo"}
+ assert.equal((await request("https://wrong.invalid")).status,403)
+ assert.equal((await (await request("https://test.invalid")).json()).iceServers[0].urls,"stun:stun.cloudflare.com:3478")
+})
