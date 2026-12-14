@@ -1,12 +1,23 @@
 import {NextResponse} from "next/server"
 import type {NextRequest} from "next/server"
+
 export function middleware(req:NextRequest){
- const host=new URL(process.env.DATABASE_URL||"postgresql://invalid").hostname
- const local=["127.0.0.1","localhost"].includes(host)&&!process.env.VERCEL
- const test=(process.env.TRUST_PREVIEW_SECRET?.length??0)>=32&&process.env.VERCEL_ENV==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="trustcloud-development"&&/^ep-old-wind-[a-z0-9]+(-pooler)?\.eu-west-2\.aws\.neon\.tech$/.test(host)
- if(!local&&!test)return new NextResponse("Development package. Use the designated preview database and branch.",{status:503})
  const path=req.nextUrl.pathname
- if(path.startsWith("/api/")&&!/^\/api\/(auth|v1)\//.test(path))return NextResponse.json({error:"Legacy API paused in preview pending access review"},{status:403})
- return NextResponse.next()
+ const env=process.env.VERCEL_ENV
+ let host=""
+ try{host=new URL(process.env.DATABASE_URL||"").hostname}catch{}
+ const local=["127.0.0.1","localhost"].includes(host)&&!process.env.VERCEL
+ const previewDB=/^ep-old-wind-[a-z0-9]+(-pooler)?\.eu-west-2\.aws\.neon\.tech$/.test(host)
+ const test=env==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="trustcloud-development"&&previewDB&&(process.env.TRUST_PREVIEW_SECRET?.length??0)>=32
+ const production=env==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"&&
+   !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
+ if(!local&&!test&&!production)return new NextResponse("Service configuration unavailable.",{status:503})
+ if(path.startsWith("/api/")&&!/^\/api\/(auth|v1)\//.test(path))return NextResponse.json({error:"Legacy endpoint unavailable"},{status:403})
+ const response=NextResponse.next()
+ response.headers.set("X-Content-Type-Options","nosniff")
+ response.headers.set("Referrer-Policy","strict-origin-when-cross-origin")
+ response.headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'")
+ if(path.startsWith("/api/"))response.headers.set("Cache-Control","private, no-store")
+ return response
 }
 export const config={matcher:["/((?!_next/static|_next/image|favicon.ico).*)"]}

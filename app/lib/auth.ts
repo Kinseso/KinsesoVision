@@ -73,6 +73,6 @@ export const authOptions: AuthOptions = {
       return token
     },
     async session({session,token}) { if(session.user && token.sub) Object.assign(session.user,{id:token.sub}); return session } },
-  secret: process.env.VERCEL ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
+  secret: process.env.VERCEL_ENV==="preview" ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 
 }

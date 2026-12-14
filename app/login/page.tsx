@@ -4,5 +4,5 @@ import {authOptions} from "../lib/auth"
 import {redirect} from "next/navigation"
 export default async function Page(){
  if((await getServerSession(authOptions))?.user)redirect("/")
- return <AccountForm register={false}/>
+ return <AccountForm register={false} recovery={!!(process.env.RESEND_API_KEY && process.env.MAIL_FROM && process.env.ACCOUNT_ORIGIN)}/>
 }

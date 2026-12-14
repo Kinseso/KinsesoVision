@@ -32,7 +32,7 @@ function PasswordField({label, value, change, register, confirm = false, invalid
   </div>;
 }
 
-export default function AccountForm({register}: {register: boolean}) {
+export default function AccountForm({register,recovery=false}: {register: boolean;recovery?:boolean}) {
   const router = useRouter();
   const [password,setPassword] = useState("");
   const [confirmation,setConfirmation] = useState("");
@@ -66,7 +66,7 @@ export default function AccountForm({register}: {register: boolean}) {
           setError("Sign-in failed. Check your email and password and try again.");
           return;
         }
-        window.location.assign("/trust/app");
+        window.location.assign("/");
       }
     } catch {
       setError("Unable to connect. Please try again.");
@@ -98,7 +98,7 @@ export default function AccountForm({register}: {register: boolean}) {
       <button type="submit" disabled={busy || blocked} className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
         {register ? (busy ? "Creating..." : "Register") : (busy ? "Signing in..." : "Login")}
       </button>
-      {!register && <a className="block text-teal-300" href="/access">Forgot password?</a>}<p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
+      {!register && recovery && <a className="block text-teal-300" href="/access">Forgot password?</a>}<p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
         <a className="text-blue-300 underline" href={register?"/login":"/register"}>{register?"Login":"Register"}</a>
       </p>
     </form>

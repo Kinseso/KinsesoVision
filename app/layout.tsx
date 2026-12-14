@@ -7,6 +7,7 @@ export default function Layout({children}:{children:React.ReactNode}){
  <header className="kv-top"><a className="kv-logo" href="/">Kinseso <span>Vision</span></a>
  <Launcher/><nav><a href="/marketplace">Marketplace</a><a href="/trust/app/dashboard">TrustCloud</a><a href="/trust/creators">Social Hub</a><a href="/crypto">Crypto</a><a href="/trust/app/billing">Payments</a></nav>
  <AccountMenu/></header>
+ <aside className="bg-slate-900 text-center py-2 px-3 text-sm text-teal-200">Beta · Use sample content only. No real payments, trades or insurance cover.</aside>
  {children}
  </SessionBoundary></body></html>
 }
