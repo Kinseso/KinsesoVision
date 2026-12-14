@@ -1,0 +1,18 @@
+const sandbox={essential:"price_1UmXIfJQmRqVm2CuQOaTNboP",professional:"price_1UmXIhJQmRqVm2CuiAbbVRKX",premium:"price_1UmXIjJQmRqVm2CuwlA9hAvL"}
+const live={essential:"price_1UmWrCJQmRqVm2CuLlg6zKF1",professional:"price_1UmWroJQmRqVm2CuqifRv3QE",premium:"price_1UmWsFJQmRqVm2CuxadalpY6"}
+export function stripeConfig(){
+ const mode=process.env.KINSESO_BILLING_MODE
+ const isLive=mode==="live"
+ const key=isLive?process.env.STRIPE_LIVE_SECRET_KEY:process.env.STRIPE_TEST_SECRET_KEY
+ if((mode!=="live"&&mode!=="test")||!key||!key.startsWith(isLive?"sk_live_":"sk_test_"))throw Error("Billing disabled")
+ return {key,isLive,prices:isLive?live:sandbox,secret:isLive?process.env.STRIPE_LIVE_WEBHOOK_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET}
+}
+export async function stripeRequest(path:string,body?:URLSearchParams,idempotency?:string){
+ const {key}=stripeConfig()
+ const headers:Record<string,string>={Authorization:"Bearer "+key,"Stripe-Version":"2025-02-24.acacia"}
+ if(body)headers["Content-Type"]="application/x-www-form-urlencoded"
+ if(idempotency)headers["Idempotency-Key"]=idempotency
+ const response=await fetch("https://api.stripe.com/v1/"+path,{method:body?"POST":"GET",headers,body,cache:"no-store"})
+ if(!response.ok)throw Error("Stripe request failed")
+ return response.json()
+}
