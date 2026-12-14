@@ -17,7 +17,7 @@ export const schema=z.object({
  upgrades:z.boolean(),downgrades:z.boolean(),promotionCodes:z.boolean(),coupon:z.string().regex(/^[a-zA-Z0-9_-]{0,80}$/),
  alerts:z.boolean(),storageAlert:count.min(1).max(100),creativeEnabled:z.boolean(),
  ai:z.object({provider:z.enum(["openai","disabled"]),textModel:z.enum(["gpt-4.1-mini","gpt-4.1-nano","gemini-2.5-flash","disabled"]),
-  transcriptionModel:z.enum(["disabled","whisper-1"]).default("disabled"),imageModel:z.enum(["gpt-image-1","gpt-image-1-mini","disabled"]),voiceModel:z.enum(["gpt-4o-mini-tts","eleven_multilingual_v2","disabled"]),videoModel:z.enum(["disabled","sora-2","veo-3.0-generate-001","gen4_turbo"]),
+  transcriptionModel:z.enum(["disabled","whisper-1"]).default("disabled"),imageModel:z.enum(["gpt-image-2","gpt-image-2.6-flare","gpt-image-1","gpt-image-1-mini","disabled"]),voiceModel:z.enum(["gpt-4o-mini-tts","tts-1","eleven_multilingual_v2","disabled"]),videoModel:z.enum(["disabled","sora-2","veo-3.0-generate-001","gen4_turbo"]),
   dailyPence:count.max(5000),monthlyPence:count.max(5000),perMinute:count.min(1).max(10)}).strict(),
  packages:z.array(z.object({name:label,kind:z.enum(["image","video","text","voice"]),credits:count.min(1).max(500),pence:count.min(50).max(100000)}).strict()).max(12),
  monthlyCostPence:count.max(100000000).nullable()
@@ -29,7 +29,7 @@ export function defaults(live=false):Settings{
  return {plans:{essential:plan("essential"),professional:plan("professional"),premium:plan("premium")},
   trialDays:14,trialEligible:true,maintenance:false,checkout:true,upgrades:true,downgrades:true,
   promotionCodes:false,coupon:"",alerts:true,storageAlert:80,creativeEnabled:false,
-  ai:{provider:"openai",textModel:"gpt-4.1-mini",transcriptionModel:"disabled",imageModel:"gpt-image-1",voiceModel:"gpt-4o-mini-tts",videoModel:"disabled",perMinute:3,
+  ai:{provider:"openai",textModel:"gpt-4.1-mini",transcriptionModel:"disabled",imageModel:"gpt-image-2",voiceModel:"gpt-4o-mini-tts",videoModel:"disabled",perMinute:3,
    dailyPence:live?5000:200,monthlyPence:live?5000:2000},packages:[],monthlyCostPence:null}
 }
 export function validate(input:unknown,live:boolean){

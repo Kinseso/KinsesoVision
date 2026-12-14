@@ -4,7 +4,7 @@ const targets = {
   key:"OPENAI_API_KEY", url:"https://api.openai.com/v1/models",
   headers:key=>({Authorization:"Bearer "+key}),
   ids:body=>body.data.map(row=>row.id),
-  models:["omni-moderation-latest","gpt-4.1-mini","gpt-4.1-nano","gpt-image-1","gpt-image-1-mini","gpt-4o-mini-tts","whisper-1","sora-2"]
+  models:["omni-moderation-latest","gpt-4.1-mini","gpt-4.1-nano","gpt-image-2","gpt-image-2.6-flare","gpt-image-2.6-sunburst","gpt-image-2.5-flare","tts-1","gpt-4o-mini-tts","whisper-1"]
  },
  google: {
   key:"GEMINI_API_KEY", url:"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",

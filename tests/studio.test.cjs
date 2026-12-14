@@ -127,6 +127,6 @@ test("background removal requests transparent output and spends an image credit"
   assert.ok(url.endsWith("images/edits"))
   assert.equal(r.body.get("background"),"transparent")
   return Response.json({data:[{b64_json:"YWJj"}]})
- })
+ },{...models,imageModel:"gpt-image-2.6-flare"})
  await p.create({...job,kind:"cutout",image:"data:image/png;base64,iVBORw0KGgo="})
 })

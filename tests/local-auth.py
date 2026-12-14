@@ -28,8 +28,8 @@ del env['QA_PASSWORD']
 subprocess.run(['node','tests/local-creative.cjs'],env=env,check=True)
 env.update(NODE_OPTIONS="--require="+os.path.abspath("tests/local-provider.cjs"),
  OPENAI_API_KEY="fixture-only",CREATIVE_SPEND_APPROVED="preview",CREATIVE_RATES_VALID_UNTIL="2099-01-01",
- CREATIVE_APPROVED_MODELS="gpt-4.1-mini,gpt-image-1",
- CREATIVE_MODEL_MAX_PENCE=json.dumps({"gpt-4.1-mini":{"assistant":1,"storyboard":2},"gpt-image-1":{"image":10}}))
+ CREATIVE_APPROVED_MODELS="gpt-4.1-mini,gpt-image-2",
+ CREATIVE_MODEL_MAX_PENCE=json.dumps({"gpt-4.1-mini":{"assistant":1,"storyboard":2},"gpt-image-2":{"image":10}}))
 server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p','3456'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
 try:
  time.sleep(3)

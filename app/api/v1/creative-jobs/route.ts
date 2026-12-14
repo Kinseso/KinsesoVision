@@ -58,7 +58,7 @@ async function handle(req:Request){
  for(const kind of kinds){
   const model=modelFor(kind,settings.ai)
   const cost=verified[model]?.[kind]
-  if(!policy.enabled||!authorised(model)||!Number.isSafeInteger(cost)||cost<=0||cost>policy.day){
+  if((kind==="cutout"&&model==="gpt-image-2")||!policy.enabled||!authorised(model)||!Number.isSafeInteger(cost)||cost<=0||cost>policy.day){
    delete policy.rates[kind];continue
   }
   policy.rates[kind]=cost

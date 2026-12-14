@@ -18,7 +18,7 @@ config.ai.dailyPence=20
 config.plans.professional.images=1
 const pending=[]
 let calls=0
-Object.assign(env,{CREATIVE_APPROVED_MODELS:"gpt-image-1",CREATIVE_MODEL_MAX_PENCE:'{"gpt-image-1":{"image":10}}',OPENAI_API_KEY:"mock",CREATIVE_SPEND_APPROVED:"preview",
+Object.assign(env,{CREATIVE_APPROVED_MODELS:"gpt-image-2",CREATIVE_MODEL_MAX_PENCE:'{"gpt-image-2":{"image":10}}',OPENAI_API_KEY:"mock",CREATIVE_SPEND_APPROVED:"preview",
  CREATIVE_RATES_VALID_UNTIL:"2099-01-01",CREATIVE_MAX_PENCE:'{"image":10,"video":10}'})
 global.fetch=async()=>{throw Error("No network allowed")}
 const mocks={
@@ -41,7 +41,7 @@ const compiled=ts.transpileModule(fs.readFileSync("app/api/v1/creative-jobs/rout
 new Function("exports","require",compiled)(route,k=>mocks[k])
 const origin="https://fixture.invalid"
 const post=requestId=>route.POST(new Request(origin,{method:"POST",headers:{origin,"content-type":"application/json"},
- body:JSON.stringify({kind:"image",quote:"1/image/gpt-image-1/10",prompt:"Mock",rights:true,consent:true,requestId})}))
+ body:JSON.stringify({kind:"image",quote:"1/image/gpt-image-2/10",prompt:"Mock",rights:true,consent:true,requestId})}))
 const asset=id=>route.GET(new Request(origin+"?id="+id))
 async function run(){
  await db.$executeRaw`INSERT INTO "StudioCredits"(receipt,owner,category,credits,pence,actor) VALUES('test',${paid},'image',1,0,'qa')`
