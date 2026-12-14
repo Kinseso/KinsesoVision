@@ -3,8 +3,10 @@ const live={essential:"price_1UmWrCJQmRqVm2CuLlg6zKF1",professional:"price_1UmWr
 export function stripeConfig(){
  const mode=process.env.KINSESO_BILLING_MODE
  const isLive=mode==="live"
+ if(isLive&&process.env.VERCEL_ENV!=="production")throw Error("Live billing outside production")
+ if(!isLive&&process.env.VERCEL_ENV==="production")throw Error("Test billing outside preview")
  const key=isLive?process.env.STRIPE_LIVE_SECRET_KEY:process.env.STRIPE_TEST_SECRET_KEY
- if((mode!=="live"&&mode!=="test")||!key||!key.startsWith(isLive?"sk_live_":"sk_test_"))throw Error("Billing disabled")
+ if((mode!=="live"&&mode!=="test")||!key||!(isLive?/^(sk|rk)_live_/:/^(sk|rk)_test_/).test(key))throw Error("Billing disabled")
  return {key,isLive,prices:isLive?live:sandbox,secret:isLive?process.env.STRIPE_LIVE_WEBHOOK_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET}
 }
 export async function stripeRequest(path:string,body?:URLSearchParams,idempotency?:string){
