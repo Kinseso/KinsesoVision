@@ -1,3 +1,4 @@
+import {subscriptionSummary} from "@/app/lib/subscription-summary"
 import {getServerSession} from "next-auth"
 import {authOptions,reference,invite} from "@/app/lib/auth"
 import {ensureRoles,member} from "@/app/lib/roles"
@@ -50,6 +51,8 @@ async function control(req:Request){
  const history=await db.$queryRaw`SELECT right(actor,8) AS actor,right(subject,8) AS subject,action,created FROM "AccessHistory" ORDER BY id DESC LIMIT 15`
  const receipts=tables.receipts?await db.$queryRaw`SELECT currency,sum(amount)::text AS units,count(*)::int AS total FROM "CheckoutReceipts" GROUP BY currency`:[]
  const pay=billing(process.env)
- return Response.json({users,roles,staff:staff.n,support,alerts:limits.n,history,receipts,checkout:!!pay.checkout,portal:!!pay.portal})
+ const subscriptions=await db.$queryRaw<{plan:string,status:string,current:boolean,total:number}[]>`SELECT plan,status,coalesce("accessUntil">now() AT TIME ZONE 'UTC',false) AS current,count(*)::int AS total FROM "BillingAccount" WHERE "stripeSubscriptionId" IS NOT NULL GROUP BY 1,2,3`
+   .then(subscriptionSummary).catch(()=>null)
+ return Response.json({subscriptions,sandbox:process.env.VERCEL_ENV!=="production",users,roles,staff:staff.n,support,alerts:limits.n,history,receipts,checkout:!!pay.checkout,portal:!!pay.portal})
 }
 export {control as GET,control as POST}

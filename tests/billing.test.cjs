@@ -73,3 +73,12 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  assert.equal(hasPaidAccess(account),false)
  assert.equal(seen.size,4)
 })
+
+test("subscription estimates exclude expired, trial, past due and unknown plans",()=>{
+ const {subscriptionSummary}=require("../app/lib/subscription-summary.ts")
+ const active={plan:"essential",status:"active",total:1,current:true}
+ assert.deepEqual(subscriptionSummary([active,{...active,plan:"professional"},{...active,plan:"premium"},
+  {...active,status:"trialing"},{...active,status:"past_due"},{...active,status:"canceled"},
+  {...active,current:false},{...active,plan:"invalid"}]),
+  {active:3,monthlyPence:3997,trialing:1,pastDue:1,canceled:1})
+})

@@ -34,3 +34,34 @@ can arrive out of order. Cancellation is terminal. The application webhook
 independently retrieves the current subscription from Stripe. Verify a real
 subscription_cycle invoice and entitlement extension before considering
 live activation.
+
+## Monthly renewal check
+
+Use the Stripe test environment for the same account as the receiver. Open
+[Subscriptions → Simulations](https://dashboard.stripe.com/test/billing/subscriptions/simulations).
+Select the existing **Kinseso 34f142e monthly renewal QA** simulation.
+Do not create a copy or change the billing anchor. Confirm the test customer
+is named **Kinseso monthly renewal fixture** on a £4.99 automatic monthly
+subscription. All times below are UTC. Adjust for the Dashboard time zone.
+
+1. Click **Advance time**, choose **28 December 2026 at 19:00**, then
+   **Advance**. Wait for Ready. The trial ends at 18:52:50 UTC.
+2. Advance to **28 December 2026 at 21:00** so the invoice can finalize
+   and collect payment. Check the new invoice shows £4.99 paid and the
+   subscription is active. Exclude the original £0 trial invoice.
+3. Advance to **28 January 2027 at 19:00**, wait for Ready, then advance
+   to **28 January 2027 at 21:00**. Check for a distinct £4.99 paid
+   subscription_cycle invoice. If still draft, inspect the scheduled
+   finalization time and advance just beyond it. Never click Pay manually.
+4. At each stage match the paid invoice to its subscription and service
+   period. In Workbench check the subscription.updated deliveries to the
+   sandbox receiver for HTTP 2xx. Compare Stripe event IDs against
+   BillingWebhookEvent and check BillingAccount by stripeCustomerId on
+   trustcloud-development. Expect active Essential access through 28 January
+   and then 28 February 2027 respectively. Compare exact UTC period ends.
+   A trial conversion, a zero-value invoice or a manual billing anchor reset
+   alone cannot verify automatic renewal.
+
+Test clocks expire after 30 days of real time. If expired, provision a new
+clock with a new customer and matching isolated development fixture before
+creating a subscription. Recalculate dates based on its actual trial end.

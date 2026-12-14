@@ -6,6 +6,7 @@ export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
 type Env = {
+  creativeAccess?:()=>Promise<boolean>;
   availableBytes?:()=>Promise<number>;
   DB: D1Database;
   BUCKET: R2Bucket;
@@ -220,6 +221,22 @@ export async function handle(r: Request, e: Env) {
       JSON.stringify(data).length > 12000
     )
       fail(400, "Invalid request");
+    if(k==="creative"){
+      if(id || !e.creativeAccess)fail(404,"Creative pilot unavailable")
+      if(get)return json({draft:await read("creative_drafts","brief"),canSave:await e.creativeAccess!()})
+      if(del){
+        await q("DELETE FROM records WHERE tenant=? AND kind='creative_drafts' AND id='brief'",t).run()
+        return json({deleted:true})
+      }
+      if(!post)fail(405,"Unsupported method")
+      if(!await e.creativeAccess!())fail(403,"An active subscription or trial is required to save a creative brief.")
+      const brief=z.object({
+        idea:z.string().trim().min(1).max(90),
+        caption:z.string().trim().max(500),
+        format:z.enum(["Image","Video","Script"])
+      }).strict().parse(data)
+      return json(await put("creative_drafts","brief",brief))
+    }
     if(k==="local"){
       if(get&&!id)return json(await localJobs(q,e,t,"list",{},url.origin))
       if(post&&["register","create","accept","quote","reprice","approve","resume","cancel","collected","deliver"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))

@@ -1173,3 +1173,22 @@ test("Courier reviews require an administrator and current profile",async()=>{
   assert.equal((await review()).review.find(r=>r.id===id).status,"Suspended")
  }finally{delete env.ADMIN_ID}
 })
+
+test("creative briefs are private, gated on save and removable after expiry",async()=>{
+ const brief={idea:"Launch",caption:"Studio notes",format:"Script"}
+ await call("creative",undefined,"",401)
+ await call("creative",brief,"one",404)
+ try{
+  env.creativeAccess=async()=>false
+  await call("creative",brief,"one",403)
+  env.creativeAccess=async()=>true
+  await call("creative",{...brief,publish:true},"one",400)
+  await call("creative",brief,"one")
+  assert.equal((await call("creative",undefined,"two")).draft,null)
+  env.creativeAccess=async()=>false
+  assert.equal((await call("creative",undefined,"one")).draft.caption,brief.caption)
+  await call("creative",brief,"one",403)
+  await call("creative",undefined,"one",200,"DELETE")
+  assert.equal((await call("creative",undefined,"one")).draft,null)
+ }finally{delete env.creativeAccess}
+})

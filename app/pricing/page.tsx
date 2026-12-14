@@ -1,8 +1,9 @@
+import {monthlyPence} from "@/app/lib/subscription-summary"
 import {getServerSession} from "next-auth"
 import {authOptions} from "@/app/lib/auth"
 import {billingAccess} from "@/app/lib/billing-access"
 export const dynamic="force-dynamic"
-const plans=[{id:"essential",name:"Personal",price:"4.99"},{id:"professional",name:"Professional",price:"9.99"},{id:"premium",name:"Business",price:"24.99"}]
+const plans=[{id:"essential",name:"Personal",price:(monthlyPence.essential/100).toFixed(2)},{id:"professional",name:"Professional",price:(monthlyPence.professional/100).toFixed(2)},{id:"premium",name:"Business",price:(monthlyPence.premium/100).toFixed(2)}]
 export default async function PricingPage(){
  const session=await getServerSession(authOptions)
  const user=session?.user as {id?:string}|undefined
