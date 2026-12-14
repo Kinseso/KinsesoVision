@@ -3,12 +3,12 @@ const assert=require("node:assert/strict");
 const ts=require("typescript"), React=require("react");
 const {renderToStaticMarkup}=require("react-dom/server");
 const fs=require("node:fs");
-function load(file,mocks){
+function load(file,mocks,runtime=process){
   const code=ts.transpileModule(fs.readFileSync(file,"utf8"),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
   }).outputText;
   const exports={};
-  new Function("exports","require",code)(exports,key=>mocks[key]??require(key));
+  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key),runtime);
   return exports;
 }
 test("Guest, loading and signed-in menu render separately",()=>{
@@ -156,8 +156,7 @@ test("Support answers known topics and hands off on request, risk or uncertainty
 })
 test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retries and permit assigned staff replies",async()=>{
  const {NextRequest}=require("next/server")
- const previous=process.env.SUPPORT_STAFF_IDS
- delete process.env.SUPPORT_STAFF_IDS
+ const env={}
  const rows=[]
  let uid="customer"
  const db={$transaction:fn=>fn({
@@ -174,9 +173,8 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
   }
  })}
  let staffVerified=false
- const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/support/answers":require("../app/support/answers.ts")})
+ const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/support/answers":require("../app/support/answers.ts")},{env})
  const ask=(body,origin="https://test.invalid",cookie="")=>route[body?"POST":"GET"](new NextRequest("https://test.invalid/api/v1/support",{method:body?"POST":"GET",headers:{origin,cookie,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}))
- try{
  const body={nonce:crypto.randomUUID(),text:"Order issue",staff:true,close:true}
  assert.equal((await ask(body,"https://other.invalid")).status,403)
  await ask(body);await ask(body)
@@ -185,7 +183,7 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
  uid="other"
  assert.deepEqual((await (await ask()).json()).tickets,[])
  uid="agent"
- process.env.SUPPORT_STAFF_IDS=(await (await ask()).json()).ref
+ env.SUPPORT_STAFF_IDS=(await (await ask()).json()).ref
  assert.equal((await ask()).status,403)
  staffVerified=true
  const a=await (await ask({...body,id:rows[0].id,text:"Resolved"})).json()
@@ -200,7 +198,7 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
  assert.equal((await (await ask()).json()).tickets.length,0)
  const cookie=g.headers.get("set-cookie").split(";")[0]
  assert.equal((await (await ask(null,undefined,cookie)).json()).tickets[0].messages[0].text,"Guest")
- }finally{if(previous===undefined)delete process.env.SUPPORT_STAFF_IDS;else process.env.SUPPORT_STAFF_IDS=previous}
+
 })
 test("Assistant follows the current topic, routes every menu and escalates",()=>{
  const {answer,sensitive}=require("../app/support/answers.ts")
