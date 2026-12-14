@@ -3,9 +3,10 @@ const Markets = (() => {
  const assets={BTC:56000,ETH:2700,SOL:120,XRP:1.75,ADA:.54,DOGE:.14};
  const symbols=Object.keys(assets), fee=.001;
  const rules=[
- 'Regular buying buys a fixed GBP amount every five steps until the buy budget runs out.',
+ 'Regular buying buys a fixed GBP amount at your chosen interval (five steps in the lab) until the buy budget runs out.',
  'Moving average buys when the 5-step average crosses above the 20-step average and sells on the reverse crossover.',
- 'Grid buys after a 2% fall from the reference price and sells after a 2% rise. Each fill resets the reference.'
+ 'Grid buys after a 2% fall from the reference price and sells after a 2% rise. Each fill resets the reference.',
+ 'Fast crossover trades on a 2-step versus 5-step average crossover. Shorter windows can cause more trades and fees.'
  ];
  const price=(s,k)=>s.prices[k].at(-1);
  const valid=x=>Number.isFinite(x)&&x>0;
@@ -48,18 +49,20 @@ const Markets = (() => {
    if(s.orders.length>=30)throw Error('Cancel a pending order first.');
    s.orders.push({...o});
  }
- function bot(s,k,model,size,budget,loss){
-   if(!symbols.includes(k)||![0,1,2].includes(model)||![size,budget,loss].every(valid)||loss>100||size<.01||size>budget||budget>s.cash)throw Error('Check your limits. Trade size must be at least £0.01 and fit the budget. Budget cannot exceed cash. Drawdown must be above 0 and at most 100%.');
+ function bot(s,k,model,size,budget,loss,interval=5){
+   if(![1,5,10,20].includes(interval))throw Error("Invalid schedule.");
+   if(!symbols.includes(k)||![0,1,2,3].includes(model)||![size,budget,loss].every(valid)||loss>100||size<.01||size>budget||budget>s.cash)throw Error('Check your limits. Trade size must be at least £0.01 and fit the budget. Budget cannot exceed cash. Drawdown must be above 0 and at most 100%.');
    if(s.bots.some(b=>b.k===k))throw Error('Stop the existing bot for this coin first.');
    const ref=price(s,k);
-   s.bots.push({k,model,size,left:budget,loss,peak:ref,ref,start:s.step});
+   s.bots.push({k,model,size,interval,left:budget,loss,peak:ref,ref,start:s.step});
  }
  function signal(h,b,elapsed){
-   if(b.model===0)return elapsed%5===0?'Buy':'';
+   if(b.model===0)return elapsed%(b.interval||5)===0?'Buy':'';
    if(b.model===2)return h.at(-1)<=b.ref*.98?'Buy':h.at(-1)>=b.ref*1.02?'Sell':'';
-   if(h.length<21)return '';
+   const fast=b.model===3;
+   if(h.length<(fast?6:21))return '';
    const avg=(n,i)=>h.slice(h.length-i-n,h.length-i).reduce((a,x)=>a+x,0)/n;
-   const above=i=>avg(5,i)>avg(20,i);
+   const above=i=>avg(fast?2:5,i)>avg(fast?5:20,i);
    return above(0)===above(1)?'':above(0)?'Buy':'Sell';
  }
  function advance(s){
@@ -80,7 +83,7 @@ const Markets = (() => {
      const n=side==='Buy'?Math.min(b.size,b.left,s.cash):Math.min(b.size/p,s.hold[b.k]);
      if(side==='Buy'&&n<.00000001){notes.push(b.k+' bot stopped. Buy funds exhausted.');return false}
      if(side==='Sell'&&n*p<.00000001)return true;
-     fill(s,b.k,side,n,['Regular','Average','Grid'][b.model]);
+     fill(s,b.k,side,n,['Regular','Average','Grid','Fast crossover'][b.model]);
      if(side==='Buy')b.left-=n;
      b.ref=p;notes.push(b.k+' bot executed '+side.toLowerCase()+'.');
      if(b.model===0&&b.left<.00000001){notes.push('Plan complete.');return false}
@@ -91,7 +94,7 @@ const Markets = (() => {
  function backtest(h,m){
    if(h.length<25||h.length>5000||!h.every(p=>valid(p)&&p>=1e-8&&p<=1e9))throw Error('Use 25–5,000 positive price rows between 0.00000001 and 1 billion.');
    let cash=1000,units=0,peak=1000,dd=0,count=0,value=1000;
-   const b={model:m,ref:h[0]},size=m===0?1000/Math.ceil((h.length-1)/5):m===1?Infinity:100;
+   const b={model:m,ref:h[0]},size=m===0?1000/Math.ceil((h.length-1)/5):(m===1||m===3)?Infinity:100;
    for(let i=0;i<h.length;i++){
      const p=h[i],side=m===-1?(i===0?'Buy':''):i?signal(h.slice(Math.max(0,i-21),i),b,i-1):'';
      const n=Math.min(m===-1?1000:size,side==='Buy'?cash:units*p);

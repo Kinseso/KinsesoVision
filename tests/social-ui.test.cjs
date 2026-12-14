@@ -54,7 +54,7 @@ test("Placement waits for visibility, cancels a hidden read and displays the ser
 test("Quotes keep cover categories separate and total instalments including fees",()=>{
  let kind="Car"
  const info={"CarAmode":"monthly","CarAInitial payment (£)":"80","CarAPayments left":"11","CarAEach payment (£)":"45","CarAOther fees (£)":"3.50","CarBAnnual premium (£)":"540"}
- const Page=load("app/(sectors)/insurance/page.tsx",{react:{useState:x=>[x==="Car"?kind:typeof x==="object"?info:x,()=>{}]}}).default
+ const Page=load("app/Insurance.tsx",{react:{useState:x=>[x==="Car"?kind:typeof x==="object"?info:x,()=>{}]}}).default
  const html=()=>renderToStaticMarkup(React.createElement(Page))
  assert.match(html(),/£578.50/)
  assert.match(html(),/£540.00/)
@@ -72,4 +72,14 @@ test("Local web search returns directory aliases and article content",()=>{
  assert.match(html(),/href="\/blog\/compare-cover"/)
  query="camera gps"
  assert.match(html(),/href="\/trust\/app\/live"/)
+})
+test("Vehicle edits invalidate the quote and review for that policy type",()=>{
+ const {changeDetails,changeCost}=load("app/Insurance.tsx",{})
+ const info={"CarQuote:review":"yes","CarQuote:fee":"30","VanQuote:fee":"20",CarAProvider:"demo"}
+ assert.deepEqual(changeDetails(info,"Car","Annual mileage","8000"),{"VanQuote:fee":"20",CarAProvider:"demo","CarVehicle:Annual mileage":"8000"})
+ assert.equal(changeCost("75.50","25",true),-5050)
+ assert.equal(changeCost("75.50","25",false),10050)
+ assert.equal(changeCost("10","25",true),1500)
+ assert.equal(changeCost("","0",true),null)
+ assert.equal(changeCost("-12","0",true),null)
 })

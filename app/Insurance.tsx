@@ -1,0 +1,81 @@
+"use client"
+import {useState} from "react"
+const covers={
+ Car:["Annual mileage and use","Named drivers","Courtesy car and windscreen limits"],
+ Van:["Business use and deliveries","Tools left overnight","Replacement van"],
+ Home:["Buildings and contents limits","Single item limits","Accidental damage"],
+ Landlord:["Tenant types","Unoccupied periods","Loss of rent"],
+ Business:["Public liability limit","Employers’ liability terms","Tools and stock"],
+ Travel:["Destination and trip length","Cancellation and baggage limits","Medical exclusions"],
+ Fleet:["Vehicles and drivers","Overnight locations","Replacement vehicles"]
+}
+type Cover=keyof typeof covers
+const money=(p:number)=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(p/100)
+const amount=(n:string)=>/^\d{1,8}(\.\d{1,2})?$/.test(n)?Math.round(Number(n)*100):null
+export default function Insurance(){
+ const [kind,pick]=useState<Cover>("Car"),[info,set]=useState<Record<string,string>>({}),[step,go]=useState("Compare")
+ return <main className="suite">
+ <small>UK INSURANCE　/　PLANNING TOOL</small><h1>Compare your cover</h1>
+ <p>Use figures from quotes you already have. Kinseso does not recommend, arrange or sell policies here. Entries are temporary. Leave out personal, medical and payment details.</p>
+ <div className="bar">{["Compare","Renewal","Claim preparation",...(["Car","Van","Fleet"].includes(kind)?["Change vehicle"]:[])].map(x=><button key={x} aria-pressed={step===x} onClick={()=>go(x)}>{x}</button>)}</div>
+ <p className="print-cover">{kind} · {step}</p><label>Cover type<select value={kind} onChange={e=>{pick(e.target.value as Cover);go("Compare")}}>{Object.keys(covers).map(x=><option key={x}>{x}</option>)}</select></label>
+ <article><h2>{kind} cover questions</h2>{covers[kind].map(x=><p key={x}>{x} — what does the policy include or exclude?</p>)}</article>
+ {step==="Change vehicle"?<Vehicle kind={kind} info={info} set={set}/>:step==="Compare"?<><p>Enter either the full annual price or the initial payment, number of remaining instalments and amount of each. Include any extra fees once. Excess is shown separately.</p>
+ <div className="cards">{["A","B","C"].map(letter=>{
+ const key=kind+letter
+ const val=(n:string)=>info[key+n]||""
+ const field=(n:string,numeric=false)=><label key={n}>{n}<input inputMode={numeric?"decimal":"text"} maxLength={numeric?11:120} value={val(n)} onChange={e=>set({...info,[key+n]:e.target.value})}/></label>
+ const split=val("mode")==="monthly",fees=amount(val("Other fees (£)")||"0"),first=amount(val("Initial payment (£)")),n=/^[0-9]{1,2}$/.test(val("Payments left"))?Number(val("Payments left")):0,each=amount(val("Each payment (£)"))
+ const base=split?first!==null&&each!==null&&Number.isInteger(n)&&n>0&&n<=12?first+n*each:null:amount(val("Annual premium (£)"))
+ return <article key={letter}><h2>Quote {letter}</h2>{field("Provider")}
+ <label>Payment schedule<select value={val("mode")||"annual"} onChange={e=>set({...info,[key+"mode"]:e.target.value})}><option value="annual">Annual</option><option value="monthly">Instalments</option></select></label>
+ {(split?["Initial payment (£)","Payments left","Each payment (£)"]:["Annual premium (£)"]).map(x=>field(x,true))}
+ {field("Other fees (£)",true)}<output>{base===null||fees===null?"Enter valid prices to see the total":"Total for the year · "+money(base+fees)}</output>
+ {field("Total excess per claim")}{field("Limits and exclusions")}{field("Optional extras")}</article>
+ })}</div></>:step==="Renewal"?<article><h2>Before renewal</h2><p>Check the renewal date, automatic renewal setting and cancellation charges in your documents. Compare equivalent cover, excesses and the total payable. Confirm the replacement start date before ending existing cover.</p><label>Renewal date<input type="date" value={info[kind+"date"]||""} onChange={e=>set({...info,[kind+"date"]:e.target.value})}/></label></article>:
+ <article><h2>Prepare for a claim</h2><p>Use the claims contact in your policy documents. Check the reporting deadline and ask which evidence to provide. Keep the original files and a record of conversations. This page cannot submit a claim.</p><a href="/trust/app/incidents">Review test incidents</a> · <a href="/trust/app/evidence">Open test evidence vault</a></article>}
+ <div className="bar"><button onClick={()=>window.print()}>Print this section</button><button onClick={()=>{if(confirm("Clear all quote and renewal entries?"))set({})}}>Clear all entries</button>
+ <a href="https://www.fca.org.uk/consumers/fca-firm-checker" target="_blank" rel="noreferrer">Check a firm with the FCA ↗</a><a href="/blog/compare-cover">How to compare quotes</a></div></main>
+}
+
+type Values=Record<string,string>
+export function changeDetails(info:Values,kind:string,key:string,value:string){
+ const keep=Object.fromEntries(Object.entries(info).filter(([name])=>!name.startsWith(kind+"Quote:")))
+ return {...keep,[kind+"Vehicle:"+key]:value}
+}
+export function changeCost(premium:string,fee:string,credit:boolean){
+ const p=amount(premium),f=amount(fee)
+ return p===null||f===null?null:f+(credit?-p:p)
+}
+function Vehicle({info,set,kind}:{info:Values;set:(v:Values)=>void;kind:Cover}){
+ const v=kind+"Vehicle:",q=kind+"Quote:"
+ const val=(key:string)=>info[v+key]||""
+ const quote=(key:string)=>info[q+key]||""
+ const update=(key:string,value:string)=>set({...info,[q+key]:value,[q+"review"]:""})
+ const fields=["Current vehicle","Replacement make, model and year","Effective date and time","Annual mileage","Vehicle use","Other changes"]
+ const ready=fields.every(x=>val(x).trim())&&Number.isInteger(Number(val(fields[3])))&&Number(val(fields[3]))>0
+ const total=changeCost(quote("adjustment"),quote("fee"),quote("direction")==="credit")
+ const complete=total!==null&&quote("provider").trim()&&quote("direction")
+ return <>
+ <h2>Change a vehicle · {kind}</h2>
+ <p>Prepare a change at any time. Use sample details only. Changing any of these answers clears the previous quote. Your insurer decides whether the replacement can be covered.</p>
+ <div className="cards"><article><h2>1. Replacement details</h2>
+ {fields.map((x,i)=><label key={x}>{x}
+ {i===4?<select value={val(x)} onChange={e=>set(changeDetails(info,kind,x,e.target.value))}><option value="">Select use</option>{["Personal","Commuting","Business","Delivery","Other"].map(o=><option key={o}>{o}</option>)}</select>:
+ <input type={i===2?"datetime-local":i===3?"number":"text"} min={i===3?1:undefined} maxLength={100} placeholder={i===5?"Drivers, parking, modifications or none":"Use sample data"} value={val(x)} onChange={e=>set(changeDetails(info,kind,x,e.target.value))}/>}</label>)}
+ </article>
+ <article><h2>2. Get a fresh quote</h2>
+ <p>Contact your insurer through your policy documents. Confirm vehicle use, mileage, drivers, parking, modifications and the handover time. Ask for the adjustment for the remaining policy period and any separate fee.</p>
+ {!ready?<output>Complete the vehicle details first. Enter a positive whole number for mileage.</output>:<>
+ <label>Provider or sample quote label<input maxLength={80} value={quote("provider")} onChange={e=>update("provider",e.target.value)}/></label>
+ <label>Premium adjustment<select value={quote("direction")} onChange={e=>update("direction",e.target.value)}><option value="">Select outcome</option><option value="charge">Additional premium or no change</option><option value="credit">Premium credit</option></select></label>
+ <label>Adjustment before fees (£)<input inputMode="decimal" value={quote("adjustment")} onChange={e=>update("adjustment",e.target.value)}/></label>
+ <label>Separate admin fee (£) · enter 0 if none<input inputMode="decimal" value={quote("fee")} onChange={e=>update("fee",e.target.value)}/></label>
+ <output>{total===null||!complete?"Enter the new quote figures.":total===0?"No net change":(total>0?"Extra cost · ":"Net credit · ")+money(Math.abs(total))}</output>
+ <button disabled={!complete} onClick={()=>set({...info,[q+"review"]:"yes"})}>Review change</button></>}
+ </article></div>
+ {ready&&complete&&quote("review")==="yes"&&<article><h2>3. Proposed change only</h2><p>{val(fields[0])} → {val(fields[1])} · {val(fields[2]).replace("T"," ")}</p>
+ <p>Confirm the final price and effective time with your insurer. Check your updated certificate before driving the replacement. No policy has been changed or cover issued here.</p>
+ <button onClick={()=>set(Object.fromEntries(Object.entries(info).filter(([name])=>!name.startsWith(v)&&!name.startsWith(q))))}>Start another change</button></article>}
+ </>
+}

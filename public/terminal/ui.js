@@ -6,7 +6,7 @@
  const pct=n=>'<span class="'+(n>=0?'up':'down')+'">'+(n>0?'+':'')+fmt(n)+'%</span>';
  const table=(head,rows)=>'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  const msg=t=>$('status').textContent=t;
- const mode=['Regular buying','Moving average','Grid'];
+ const mode=['Regular buying','Moving average','Grid','Fast crossover'];
  let s=M.fresh(),k='BTC',side='Buy',page=0,timer=null,data=null,execute;
  try{
    const raw=sessionStorage.getItem(key);
@@ -54,7 +54,7 @@
    $('chart').innerHTML='<svg viewBox="0 0 640 245" role="img" aria-label="Simulated price history"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="'+col+'" stop-opacity=".3"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs>'+[20,70,120,170,220].map(n=>'<path d="M10 '+n+'H620" stroke="#29394f" stroke-dasharray="5 5"/>').join('')+'<polygon points="10,235 '+points+' 620,235" fill="url(#a)"/><polyline points="'+points+'" stroke="'+col+'" fill="none" stroke-width="3" stroke-linejoin="round"/><circle cx="620" cy="'+y(P())+'" r="5" fill="'+col+'"/></svg>';
    $('range').textContent='Low '+px(lo)+'  ·  High '+px(hi);
    reference();
-   const rows=[...s.bots.map((b,i)=>[b.k,mode[b.model],gb(b.left)+' buy budget left','<button data-bot="'+i+'">Stop</button>']),...s.orders.map((o,i)=>[o.k,o.kind+' '+o.side,(o.side==='Buy'?gb(o.n):qty(o.n)+' '+o.k)+' at '+px(o.target),'<button data-order="'+i+'">Cancel</button>'])];
+   const rows=[...s.bots.map((b,i)=>[b.k,mode[b.model]+(b.model===0?' · interval '+(b.interval||5):''),gb(b.left)+' buy budget left','<button data-bot="'+i+'">Stop</button>']),...s.orders.map((o,i)=>[o.k,o.kind+' '+o.side,(o.side==='Buy'?gb(o.n):qty(o.n)+' '+o.k)+' at '+px(o.target),'<button data-order="'+i+'">Cancel</button>'])];
    $('queue').hidden=page>1;
    $('queue').innerHTML='<h2>Bots & pending orders</h2>'+(rows.length?'<div class="scroll">'+table(['Pair','Rule','Details','Action'],rows)+'</div><p>Cash and holdings are shared. Pending orders do not reserve funds. Unfunded orders cancel when triggered.</p>':'<p>No bots or pending orders. Choose Trading bots to create a plan.</p>');
    if(page===2)lab();
@@ -83,13 +83,15 @@
  function step(){
    const notes=M.advance(s);if(notes.length)msg(notes.join(' '));save();draw()
  }
+ $('speed').onchange=stop;
  $('step').onclick=step;
- $('play').onclick=()=>{if(timer)return stop();timer=setInterval(step,3000);$('play').textContent='Ⅱ Pause'};
+ $('play').onclick=()=>{if(timer)return stop();timer=setInterval(step,+$('speed').value||3000);$('play').textContent='Ⅱ Pause'};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
- $('strategy').onchange=()=>$('strategyInfo').textContent=M.rules[$('strategy').selectedIndex];$('strategy').onchange();
+ $('strategy').onchange=()=>{$('schedule').hidden=$('strategy').selectedIndex!==0;$('strategyInfo').textContent=M.rules[$('strategy').selectedIndex]};$('strategy').onchange();
  $('start').onclick=()=>{
-   const m=$('strategy').selectedIndex,n=+$('size').value,b=+$('budget').value,l=+$('loss').value;
-   confirmAction('Start '+mode[m]+' · '+k+'?',gb(n)+' per trade, '+gb(b)+' total buys. Stop at '+l+'% coin drawdown. '+M.rules[m]+' Existing holdings may be sold by grid and moving average bots.',()=>{M.bot(s,k,m,n,b,l);msg('Bot ready. Click +1 step or Run market to execute.')})
+   const m=$('strategy').selectedIndex,n=+$('size').value,b=+$('budget').value,l=+$('loss').value,interval=+$('interval').value||5;
+   const schedule=m===0&&n>0?' Up to '+Math.ceil(b/n)+' purchases, starting next step, interval '+interval+' simulated steps. Last purchase can be smaller.':' Existing units may be sold.';
+   confirmAction('Start '+mode[m]+' · '+k+'?',gb(n)+' per trade, '+gb(b)+' total buys. Stop at '+l+'% coin drawdown. '+M.rules[m]+schedule,()=>{M.bot(s,k,m,n,b,l,interval);msg('Bot ready. Click +1 step or Run market to execute.')})
  };
  $('halt').onclick=()=>{stop();s.bots=[];msg('All bots stopped. Pending orders remain separate.');save();draw()};
  $('queue').onclick=e=>{
@@ -98,7 +100,7 @@
    msg('Removed from queue.');save();draw()
  };
  $('asset').innerHTML=M.symbols.map(x=>'<option>'+x+'</option>').join('');
- $('rules').textContent=M.rules.join(' ')+' In this comparison the crossover model trades its full available position, grid uses £100 per level, and no drawdown stop applies.';
+ $('rules').textContent=M.rules.join(' ')+' In this comparison each crossover model trades its full available position, grid uses £100 per level, and no drawdown stop applies.';
  function lab(){
    const h=data||s.prices[$('asset').value];
    $('source').textContent=(data?'Imported GBP series':$('asset').value+' · Synthetic market')+' · '+h.length+' prices';
