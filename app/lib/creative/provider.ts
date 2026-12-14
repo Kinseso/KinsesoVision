@@ -1,4 +1,4 @@
-import type {JobInput,Kind} from "./policy"
+import {pcmAudio,type JobInput,type Kind} from "./policy.ts"
 export type Result={mime:string,bytes:Buffer}
 export interface CreativeProvider{
  moderate:(text:string,image?:string)=>Promise<boolean>
@@ -12,7 +12,7 @@ const instructions={
  hashtags:"Suggest up to eight relevant hashtags.",advert:"Write truthful short advertising copy without unsupported claims.",
  brief:"Draft a concise creative brief with audience, objective, message and visual direction."
 }
-export function openAI(key:string,send:typeof fetch=fetch,models={textModel:"gpt-4.1-mini",imageModel:"gpt-image-1",voiceModel:"gpt-4o-mini-tts",videoModel:"sora-2"}):CreativeProvider{
+export function openAI(key:string,send:typeof fetch=fetch,models:Models={textModel:"gpt-4.1-mini",imageModel:"gpt-image-1",voiceModel:"gpt-4o-mini-tts",transcriptionModel:"whisper-1",videoModel:"sora-2"}):CreativeProvider{
  if(!key)throw Error("Missing credentials")
  async function call(path:string,data?:FormData|object){
   const form=data instanceof FormData
@@ -28,8 +28,17 @@ export function openAI(key:string,send:typeof fetch=fetch,models={textModel:"gpt
    const result=await (await call("moderations",{model:"omni-moderation-latest",input})).json()
    return result.results?.[0]?.flagged===false
   },
-  async create({kind,prompt,image,voice}){
+  async create({kind,prompt,image,voice,audio:wave}){
    const form=new FormData()
+   if(kind==="transcribe"){
+    const bytes=pcmAudio(wave||"")
+    form.set("file",new Blob([new Uint8Array(bytes)],{type:"audio/wav"}),"narration.wav")
+    form.set("model",models.transcriptionModel||"whisper-1")
+    form.set("response_format","vtt")
+    const result=await (await call("audio/transcriptions",form)).text()
+    if(!result.trimStart().startsWith("WEBVTT")||!result.includes(" --> "))throw Error("No usable captions")
+    return {mime:"text/vtt",bytes:Buffer.from(result)}
+   }
    form.set("prompt",prompt)
    if(image){
     const png=image.startsWith("data:image/png;")
@@ -37,10 +46,14 @@ export function openAI(key:string,send:typeof fetch=fetch,models={textModel:"gpt
     if(png?!bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")):bytes.readUInt16BE(0)!==0xffd8)throw Error()
     form.set(kind==="video"?"input_reference":"image",new Blob([new Uint8Array(bytes)],{type:png?"image/png":"image/jpeg"}),png?"image.png":"image.jpg")
    }
-   if(kind==="image"||kind==="edit"){
+   if(kind==="image"||kind==="edit"||kind==="cutout"){
     const options={model:models.imageModel,quality:"low",size:"1024x1024",prompt}
     for(const [k,v] of Object.entries(options))form.set(k,v)
-    const result=await (await (kind==="edit"?call("images/edits",form):call("images/generations",options))).json()
+    if(kind==="cutout"){
+     form.set("prompt","Remove only the background. Keep the foreground subject intact with transparent surroundings.")
+     form.set("background","transparent");form.set("output_format","png")
+    }
+    const result=await (await (kind!=="image"?call("images/edits",form):call("images/generations",options))).json()
     return {mime:"image/png",bytes:Buffer.from(result.data[0].b64_json,"base64")}
    }
    if(kind==="video"){
@@ -71,14 +84,15 @@ export async function generate(provider:CreativeProvider,input:JobInput){
  if(!input.rights||!input.consent||!await provider.moderate(input.prompt,input.image))throw Error("Review required")
  const result=await provider.create(input)
  if(!result.bytes.length||result.bytes.length>12_000_000)throw Error("Output unavailable")
- if(result.mime==="text/plain"&&!await provider.moderate(result.bytes.toString()))throw Error("Review required")
+ if(result.mime.startsWith("text/")&&!await provider.moderate(result.bytes.toString()))throw Error("Review required")
  if(result.mime==="image/png"&&!await provider.moderate("Review generated image","data:image/png;base64,"+result.bytes.toString("base64")))throw Error("Review required")
  return result
 }
 
-type Models={textModel:string,imageModel:string,voiceModel:string,videoModel:string}
+type Models={transcriptionModel?:string,textModel:string,imageModel:string,voiceModel:string,videoModel:string}
 export function modelFor(k:Kind,m:Models){
- return k==="video"?m.videoModel:k==="voice"?m.voiceModel:k==="image"||k==="edit"?m.imageModel:m.textModel
+ if(k==="transcribe")return m.transcriptionModel||"disabled"
+ return k==="video"?m.videoModel:k==="voice"?m.voiceModel:k==="image"||k==="edit"||k==="cutout"?m.imageModel:m.textModel
 }
 export function premium(model:string){
  return model==="gen4_turbo"||model.startsWith("veo-")||model==="eleven_multilingual_v2"
@@ -164,7 +178,7 @@ export function configured(models:Models,env=process.env,send:typeof fetch=fetch
    }
    throw Error("Timed out")
   }
-  if(kind==="image"||kind==="edit"||kind==="voice")throw Error()
+  if(kind==="image"||kind==="edit"||kind==="voice"||kind==="transcribe"||kind==="cutout")throw Error()
   const res=await request(root+"models/"+model+":generateContent",headers,{
    systemInstruction:{parts:[{text:instructions[kind]}]},contents:[{parts:[{text:prompt}]}],
    generationConfig:{maxOutputTokens:kind==="storyboard"?3500:1200,...(kind==="storyboard"?{responseMimeType:"application/json"}:{})}

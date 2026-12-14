@@ -93,3 +93,40 @@ test("Stripe test credits match the signed buyer, currency, receipt, payment and
  input.payment_intent.latest_charge.amount_refunded=10
  assert.throws(()=>verifyOrder(input,owner,customer,key))
 })
+
+test("speech transcription bounds duration before billing and moderates returned WebVTT",async()=>{
+ const {requestSchema,pcmAudio}=require("../app/lib/creative/policy.ts")
+ const {openAI}=require("../app/lib/creative/provider.ts")
+ const bytes=Buffer.alloc(32044)
+ bytes.write("RIFF");bytes.writeUInt32LE(bytes.length-8,4);bytes.write("WAVEfmt ",8)
+ bytes.writeUInt32LE(16,16);bytes.writeUInt16LE(1,20);bytes.writeUInt16LE(1,22)
+ bytes.writeUInt32LE(16000,24);bytes.writeUInt32LE(32000,28);bytes.writeUInt16LE(2,32)
+ bytes.writeUInt16LE(16,34);bytes.write("data",36);bytes.writeUInt32LE(32000,40)
+ const audio="data:audio/wav;base64,"+bytes.toString("base64")
+ const input={...job,kind:"transcribe",audio}
+ assert.ok(requestSchema.safeParse(input).success)
+ assert.equal(requestSchema.safeParse({...job,audio}).success,false)
+ assert.equal(pcmAudio(audio).length,32044)
+ bytes.writeUInt32LE(1,24)
+ assert.throws(()=>pcmAudio("data:audio/wav;base64,"+bytes.toString("base64")))
+ let moderated=0
+ const provider=openAI("mock",async(url,req)=>{
+  if(url.endsWith("moderations")){moderated++;return Response.json({results:[{flagged:false}]})}
+  assert.ok(url.endsWith("audio/transcriptions"))
+  assert.equal(req.body.get("response_format"),"vtt")
+  return new Response("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHi")
+ })
+ assert.equal((await generate(provider,input)).mime,"text/vtt")
+ assert.equal(moderated,2)
+})
+test("background removal requests transparent output and spends an image credit",async()=>{
+ const {openAI}=require("../app/lib/creative/provider.ts")
+ const {category}=require("../app/lib/creative/credits.ts")
+ assert.equal(category("cutout"),"image")
+ const p=openAI("mock",async(url,r)=>{
+  assert.ok(url.endsWith("images/edits"))
+  assert.equal(r.body.get("background"),"transparent")
+  return Response.json({data:[{b64_json:"YWJj"}]})
+ })
+ await p.create({...job,kind:"cutout",image:"data:image/png;base64,iVBORw0KGgo="})
+})

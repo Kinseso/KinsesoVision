@@ -7,7 +7,7 @@ import {prisma} from "@/lib/prisma"
 import {current} from "@/app/lib/config-store"
 import {allowance as entitlement} from "@/app/lib/business-settings"
 import {activeTier,resourcesEnabled} from "@/app/lib/entitlements"
-import {budget,checkReservation,requestSchema,kinds,type Usage} from "@/app/lib/creative/policy"
+import {budget,checkReservation,requestSchema,pcmAudio,kinds,type Usage} from "@/app/lib/creative/policy"
 import {generate,configured,modelFor,authorised,vendor,premium} from "@/app/lib/creative/provider"
 import type {Prisma} from "@prisma/client"
 
@@ -20,8 +20,8 @@ async function usage(tx:Tx,user:string){
  const [row]=await tx.$queryRaw<Usage[]>`
  SELECT coalesce(sum(greatest(j.pence,coalesce(c.actual,0))) FILTER(WHERE j.created>=date_trunc('day',now(),'UTC')),0)::int AS day,
  coalesce(sum(greatest(j.pence,coalesce(c.actual,0))) FILTER(WHERE j.created>=date_trunc('month',now(),'UTC')),0)::int AS month,
- count(*) FILTER(WHERE j.owner=${user} AND NOT coalesce(u.supplemental,false) AND kind IN ('image','edit') AND j.created>=date_trunc('month',now(),'UTC'))::int AS images,
- count(*) FILTER(WHERE j.owner=${user} AND NOT coalesce(u.supplemental,false) AND kind NOT IN ('image','edit','video','voice') AND j.created>=date_trunc('month',now(),'UTC'))::int AS other,
+ count(*) FILTER(WHERE j.owner=${user} AND NOT coalesce(u.supplemental,false) AND kind IN ('image','edit','cutout') AND j.created>=date_trunc('month',now(),'UTC'))::int AS images,
+ count(*) FILTER(WHERE j.owner=${user} AND NOT coalesce(u.supplemental,false) AND kind NOT IN ('image','edit','cutout','video','voice') AND j.created>=date_trunc('month',now(),'UTC'))::int AS other,
  count(*) FILTER(WHERE j.owner=${user} AND NOT coalesce(u.supplemental,false) AND kind='voice' AND j.created>=date_trunc('month',now(),'UTC'))::int AS voice,
  count(*) FILTER(WHERE j.owner=${user} AND j.created>now()-interval '1 minute')::int AS minute,
  (SELECT coalesce(sum(credits),0) FROM "CreativeVideoPurchases" WHERE owner=${user})::int -
@@ -95,6 +95,11 @@ async function handle(req:Request){
  const parsed=requestSchema.safeParse(await req.json().catch(()=>null))
  if(!parsed.success)return reply({error:"Review the prompt, source file, rights and consent."},400)
  const input=parsed.data
+ if(input.audio)try{pcmAudio(input.audio)}catch{return reply({error:"Use a mono 16-bit 16 kHz PCM WAV."},400)}
+ if(input.image){
+  const bytes=Buffer.from(input.image.split(",")[1],"base64")
+  if(bytes.length>1900000||!(input.image.startsWith("data:image/png;")?bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")):bytes.subarray(0,3).equals(Buffer.from("ffd8ff","hex"))))return reply({error:"Unsupported photo"},400)
+ }
  const offer=offers[input.kind]
  if(!offer||input.quote!==offer.quote)return reply({error:"Rate or model changed. Refresh and review."},409)
  if(offer.provider==="Runway"&&(!input.image||input.prompt.length>1000))return reply({error:"Runway needs a photo and up to 1000 characters."},400)

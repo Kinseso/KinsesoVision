@@ -4,7 +4,7 @@ import type {Kind} from "./policy"
 export const categories=["image","text","voice","video"] as const
 export type Category=typeof categories[number]
 export function category(kind:Kind):Category{
- if(kind==="edit"||kind==="image")return "image"
+ if(kind==="edit"||kind==="cutout"||kind==="image")return "image"
  return kind==="voice"||kind==="video"?kind:"text"
 }
 export const grant=z.object({

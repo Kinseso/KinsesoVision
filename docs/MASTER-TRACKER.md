@@ -70,3 +70,38 @@ These are capacity estimates only. Measure representative bitrate and event freq
 - 152 automated tests passed. Local Chromium confirmed the pending action cannot be changed, reused or submitted without confirmation. Suspension invalidated a synthetic session. Portal unit tests used mock Stripe responses to verify ordinary billing management remains available with plan updates disabled.
 - Follow-up UI work binds AI consent to the selected prompt, image and mode, guards reporting updates and handles configuration loading. The branch alias above tracks the current deployment. Use the Git history of this file for the checkpoint commit.
 - The repository omits ESLint from dependencies. A separate check using temporary ESLint 9 with the Next 16 rules found 52 errors and 7 warnings across five existing files. Counts match `ed645c6` in each file. Address hooks, loose types and navigation in app/admin/Desk.tsx, trust/app/capture.tsx, trust/app/desk.tsx, trust/lib/api.ts and trust/storage.ts before declaring lint clean. No project dependencies were added for this check.
+
+## Creative Pilot priority delivery after 4326f76
+
+**Development only.** Commit `9c3585b` added the private Studio, provider selection, credit ledger, reporting and publication queue. Its deployment is ready at https://kinseso-vision-f8czpkgz8-kingsley-iziegbe-agbeso-s-projects.vercel.app/studio. The branch URL for the latest Studio is https://kinseso-vision-git-tr-55bc0f-kingsley-iziegbe-agbeso-s-projects.vercel.app/studio. Find the associated follow-up revision in the history of this file. The anonymous deployment check returned HTTP 302. No hosted authenticated session or SSO bypass was used.
+
+### Implemented and verified locally
+
+- Created projects and autosaved revisions. Reopened after refresh, duplicated, rejected conflicting saves and cross-account file access. Confirmed plan checks, origin rejection, private library uploads and refusal to remove a referenced upload. Used separate creative tables. No Evidence Vault writes.
+- Created four scenes with an offline template, attached synthetic PNG and WAV assets, approved each scene, rendered video and downloaded PNG and WebVTT. FFprobe found audio and video streams and decoded timed frames. Checked 390 px and 1280 px layouts. The four-second fixture tests real browser rendering, not AI quality.
+- Saved approved text as a private Social Hub brief. Isolated tests exercised the scheduled text queue, frozen content, subscription checks, cancellation, early delivery rejection, cross-account denial and duplicate dispatch prevention. No external posts.
+- Real disposable PostgreSQL and authenticated Next.js sessions with mocked provider traffic verified price revision checks, assistant, storyboard and image outputs, usage counts, simultaneous reservations, supplemental credits, admin MFA, promotional grants, manual cost reconciliation and duplicate rejection. Unconfirmed costs remain reserved. The temporary test settings were rolled back.
+- Applied additive `scripts/studio.sql` only on the development Neon branch. Five Studio tables verified, zero PUBLIC grants. No production data migration. A PostgreSQL UUID/text mismatch found during initial browser testing was fixed. The longer QA run reached the existing admin limiter. Combined mock changes into one reviewed test revision and preserved the limiter.
+- Standalone checks of the new Studio routes, editor, generation modules and administrator usage component were clean with temporary lint tooling. The earlier repository-wide lint backlog remains. Dependency audit reported zero known vulnerabilities.
+
+### Implemented with mocks or partial proof
+
+- OpenAI text, image, edit, stock voice and video integration. Optional Gemini, Veo, Runway image-to-video and ElevenLabs stock voice adapters. Provider credentials, currently available API versions, output quality, regional availability, processing terms and billing need live-provider validation before activation. Follow-up adds separately priced transparent background removal and bounded PCM speech transcription. Both were tested with mock responses.
+- Test-only Stripe package checkout, signed receipt matching and supplemental credit accounting. Verification tests reject the wrong buyer, amount, currency, payment mode and refunded charges. Provider settlement is manual. No real purchases or supplier calls.
+- AI budget limits remain £2 daily and £20 monthly in development and £50 monthly in production. Automatic increases are disabled. No model, package sale or financial commitment was activated.
+
+### Next acceptance checks
+
+|Priority|Dependency|Acceptance|
+|---|---|---|
+|P0|Authorised Vercel session|Repeat project, mobile, private asset, approval and export tests on protected development. Preserve SSO.|
+|P0|Provider and owner review|Confirm account model availability, upper-bound costs, retention and explicit budget approval. Test real moderated inputs and failed responses before commercial release.|
+|P0|Infrastructure|Replace bounded pilot blobs with private scalable storage, verify scanning, expiry, subject erasure and recovery. Add durable workers with protected inputs and safe resume for delayed jobs.|
+|P0|Credit commerce|Test Stripe sandbox checkout to grant, independent webhook fulfilment, abandoned sessions, refunds, disputes and provider invoice matching. Keep live package sales off.|
+|P1|Creation|Validate long assembly, frame-accurate edits, automatic cuts, generated music and consent-controlled avatar support. There is no voice cloning or automatic multi-provider spending.|
+|P1|Publication|Add server-timed dispatch independent of an open tab, moderated public media and official external OAuth connectors with revocable scopes. Currently only Social Hub text is dispatched.|
+|P1|Reporting and safety|Add automated supplier usage matching, detailed moderation review, job resumption, media provenance verification and product-level net margin reporting.|
+
+See [the Studio guide](STUDIO.md) for the test process, configuration gates and capacity limits. Earlier TrustCloud release criteria remain open.
+
+Final local rerun for the transcription and background removal revision passed all 161 automated tests, the optimized build, TypeScript checks, authenticated synthetic browser scenarios, media export checks and mock background jobs.

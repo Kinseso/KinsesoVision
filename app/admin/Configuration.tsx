@@ -5,7 +5,7 @@ import type {Settings} from "@/app/lib/business-settings"
 type State={revision:number,settings:Settings,live:boolean,history:{revision:number,created:string,actor:string,reason:string}[]}
 const options:Record<string,string[]>={
  kind:["image","video","voice","text"],period:["month","year"],analytics:["none","basic","advanced"],provider:["disabled","openai"],
- textModel:["gpt-4.1-mini","gpt-4.1-nano","gemini-2.5-flash","disabled"],imageModel:["gpt-image-1","gpt-image-1-mini","disabled"],
+ textModel:["gpt-4.1-mini","gpt-4.1-nano","gemini-2.5-flash","disabled"],transcriptionModel:["disabled","whisper-1"],imageModel:["gpt-image-1","gpt-image-1-mini","disabled"],
  videoModel:["disabled","sora-2","veo-3.0-generate-001","gen4_turbo"],voiceModel:["gpt-4o-mini-tts","eleven_multilingual_v2","disabled"]
 }
 const names:Record<string,string>={pence:"Price (pence)",storageGB:"Storage (GB)",days:"Retention (days)",images:"Monthly image credits",text:"Monthly text credits",voice:"Monthly voice credits",advanced:"Advanced driving and ArrivalID",team:"Reporting seats",priority:"Priority support",checkout:"Allow checkout when release gates pass",creativeEnabled:"Allow generation when spending is approved",trialEligible:"Offer a first trial",monthlyCostPence:"Estimated monthly costs (pence, blank if unknown)",storageAlert:"Storage warning (%)"}

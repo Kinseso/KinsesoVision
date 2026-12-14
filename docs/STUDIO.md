@@ -30,3 +30,11 @@ All paid operations are off by default. Require explicit owner approval, provide
 ## Test procedure
 
 Run `npm run build` with the preview and test flags described in the tracker. For the separate authenticated suite use a disposable loopback PostgreSQL cluster, Playwright, Chromium and FFprobe. Run `TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python -B tests/local-auth.py`. The script creates synthetic users and a new fixture database. The local-only provider preload intercepts generation traffic and rejects unrelated remote requests. Never deploy that preload as runtime configuration. Dispose of the cluster after testing.
+
+### Additional generation formats
+
+Choose Transcribe narration for a private mono, 16-bit PCM WAV sampled at 16 kHz, up to 1.9 MB including the header. The adapter requests timed WebVTT from the selected transcription model. The server checks the PCM sample format and duration bound before reserving a text credit. It moderates returned text. Generated subtitles must be reviewed against the source. This operation is separate from exporting the manually edited scene captions.
+
+Remove background requests transparent PNG output and uses an image credit. The local green-screen effect instead replaces keyed green pixels with the selected scene palette. Image enhancement and background replacement use the image edit operation with an explicit prompt and licensed source. Current model availability and provider permissions remain unverified.
+
+The assistant uses a short context of recent turns. It generates suggested direction, not an automatic approval. Applying a storyboard replaces the timeline only after confirmation. The creator must select or generate individual assets, apply them to scenes and review the results. The pilot does not autonomously spend across an entire storyboard.
