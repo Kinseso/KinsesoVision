@@ -24,3 +24,11 @@ test("Production redirects HTTP to the secure canonical host and retains the req
  assert.equal(new URL(check(prod,"//other.example","http").headers.get("location")).hostname,"www.kinsesogroups.co.uk")
  assert.match(check(prod).headers.get("content-security-policy"),/upgrade-insecure-requests/)
 })
+test("Production restricts embedding, device permissions and caching",()=>{
+ const h=check(prod,"/access").headers
+ assert.match(h.get("strict-transport-security"),/max-age=31536000/)
+ assert.equal(h.get("referrer-policy"),"same-origin")
+ assert.match(h.get("permissions-policy"),/camera=\(self\)/)
+ assert.equal(h.get("x-frame-options"),"SAMEORIGIN")
+ assert.match(h.get("cache-control"),/no-store/)
+})

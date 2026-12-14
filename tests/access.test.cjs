@@ -10,7 +10,7 @@ test("Account links require configured origin, verified mailbox and single-use t
   user:{findFirst:()=>user,create:({data})=>user=data,update:({data})=>Object.assign(user,data)}
  }
  const env={},api={},origin="https://preview.example"
- new Function("exports","require","process","fetch",code)(api,k=>k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})
+ new Function("exports","require","process","fetch",code)(api,k=>k==="@/app/lib/accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})
  const send=(data,from=origin)=>api.POST(new Request(origin+"/api/auth/access",{method:"POST",headers:{origin:from},body:JSON.stringify(data)}))
  assert.equal((await send({mode:"reset"})).status,503)
  Object.assign(env,{RESEND_API_KEY:"mock",MAIL_FROM:"test",ACCOUNT_ORIGIN:origin})
@@ -25,4 +25,25 @@ test("Account links require configured origin, verified mailbox and single-use t
    assert.equal(await require("bcrypt").compare(args.password,user.password),true)
    assert.equal((await send(args)).status,400)
  }
+})
+test("Account counters normalise emails, isolate operations, limit repeated attempts and handle unavailable storage",async()=>{
+ const source=ts.transpileModule(fs.readFileSync("app/lib/accountLimits.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const api={},counts=new Map()
+ const tx={$executeRaw:async()=>1,$queryRaw:async(sql,key,max)=>{
+  const n=counts.get(key)||0
+  if(n>=max)return []
+  counts.set(key,n+1);return [{attempts:n+1}]
+ }}
+ const prisma={$transaction:fn=>fn(tx)}
+ new Function("exports","require","process",source)(api,k=>k==="@/lib/prisma"?{prisma}:require(k),{env:{NEXTAUTH_SECRET:"test"}})
+ const headers={"x-vercel-forwarded-for":"192.0.2.1"}
+ for(let i=0;i<10;i++)assert.equal(await api.allowAttempt("login","example@sample.invalid",headers),true)
+ assert.equal(await api.allowAttempt("login"," EXAMPLE@sample.invalid ",headers),false)
+ assert.equal(await api.allowAttempt("login","other@sample.invalid",headers),true)
+ for(let i=0;i<25;i++)assert.equal(await api.allowAttempt("signup","user"+i,headers),true)
+ assert.equal(await api.allowAttempt("signup","user26",headers),false)
+ assert.equal(await api.allowAttempt("mail","example@sample.invalid",new Headers(headers)),true)
+ for(const key of counts.keys())assert.match(key,/^[0-9a-f]{64}$/)
+ prisma.$transaction=async()=>{throw Error("offline")}
+ assert.equal(await api.allowAttempt("login","test",headers),false)
 })

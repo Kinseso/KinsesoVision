@@ -1,3 +1,4 @@
+import {allowAttempt} from "./accountLimits"
 import { AuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { prisma } from "@/lib/prisma"
@@ -18,12 +19,13 @@ export const authOptions: AuthOptions = {
         password: {}
       },
 
-      async authorize(credentials) {
+      async authorize(credentials,req) {
 
-        if (!credentials?.email || !credentials?.password) {
+        if (typeof credentials?.email!=="string" || !credentials.email.trim() || credentials.email.length>254 || typeof credentials.password!=="string" || !credentials.password || Buffer.byteLength(credentials.password)>72) {
           return null
         }
 
+        if(!await allowAttempt("login",credentials.email,req.headers))return null
         const user = await prisma.user.findFirst({
           where: { email: {equals: credentials.email.trim(), mode:"insensitive"} },
           select: {

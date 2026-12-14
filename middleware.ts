@@ -20,10 +20,13 @@ export function middleware(req:NextRequest){
  if(!local&&!test&&!production)return new NextResponse("Service configuration unavailable.",{status:503})
  if(path.startsWith("/api/")&&!/^\/api\/(auth|v1)\//.test(path))return NextResponse.json({error:"Legacy endpoint unavailable"},{status:403})
  const response=NextResponse.next()
+ if(production)response.headers.set("Strict-Transport-Security","max-age=31536000")
+ response.headers.set("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self)")
+ response.headers.set("X-Frame-Options","SAMEORIGIN")
  response.headers.set("X-Content-Type-Options","nosniff")
- response.headers.set("Referrer-Policy","strict-origin-when-cross-origin")
+ response.headers.set("Referrer-Policy","same-origin")
  response.headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'"+(production?"; upgrade-insecure-requests":""))
- if(path.startsWith("/api/"))response.headers.set("Cache-Control","private, no-store")
+ if(path.startsWith("/api/")||["/login","/register","/access"].includes(path))response.headers.set("Cache-Control","private, no-store")
  return response
 }
 export const config={matcher:["/((?!_next/static|_next/image|favicon.ico).*)"]}

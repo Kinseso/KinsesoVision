@@ -1,3 +1,4 @@
+import {allowAttempt} from "@/app/lib/accountLimits"
 import {prisma as db} from "@/lib/prisma"
 import {randomBytes,createHash} from "node:crypto"
 import bcrypt from "bcrypt"
@@ -17,6 +18,7 @@ export async function POST(req:Request){
   if(typeof d.token!=="string"||!/^[a-f0-9]{64}$/.test(d.token)||typeof d.password!=="string"||d.password.length<12||Buffer.byteLength(d.password)>72)return reply("Check link and password length.",400)
   const digest=hash(d.token),name=String(d.name||"").trim()
   if(mode==="register"&&(!name||name.length>100))return reply("Enter your name.",400)
+  if(!await allowAttempt("link",digest,req.headers))return reply("Please wait 15 minutes and request a new link.",429)
   const ok=await db.$transaction(async tx=>{
     const rows=await tx.$queryRaw<{email:string}[]>`DELETE FROM "AccountLinks" WHERE digest=${digest} AND action=${mode} AND sent>now()-interval '15 minutes' RETURNING email`
     if(!rows.length)return false
@@ -33,6 +35,7 @@ export async function POST(req:Request){
  const email=z.string().trim().email().max(254).safeParse(d.email)
  if(!email.success)return reply("Enter a valid email.",400)
  const address=email.data.toLowerCase(),token=randomBytes(32).toString("hex"),digest=hash(token)
+ if(!await allowAttempt("mail",address,req.headers))return reply("Please wait 15 minutes before requesting another link.",429)
  const ack=()=>reply("Check your inbox. Links expire after 15 minutes. Resend after one minute.")
  const count=await db.$executeRaw`INSERT INTO "AccountLinks"(email,digest,action) VALUES(${address},${digest},${mode}) ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,action=excluded.action,sent=now() WHERE "AccountLinks".sent<now()-interval '1 minute'`
  if(!count)return ack()

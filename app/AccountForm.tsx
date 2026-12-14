@@ -56,7 +56,7 @@ export default function AccountForm({register,recovery=false}: {register: boolea
           body:JSON.stringify({name:fields.get("name"),email,password})
         });
         if (!response.ok) {
-          setError(response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
+          setError(response.status===429?"Please wait 15 minutes before trying again.":response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
           return;
         }
       }
@@ -64,7 +64,7 @@ export default function AccountForm({register,recovery=false}: {register: boolea
         const result = await signIn("credentials",{email,password,redirect:false});
         if (!result?.ok || result.error) {
           if(register){router.push("/login");return;}
-          setError("Sign-in failed. Check your email and password and try again.");
+          setError("Sign-in failed. Check your details. After repeated attempts, wait 15 minutes.");
           return;
         }
         let destination="/"
@@ -83,6 +83,7 @@ export default function AccountForm({register,recovery=false}: {register: boolea
     <form onSubmit={submit} method="post" onInput={()=>setError("")}
       className="bg-zinc-900 border border-zinc-800 p-6 sm:p-8 rounded-2xl space-y-4 w-full max-w-md">
       <h1 className="text-2xl font-bold">{register ? "Create Account" : "Login"}</h1>
+      {!recovery&&<p className="text-sm text-amber-200">Beta testing only. Email verification and password reset are unavailable. Use a unique test password and keep it in your password manager.</p>}
       {register && <label className="block text-sm">Name
         <input name="name" required autoComplete="name" maxLength={100} className={inputStyle+" mt-1.5"}/>
       </label>}
