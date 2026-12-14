@@ -1,4 +1,5 @@
 "use client";
+import MediaGuide from "../../app/MediaGuide"
 import Trip from "./Trip";
 import { useRef, useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
@@ -424,7 +425,7 @@ export default function Capture({
   }
   return (
     <section className="panel">
-      <h3>SecureStream</h3>
+      <h3>SecureStream</h3><MediaGuide name="record"/>
       <Trip/>
       <p>
         Audio off • Four-second clips • Keep this page open and the device

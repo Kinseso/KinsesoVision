@@ -105,6 +105,7 @@ export default function Community() {
   const [expanded, expand] = useState(false);
   useEffect(() => {
     if (new URLSearchParams(location.search).get("view")==="friends") expand(true);
+    const view=new URLSearchParams(location.search).get("view"); if(view==="profile") edit(true); if(view==="saved") choose("Saved");
   }, []);
   const friendButton = (peer:string, action:string, label:string) =>
     <button className="pill" type="button" disabled={busy} onClick={()=>{

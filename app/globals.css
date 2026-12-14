@@ -52,3 +52,27 @@ body {
 .kv-grid a{border-top:1px solid #20314a;justify-content:space-between;padding:10px 2px;font-size:15px;color:#c2d6ef}
 .kv-grid a:hover{color:#73efe4}
 @media(max-width:940px){.kv-top nav{display:none}.kv-top{flex-wrap:wrap;gap:8px;font-size:13px}.kv-logo{font-size:16px}.kv-launch summary{padding:7px;gap:4px}}
+
+.suite{max-width:1200px;margin:auto;padding:clamp(16px,4vw,52px);color:#e4efff;line-height:1.6;background:#0a1428;min-height:90vh;overflow-wrap:anywhere}
+.suite h1{font-size:clamp(28px,5vw,46px);font-weight:750;letter-spacing:-.035em}
+.suite h2{font-size:22px;font-weight:650;margin:10px 0}
+.suite p,.suite output{display:block;color:#c0d2e9;margin:.8em 0}
+.suite a,.suite small{color:#70ece4}
+.suite a{text-decoration:underline;text-underline-offset:4px}
+.suite .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:18px;margin:22px 0}
+.suite article,.kv-guide{padding:20px;border:1px solid #344862;border-radius:18px;background:linear-gradient(135deg,#172b46,#101d33);color:#edf6ff;margin-block:12px}
+.suite .cards article{display:flex;flex-direction:column;margin:0;min-width:0}
+.suite article label{margin-top:auto}
+.suite .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+.suite label{display:grid;gap:5px;margin:10px 0}
+.suite :is(button,select,input,textarea){background:#0a192e;color:#f2f7ff;border:1px solid #627798;min-height:46px;border-radius:10px;padding:10px 14px;max-width:100%;min-width:0;font:inherit}
+.suite input{flex:1}
+.suite button,.kv-guide summary{cursor:pointer;font-weight:600}
+.suite button:is(.primary,[aria-pressed=true]){background:#62ebdb;color:#081e2c}
+.suite button:disabled{opacity:.58;cursor:default}
+.suite button:hover:enabled{border-color:#7dfff1}
+:is(.suite,.kv-guide,.kv-top,.kv-dir) :focus-visible{outline:3px solid #ffc965;outline-offset:3px}
+.kv-guide video{display:block;width:100%;max-width:800px;height:auto;background:#000;margin:15px auto;border-radius:12px}
+.kv-guide ol{list-style:decimal;padding-left:22px}
+@media(max-width:1020px){.kv-top nav{display:none}}
+@media print{.kv-top,.suite button,.suite input,.kv-guide{display:none}.suite,.suite *{background:white!important;color:black!important}}

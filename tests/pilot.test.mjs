@@ -965,3 +965,16 @@ test("Invited broadcasts protect signalling and end on friendship removal",async
  await call("creators/friends",{peer,action:"remove"},a)
  await signal("check",b,{id},404)
 })
+test("Shop validates quotes, scopes records and replays order references",async()=>{
+ const token=crypto.randomUUID(),lines=[{id:"express",option:"Morning",qty:2}],payload={token,lines,total:998}
+ await call("shop/save",{items:["express"]},"buyer")
+ await call("shop/order",{...payload,total:1},"buyer",409)
+ for(const part of [{qty:11},{option:"Bad"}])await call("shop/order",{...payload,lines:[{...lines[0],...part}]},"buyer",400)
+ for(let i=0;i<2;i++)assert.equal((await call("shop/order",payload,"buyer")).id,token)
+ const own=await call("shop",undefined,"buyer")
+ assert.equal(own.orders.length,1)
+ assert.deepEqual(own.saved,["express"])
+ assert.deepEqual(await call("shop",undefined,"other"),{orders:[],saved:[]})
+ await call("shop/cancel",{id:token},"other",404)
+ assert.equal((await call("shop/cancel",{id:token},"buyer")).status,"Cancelled")
+})

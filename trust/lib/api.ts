@@ -1,3 +1,4 @@
+import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
 type Env = {
@@ -201,6 +202,32 @@ export async function handle(r: Request, e: Env) {
       JSON.stringify(data).length > 12000
     )
       fail(400, "Invalid request");
+    if(k==="shop"){
+      if(get && !id)return json({orders:await list("shop_orders"),saved:(await read("shop_saved","me"))?.items||[]})
+      if(post && id==="save"){
+        const items=z.array(z.string().refine(v=>catalog.some(p=>p.id===v))).max(catalog.length).parse(data.items)
+        return json(await put("shop_saved","me",{items:[...new Set(items)]}))
+      }
+      if(post && id==="order"){
+        const token=uuid.parse(data.token)
+        const lines=z.array(z.object({id:z.string(),option:z.string(),qty:z.number().int()})).parse(data.lines)
+        let order
+        try{order=calculate(lines)}catch{return json("Invalid basket",400)}
+        if(order.total!==data.total)fail(409,"Review updated total")
+        const existing=await read("shop_orders",token)
+        if(existing){
+          if(JSON.stringify(existing.items)!==JSON.stringify(order.items))fail(409,"Use a new order reference")
+          return json(existing)
+        }
+        return json(await add("shop_orders",{...order,status:"Submitted",currency:"GBP",simulation:true},token))
+      }
+      if(post && id==="cancel"){
+        const order=await need("shop_orders",uuid.parse(data.id))
+        if(order.status==="Cancelled")return json(order)
+        return json(await edit("shop_orders",order,{status:"Cancelled"}))
+      }
+      fail(404,"Unknown shop action")
+    }
     if (k === "creators") {
       const actor = await q(
         "SELECT id,name,bio,shop FROM creators WHERE owner=?",

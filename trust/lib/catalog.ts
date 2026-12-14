@@ -1,0 +1,27 @@
+export type Product={id:string;name:string;category:string;price:number;unit:string;detail:string;choices:string[];seller:string}
+export const catalog:Product[]=[
+ {id:"express",name:"Express delivery",category:"Logistics",price:499,unit:"parcel",detail:"One parcel up to 2 kg within the sample local zone. No collection is arranged.",choices:["Morning","Afternoon"],seller:"Kinseso Express"},
+ {id:"site",name:"Site security review",category:"Services",price:12000,unit:"day",detail:"A sample day of site planning and documentation. No monitoring is activated.",choices:["Office","Retail"],seller:"Kinseso Services"},
+ {id:"concierge",name:"Founder concierge",category:"Services",price:4500,unit:"hour",detail:"Plan a project launch or review a digital campaign in a sample booking.",choices:["Launch planning","Campaign review"],seller:"Kinseso Digital"},
+ {id:"bowl",name:"Garden grain bowl",category:"Food",price:875,unit:"bowl",detail:"Sample menu with grains, roast vegetables and dressing. No food supplied or allergy assurances.",choices:["Regular","Large salad base"],seller:"Garden Kitchen"},
+ {id:"ramen",name:"Ginger ramen",category:"Food",price:925,unit:"bowl",detail:"Wheat noodles, mushrooms, soy broth and spring onions. Sample menu only.",choices:["Mild","Spicy"],seller:"Garden Kitchen"},
+ {id:"jacket",name:"City jacket",category:"Fashion",price:6400,unit:"item",detail:"Midweight cotton twill with a relaxed fit. Sample chest measurements in centimetres.",choices:["S · 92 cm","M · 100 cm","L · 108 cm","XL · 116 cm"],seller:"Studio North"},
+ {id:"bag",name:"Everyday canvas tote",category:"Fashion",price:1950,unit:"item",detail:"Washable canvas shopper with inside pocket. 38 × 42 cm.",choices:["Ink","Sand"],seller:"Studio North"},
+ {id:"fade",name:"Precision fade",category:"Salon",price:2500,unit:"visit",detail:"45-minute haircut. Select a preferred time for the simulated appointment.",choices:["09:00","11:30","15:00"],seller:"Kinseso Studio"},
+ {id:"texture",name:"Texture styling",category:"Salon",price:4500,unit:"visit",detail:"60-minute styling session. All preview time slots use UK time.",choices:["10:00","13:00","16:00"],seller:"Kinseso Studio"},
+ {id:"palette",name:"Colour consultation",category:"Beauty",price:2800,unit:"session",detail:"A 30-minute session to explore personal colour palettes and styles.",choices:["Warm palette","Cool palette","Mixed palette"],seller:"Kinseso Studio"},
+ {id:"beauty",name:"Event styling",category:"Beauty",price:6000,unit:"session",detail:"A 90-minute sample booking for styling and a look plan.",choices:["Daytime","Evening"],seller:"Kinseso Studio"}
+]
+export type Line={id:string;option:string;qty:number}
+export function calculate(lines:Line[]){
+ if(!Array.isArray(lines)||!lines.length||lines.length>30)throw Error("Invalid basket")
+ const seen=new Set<string>()
+ const items=lines.map(({id,option,qty})=>{
+   const p=catalog.find(x=>x.id===id)
+   const key=id+"/"+option
+   if(!p||!p.choices.includes(option)||seen.has(key)||!Number.isInteger(qty)||qty<1||qty>10)throw Error("Check item and quantity")
+   seen.add(key)
+   return {id,option,qty,name:p.name,seller:p.seller,price:p.price}
+ })
+ return {items,total:items.reduce((sum,x)=>sum+x.qty*x.price,0)}
+}

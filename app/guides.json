@@ -1,0 +1,47 @@
+{
+  "shop": [
+    "Shopping guide",
+    [
+      "Find a service",
+      "Filter by category or search by seller."
+    ],
+    [
+      "Choose an option",
+      "Add items and review quantities."
+    ],
+    [
+      "Place a test order",
+      "Open Orders to review or cancel."
+    ]
+  ],
+  "create": [
+    "Creator guide",
+    [
+      "Design a post",
+      "Choose your own photo and headline."
+    ],
+    [
+      "Preview your clip",
+      "Export a PNG or a five-second video."
+    ],
+    [
+      "Review your caption",
+      "Publish only content you own."
+    ]
+  ],
+  "record": [
+    "Recording guide",
+    [
+      "Choose a source",
+      "Use a test scene or authorised camera."
+    ],
+    [
+      "Start recording",
+      "Keep your device awake and the tab open."
+    ],
+    [
+      "Check the vault",
+      "Verify the upload before disconnecting."
+    ]
+  ]
+}
