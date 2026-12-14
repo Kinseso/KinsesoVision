@@ -28,10 +28,16 @@ export default function Overview(){
   return ()=>clearInterval(timer)
  },[])
  async function change(action:string){
-  if(action!=="lookup"&&!confirm(labels[action]+" for "+user?.email+"? This ends their current sessions."))return
   lock(true);say("")
   try{
-   const next=await control({action,email:email.trim(),ref:user?.ref,revision:user?.revision})
+   const input={action,email:email.trim(),ref:user?.ref,revision:user?.revision}
+   const review=await control(input)
+   let next=review
+   if(action!=="lookup"){
+    const confirm=prompt(labels[action]+" for "+user?.email+"? This ends their current sessions. Type "+action.toUpperCase()+" to confirm.")
+    if(confirm===null)return
+    next=await control({...input,token:review.token,expires:review.expires,confirm})
+   }
    show(next)
    if(action!=="lookup"){say("Account updated.");await refresh()}
   }catch(e){show(undefined);say(e instanceof Error?e.message:"Please retry.")}

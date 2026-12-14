@@ -4,7 +4,8 @@ import {authOptions,reference,invite} from "@/app/lib/auth"
 import {ensureRoles,member} from "@/app/lib/roles"
 import {prisma as db} from "@/lib/prisma"
 import {billing} from "@/app/payments/receipts"
-import {randomUUID} from "node:crypto"
+import {allowAttempt} from "@/app/lib/accountLimits"
+import {createHmac,timingSafeEqual,randomUUID} from "node:crypto"
 export const dynamic="force-dynamic"
 const fail=(error:string,status=403)=>Response.json({error},{status})
 const actions:Record<string,string>={invite:"invited",suspend:"suspended",restore:"member",revoke:"member"}
@@ -19,12 +20,21 @@ async function control(req:Request){
   if(req.headers.get("origin")!==new URL(req.url).origin||!req.headers.get("content-type")?.startsWith("application/json"))return fail("Invalid origin.")
   const input=await req.json().catch(()=>null)
   if(!input||typeof input.email!=="string"||!input.email.trim()||input.email.length>254)return fail("Enter a complete email address.",400)
+  if(!await allowAttempt("configuration",actor,req.headers))return fail("Please retry later.",429)
   const rows=await db.user.findMany({where:{email:{equals:input.email.trim(),mode:"insensitive"}},select:{id:true,email:true,createdAt:true},take:2})
   if(rows.length!==1)return fail("No unique account found.",404)
   const user=rows[0],ref=reference(user.id)!
   const protectedAccount=actor===ref||invite()?.ref===ref||[process.env.KINSESO_ADMIN_REFS,process.env.SUPPORT_STAFF_IDS].some(s=>s?.split(",").some(x=>x.trim()===ref))
   if(input.action!=="lookup"){
    if(protectedAccount||input.ref!==ref||typeof input.action!=="string"||!Object.hasOwn(actions,input.action))return fail("This change is unavailable.")
+   if(!authOptions.secret||!Number.isSafeInteger(input.revision)||input.revision<0)return fail("Look up the account again.")
+   const expires=input.token?input.expires:Date.now()+120000
+   const signature=createHmac("sha256",String(authOptions.secret))
+    .update(JSON.stringify(["access",actor,ref,input.action,input.revision,expires])).digest()
+   if(!input.token)return Response.json({token:signature.toString("hex"),expires},{headers:{"Cache-Control":"private, no-store"}})
+   if(!Number.isSafeInteger(expires)||expires<=Date.now()||expires>Date.now()+120000||
+      typeof input.token!=="string"||!/[a-f0-9]{64}/.test(input.token)||input.token.length!==64||
+      !timingSafeEqual(signature,Buffer.from(input.token,"hex"))||input.confirm!==input.action.toUpperCase())return fail("Review and confirm again.")
    const success=await db.$transaction(async tx=>{
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${ref}))`
     const [old]=await tx.$queryRaw<{revision:number,mode:string}[]>`SELECT revision,mode FROM "MemberAccess" WHERE ref=${ref} FOR UPDATE`

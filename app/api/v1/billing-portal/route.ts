@@ -3,7 +3,7 @@ import {tierKeys} from "@/app/lib/business-settings"
 import {getServerSession} from "next-auth"
 import {authOptions} from "@/app/lib/auth"
 import {prisma} from "@/lib/prisma"
-import {stripeConfig,stripeRequest} from "@/app/lib/stripe-billing"
+import {checkoutConfig,stripeConfig,stripeRequest} from "@/app/lib/stripe-billing"
 import {NextResponse} from "next/server"
 
 export async function POST(req:Request){
@@ -22,7 +22,7 @@ export async function POST(req:Request){
   if(target){
    const {settings,prices}=await current()
    const from=tierKeys.findIndex(k=>k===account.plan),to=tierKeys.findIndex(k=>k===target)
-   if(!account.stripeSubscriptionId||account.status!=="active"||from<0||to<0||to===from||settings.maintenance||
+   if(!checkoutConfig()||!settings.checkout||!account.stripeSubscriptionId||account.status!=="active"||from<0||to<0||to===from||settings.maintenance||
       !settings.plans[tierKeys[to]].available||!(to>from?settings.upgrades:settings.downgrades))return new Response("Plan change unavailable",{status:403})
    const sub=await stripeRequest("subscriptions/"+account.stripeSubscriptionId)
    if(sub.customer!==customer||sub.status!=="active"||sub.livemode!==cfg.isLive||sub.items.data.length!==1)throw Error()

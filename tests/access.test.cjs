@@ -207,7 +207,7 @@ test("Suspension and changed access revision invalidate member sessions",async()
 test("Account control denies support-only staff and protects the administrator from self suspension",async()=>{
  const code=ts.transpileModule(fs.readFileSync("app/api/v1/control/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const api={},user={id:"owner",adminVerified:false}
- const mocks={"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{},"@/app/lib/subscription-summary":require("../app/lib/subscription-summary.ts")}
+ const mocks={"@/app/lib/accountLimits":{allowAttempt:async()=>true},"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{},"@/app/lib/subscription-summary":require("../app/lib/subscription-summary.ts")}
  new Function("exports","require",code)(api,k=>mocks[k]||require(k))
  const post=()=>api.POST(new Request("https://example.org/api/v1/control",{method:"POST",headers:{origin:"https://example.org","content-type":"application/json"},body:JSON.stringify({email:"test@example.org",ref:"owner",action:"suspend"})}))
  assert.equal((await post()).status,403)

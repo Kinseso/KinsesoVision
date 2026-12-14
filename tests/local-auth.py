@@ -63,6 +63,16 @@ try:
   assert get(paid,'company').status==200
   print('Professional camera limit, creative isolation, spending gate and analytics passed.')
   admin=login('admin')
+  subject=post(admin,'control',dict(action='lookup',email='free'+uid+'@example.invalid')).json()
+  change=dict(action='suspend',ref=subject['ref'],email=subject['email'],revision=subject['revision'])
+  change.update(post(admin,'control',change).json())
+  assert post(admin,'control',dict(change,action='invite',confirm='INVITE')).status==403
+  assert post(admin,'control',change).status==403
+  change['confirm']='SUSPEND'
+  assert post(admin,'control',change).json()['mode']=='suspended'
+  assert post(admin,'control',change).status==409
+  assert get(free,'account').status in [401,403]
+  print('Account confirmation, action binding, replay protection and session revocation passed.')
   config=get(admin,'configuration')
   assert config.status==200,config.status
   base=config.json()

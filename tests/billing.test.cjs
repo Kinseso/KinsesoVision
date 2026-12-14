@@ -157,3 +157,44 @@ test("price change creates a separate GBP recurring price without mutating the o
  assert.deepEqual(calls,["prices/price_old","prices"])
  assert.equal(before.prices.essential,"price_old")
 })
+
+test("portal keeps billing management available while blocking unapproved plan changes",async()=>{
+ const origin="https://www.kinsesogroups.co.uk"
+ const settings=require("../app/lib/business-settings.ts").defaults(true)
+ let approved=false,calls=0
+ const {POST}=load("app/api/v1/billing-portal/route.ts",{
+  "@/app/lib/config-store":{current:async()=>({settings})},
+  "@/app/lib/business-settings":require("../app/lib/business-settings.ts"),
+  "next-auth":{getServerSession:async()=>({user:{id:"fixture"}})},
+  "@/app/lib/auth":{},
+  "@/lib/prisma":{prisma:{billingAccount:{findUnique:async()=>({
+   stripeCustomerId:"cus_test",stripeSubscriptionId:"sub_test",plan:"essential",status:"active"
+  })}}},
+  "@/app/lib/stripe-billing":{
+   stripeConfig:()=>({isLive:true,prices:{professional:"price_pro"}}),
+   checkoutConfig:()=>approved?{origin}:null,
+   stripeRequest:async(path,body)=>{
+    calls++
+    if(path==="subscriptions/sub_test")return {id:"sub_test",customer:"cus_test",livemode:true,status:"active",items:{data:[{id:"si_test"}]}}
+    assert.equal(path,"billing_portal/sessions")
+    assert.equal(body.get("customer"),"cus_test")
+    if(approved)assert.equal(body.get("flow_data[subscription_update_confirm][items][0][price]"),"price_pro")
+    return {customer:"cus_test",livemode:true,url:"https://billing.stripe.com/fixture"}
+   }
+  }
+ })
+ const send=async(query="")=>(await POST(new Request(origin+"/api/v1/billing-portal"+query,{method:"POST",headers:{origin}}))).status
+ assert.equal(await send("?plan=professional"),403)
+ assert.equal(calls,0)
+ assert.equal(await send(),303)
+ approved=true
+ settings.checkout=false
+ assert.equal(await send("?plan=professional"),403)
+ settings.checkout=true
+ settings.upgrades=false
+ assert.equal(await send("?plan=professional"),403)
+ assert.equal(calls,1)
+ settings.upgrades=true
+ assert.equal(await send("?plan=professional"),303)
+ assert.equal(calls,3)
+})
