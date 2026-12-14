@@ -14,7 +14,7 @@ export default async function PricingPage(){
  {user?.id&&<p>Current plan: {account?.plan??"Unavailable"} · {account?.status??"Unknown"}</p>}
  <div className="grid gap-4 md:grid-cols-3">{plans.map(plan=><section key={plan.id} className="rounded-xl border p-5">
  <h2 className="text-xl font-semibold">{plan.name}</h2><p className="my-3 text-2xl">£{plan.price} / month</p>
- <p>14 days free, then automatic monthly billing. Cancel before the trial ends to avoid the first charge.</p>
+ <p>{enabled?"14 days free, then automatic monthly billing. Cancel before the trial ends to avoid the first charge.":"Planned 14-day trial. Sign-up for this subscription is closed."}</p>
  {!user?.id?<a href="/login">Sign in</a>:enabled?<form method="POST" action="/api/billing/checkout"><input type="hidden" name="plan" value={plan.id}/><button className="mt-4 underline" type="submit">Start test trial</button></form>:null}
  </section>)}</div>
  {enabled&&user?.id&&<a className="mt-6 inline-block underline" href="https://billing.stripe.com/p/login/test_14AeVegg96eg3RH8rf3Ru00">Manage test subscription</a>}

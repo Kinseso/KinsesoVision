@@ -3,6 +3,9 @@ import {groups,aliases} from "../Directory"
 import {useSession} from "next-auth/react"
 import {useEffect,useState} from "react"
 const instructions:Record<string,string>={
+ "/studio/local":"Use a sample scene, confirm usage rights and approve the scene. Download a PNG.",
+ "/pricing":"Check membership prices and checkout availability.",
+ "/releases":"Read the latest changes and open the editor.",
  "/trust/app/dashboard":"Sign in. Check registered device counts and open a camera alert.",
  "/trust/app/devices":"Register a test device, refresh and check it appears once.",
  "/trust/app/live":"While stationary, allow a camera, record a blank wall briefly and wait for upload confirmation. GPS is optional.",
