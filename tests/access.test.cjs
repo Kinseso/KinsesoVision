@@ -2,28 +2,41 @@ const {test}=require("node:test"),assert=require("node:assert/strict")
 const ts=require("typescript"),fs=require("node:fs")
 test("Account links require configured origin, verified mailbox and single-use token",async()=>{
  const code=ts.transpileModule(fs.readFileSync("app/api/auth/access/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
- let digest,mail,user
+ let digest,mail,user,display_name,credential,action,task
  const db={
-  $executeRaw:async (sql,email,hash)=>{if(hash)digest=hash;return 1},
-  $queryRaw:async (sql,key)=>{if(!digest||digest!==key)return [];digest=null;return [{email:"member@example.com"}]},
+  $executeRaw:async (sql,email,hash,m,n,p)=>{if(hash){digest=hash;display_name=n;credential=p;action=m}return 1},
+  $queryRaw:async (sql,key,m)=>{if(action!==m||!digest||digest!==key)return [];digest=null;return [{credential,display_name,email:"member@example.com"}]},
   $transaction:fn=>fn(db),
   user:{findFirst:()=>user,create:({data})=>user=data,update:({data})=>Object.assign(user,data)}
  }
  const env={},api={},origin="https://preview.example"
- new Function("exports","require","process","fetch",code)(api,k=>k==="@/app/lib/accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})
+ new Function("exports","require","process","fetch",code)(api,k=>k==="next/server"?{after:f=>task=f}:k==="@/app/lib/accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})
  const send=(data,from=origin)=>api.POST(new Request(origin+"/api/auth/access",{method:"POST",headers:{origin:from},body:JSON.stringify(data)}))
  assert.equal((await send({mode:"reset"})).status,503)
  Object.assign(env,{RESEND_API_KEY:"mock",MAIL_FROM:"test",ACCOUNT_ORIGIN:origin})
+ const email="member@example.com"
+ const unknown=await (await send({mode:"reset",email})).text()
+ assert.equal(task,undefined)
+ assert.equal((await send({mode:"register",email})).status,400)
  for(const mode of ["register","reset"]){
    assert.equal((await send({mode},"https://other.example")).status,403)
-   await send({mode,email:"member@example.com"})
+   const password="some password "+mode
+   const response=await send({mode,email,password,name:"Member"})
+   if(mode==="reset")assert.equal(await response.text(),unknown)
+   else {assert.equal(user,undefined);assert.match(credential,/^\$2/)}
+   await task()
+   task=undefined
+   assert.ok(!mail.includes(password))
    const token=mail.split("#")[1].split("\n")[0]
    assert.notEqual(token,digest)
-   const args={mode,token,password:"some password "+mode,name:"Member"}
+   const args=mode==="register"?{mode,token}:{mode,token,password}
    assert.equal((await send({...args,token:"b".repeat(64)})).status,400)
    assert.equal((await send(args)).status,200)
-   assert.equal(await require("bcrypt").compare(args.password,user.password),true)
+   assert.equal(await require("bcrypt").compare(password,user.password),true)
    assert.equal((await send(args)).status,400)
+   assert.equal(user.name,"Member")
+   await send({mode:"register",email,name:"Duplicate",password})
+   assert.equal(task,undefined)
  }
 })
 test("Account counters normalise emails, isolate operations, limit repeated attempts and handle unavailable storage",async()=>{

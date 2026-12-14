@@ -39,6 +39,7 @@ export default function AccountForm({register,recovery=false}: {register: boolea
   const [confirmation,setConfirmation] = useState("");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [notice,showNotice]=useState("")
   const mismatch = password !== confirmation;
   const tooLong = new TextEncoder().encode(password).length > 72;
   const blocked = register && (mismatch || password.length < 12 || tooLong);
@@ -51,10 +52,18 @@ export default function AccountForm({register,recovery=false}: {register: boolea
     setBusy(true);
     try {
       if (register) {
-        const response = await fetch("/api/auth/register", {
+        const response = await fetch(recovery?"/api/auth/access":"/api/auth/register", {
           method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({name:fields.get("name"),email,password})
+          body:JSON.stringify({mode:"register",name:fields.get("name"),email,password})
         });
+        if(recovery){
+          const data=await response.json()
+          if(!response.ok)return setError(data.message)
+          setPassword("")
+          setConfirmation("")
+          showNotice(data.message)
+          return
+        }
         if (!response.ok) {
           setError(response.status===503?"Registration is temporarily unavailable. Please try later.":response.status===429?"Please wait 15 minutes before trying again.":response.status===409 ? "Registration unavailable. Try signing in." : "Check your details and try again.");
           return;
@@ -82,9 +91,10 @@ export default function AccountForm({register,recovery=false}: {register: boolea
     } finally { setBusy(false); }
   }
   return <main className="min-h-screen flex items-center justify-center bg-black text-white p-4">
-    <form onSubmit={submit} method="post" onInput={()=>setError("")}
+    <form onSubmit={submit} method="post" onInput={()=>{setError("");showNotice("")}}
       className="bg-zinc-900 border border-zinc-800 p-6 sm:p-8 rounded-2xl space-y-4 w-full max-w-md">
       <h1 className="text-2xl font-bold">{register ? "Create Account" : "Login"}</h1>
+      {register&&recovery&&<p className="text-sm text-teal-200">Enter your details first. We’ll email you a link to confirm your address before you can sign in.</p>}
       {!recovery&&<p className="text-sm text-amber-200">Beta testing only. Email verification and password reset are unavailable. Use a unique test password and keep it in your password manager.</p>}
       {register && <label className="block text-sm">Name
         <input name="name" required autoComplete="name" maxLength={100} className={inputStyle+" mt-1.5"}/>
@@ -104,6 +114,7 @@ export default function AccountForm({register,recovery=false}: {register: boolea
           {confirmation && (mismatch ? "Passwords do not match." : "Passwords match.")}
         </p>
       </div>}
+      {notice&&<p role="status" className="text-teal-200">{notice} <a className="underline" href="/access">Forgot password?</a></p>}
       {error && <p role="alert" className="text-rose-300 text-sm">{error}</p>}
       <button type="submit" disabled={busy || blocked} className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
         {register ? (busy ? "Creating..." : "Register") : (busy ? "Signing in..." : "Login")}
