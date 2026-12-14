@@ -37,3 +37,21 @@ test("partner previews require unexpired scoped consent with no financial attrib
   assert.equal(previewFor({...grant,...patch},"Demo airline",99),null)
  assert.equal(previewFor(grant,"Demo airline",100),null)
 })
+
+test("portable selections are repriced and reject unsupported or duplicated lines",()=>{
+ const {restorePlan}=require("../trust/lib/catalog.ts")
+ const line={id:"express",qty:2,option:"Morning"}
+ const encode=lines=>JSON.stringify({format:"kinseso-plan-v1",lines})
+ assert.equal(restorePlan(encode([line])).total,998)
+ for(const raw of ["null","{"," ".repeat(17000),encode([line,line]),encode([{...line,price:1}]),encode([{...line,id:"missing"}]),encode([{...line,qty:0}]),encode([{...line,option:"<script>"}]),encode([])])
+  assert.throws(()=>restorePlan(raw))
+})
+test("fee comparison uses pence, rounds coin units and rejects invalid fees",()=>{
+ const {compareFees}=require("../app/lib/crypto-demo.ts")
+ const [btc,eth]=compareFees(8350,150,200)
+ assert.equal(btc.cost,8500)
+ assert.equal(eth.cost,8550)
+ assert.equal(btc.amount,units(8350,"BTC"))
+ assert.equal(eth.includingFee,units(8550,"ETH"))
+ for(const invalid of [1.2,NaN,-1,100001])assert.throws(()=>compareFees(8350,0,invalid))
+})

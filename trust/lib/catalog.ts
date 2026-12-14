@@ -25,3 +25,14 @@ export function calculate(lines:Line[]){
  })
  return {items,total:items.reduce((sum,x)=>sum+x.qty*x.price,0)}
 }
+
+// Plan files carry selections only. Rebuild every label and amount from our own catalogue.
+export function restorePlan(raw:string){
+ if(raw.length>16384)throw Error("Plan too large")
+ const file=JSON.parse(raw)
+ if(file?.format!=="kinseso-plan-v1"||Object.keys(file).length!==2||!Array.isArray(file.lines))
+   throw Error("Unknown plan")
+ const result=calculate(file.lines)
+ if(file.lines.some((line:Line)=>Object.keys(line).length!==3))throw Error("Unknown item fields")
+ return result
+}

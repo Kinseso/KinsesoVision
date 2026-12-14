@@ -5,7 +5,8 @@ import {catalog,calculate,type Line} from "../trust/lib/catalog"
 import {Bike,Palette,Scissors,Shirt,Utensils,Briefcase,Heart,ShoppingBag} from "lucide-react"
 import {downloadCSV,pounds} from "./lib/planning"
 import FashionLook from "./FashionLook"
-import CryptoDemo from "./CryptoDemo"
+import PlanFile from "./PlanFile"
+import CryptoDemo,{FeeComparison,OrderQuote} from "./CryptoDemo"
 import MediaGuide from "./MediaGuide"
 const icons:Record<string,typeof Bike>={Logistics:Bike,Beauty:Palette,Salon:Scissors,Fashion:Shirt,Food:Utensils,Services:Briefcase}
 const sections:Record<string,[string,string,string]>={
@@ -121,7 +122,10 @@ function Shop({user,initial}:{user?:string;initial:string}){
  }}>{user?"Add to basket":"Add to plan"} {match?"("+match.qty+")":""}</button></article>
  })}</div></>}
  {tab==="Basket"&&<article><h2>{user?"Review your basket":"Sample budget planner"}</h2>
- {!user&&<p>Your plan stays in this page until you leave. Download it before signing in. No booking or order will be made.</p>}
+ {!user&&<p>Your plan stays in this page until you leave. Save a plan file below before signing in. No booking or order will be made.</p>}
+ <fieldset disabled={busy||!!user&&!ready} style={{minWidth:0}}>
+  <PlanFile lines={lines} apply={next=>{change(next);say("Plan restored at current sample prices.")}}/>
+ </fieldset>
  <label>Spending limit (£)<input inputMode="decimal" maxLength={10} value={target} placeholder="Optional" onChange={e=>setTarget(e.target.value)}/></label>
  <output aria-live="polite">Estimated total · {money(total)}{target&&(planned===null?" · Enter pounds with up to two decimal places":total>planned?" · "+money(total-planned)+" over budget":" · "+money(planned-total)+" remaining")}</output>
  {!lines.length&&<p>Nothing added yet. <button onClick={()=>show("Browse")}>Browse the catalogue</button></p>}
@@ -136,6 +140,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
   <button onClick={()=>show("Browse")}>Continue browsing</button>
   <button disabled={busy} onClick={()=>{if(confirm("Remove all selections?")){change([]);say("Selections cleared.")}}}>Clear selections</button>
  </div>}
+ {lines.length>0&&<FeeComparison total={total} budget={planned}/>}
  {lines.length>0&&<CryptoDemo key={JSON.stringify(lines)} estimate={estimate}/>}
  {user&&<><p>No extra test fees. Cancel submitted orders before starting a test payment.</p>
  <button className="primary" disabled={!lines.length||busy||!ready} onClick={()=>void run(async()=>{
@@ -148,6 +153,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
  {orders.map(o=><article key={o.id}><small>{new Date(o.created).toLocaleString()} · {o.id.slice(0,8)}</small>
  <h2>{o.status} · {money(o.total)}</h2>
  {o.items.map(l=><p key={l.id+l.option}>{l.qty} × {l.name} · {l.option} · {money(l.price*l.qty)}</p>)}
+ {o.status==="Submitted"&&<OrderQuote id={o.id} request={shop}/>}
  {stripe&&["Submitted","Awaiting test payment"].includes(o.status)&&<button className="primary" disabled={busy} onClick={()=>void run(async()=>{
  const session=await shop("/checkout",{id:o.id})
  location.assign(session.url)

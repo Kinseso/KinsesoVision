@@ -10,3 +10,12 @@ export function units(pence:number,coin:Coin){
 export function validQuote(created:number,now:number){
  return Number.isSafeInteger(created)&&Number.isSafeInteger(now)&&created<=now&&now-created<120000
 }
+
+export function compareFees(total:number,btcFee:number,ethFee:number){
+ return (["BTC","ETH"] as const).map(coin=>{
+  const fee=coin==="BTC"?btcFee:ethFee
+  if(!Number.isSafeInteger(fee)||fee<0||fee>100000)throw Error("Invalid example fee")
+  const amount=units(total,coin)
+  return {coin,amount,fee,cost:total+fee,includingFee:units(total+fee,coin)}
+ })
+}

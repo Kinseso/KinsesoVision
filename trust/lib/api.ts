@@ -1,4 +1,5 @@
 import {localJobs} from "./local.ts"
+import {compareFees} from "../../app/lib/crypto-demo.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
@@ -245,6 +246,16 @@ export async function handle(r: Request, e: Env) {
           return json(existing)
         }
         return json(await add("shop_orders",{...order,status:"Submitted",currency:"GBP",simulation:true},token))
+      }
+      if(post && id==="quote"){
+        const input=z.object({id:uuid}).strict().parse(data)
+        const order=await need("shop_orders",input.id)
+        if(order.status!=="Submitted"||order.simulation!==true||order.currency!=="GBP")
+          fail(409,"Only submitted trial orders can be compared")
+        let current
+        try{current=calculate(order.items)}catch{return json("Review catalogue changes",409)}
+        if(current.total!==order.total)fail(409,"Review updated total")
+        return json({simulation:true,expires:now+120000,rows:compareFees(current.total,0,0)})
       }
       if(post && id==="checkout"){
         if(!e.STRIPE_KEY?.startsWith("sk_test_")||!e.STRIPE_SECRET)fail(409,"Stripe test setup required")
