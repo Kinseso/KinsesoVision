@@ -50,6 +50,14 @@ export const aliases:Record<string,string>={
 }
 export function Directory({compact=false,art}:{compact?:boolean,art?:React.ReactNode}){
  const [q,search]=useState("");
+ const [current,mark]=useState("")
+ useEffect(()=>{
+  const sync=()=>mark(returnTarget(location.pathname+location.search)==="/"?location.pathname:location.pathname+location.search)
+  sync()
+  window.addEventListener("popstate",sync)
+  document.addEventListener("toggle",sync,true)
+  return ()=>{window.removeEventListener("popstate",sync);document.removeEventListener("toggle",sync,true)}
+ },[])
  const {data}=useSession();
  const shown=groups.map(([name,icon,items])=>({name,icon,items:items.filter(([label,path])=>q.toLowerCase().trim().split(/\s+/).every(w=>(name+" "+label+" "+path+" "+(aliases[path]||"")).toLowerCase().includes(w)))})).filter(g=>g.items.length);
  return <section className="kv-dir">
@@ -57,9 +65,11 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
  <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
  <a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
- <label><Search size={19}/><input type="search" placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)}/></label>
+ <label><Search size={19}/><input type="search" placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
+  if(e.key==="Enter"&&!e.nativeEvent.isComposing&&shown.length===1&&shown[0].items.length===1)location.assign(shown[0].items[0][1])
+ }}/>{q&&<button type="button" onClick={()=>search("")}>Clear</button>}</label>
  <small role="status">{shown.reduce((n,g)=>n+g.items.length,0)} services</small><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20}/>{name}</h2>
- {items.map(([title,path])=><a key={path} href={path}>{title}<ArrowUpRight size={15}/></a>)}</section>)}</div>
+ {items.map(([title,path])=><a key={path} aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path}>{title}<ArrowUpRight size={15}/></a>)}</section>)}</div>
  {!shown.length&&<p>No services match. <button onClick={()=>search("")}>Clear search</button></p>}
  </section>
 }

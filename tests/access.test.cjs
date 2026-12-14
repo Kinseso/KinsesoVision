@@ -105,6 +105,29 @@ test("Staff login requires a fresh code and expires the elevated session",async(
  const jwt=api.authOptions.callbacks.jwt
  const token=await jwt({user,token:{sub:id}})
  assert.ok(await jwt({token}))
+ const role=async()=> (await api.authOptions.callbacks.session({token,session:{user:{}}})).user
+ assert.equal((await role()).adminVerified,false)
+ env.KINSESO_ADMIN_REFS=ref
+ assert.equal((await role()).adminVerified,true)
  now+=1800000
+ assert.equal((await role()).adminVerified,false)
  assert.equal(await jwt({token}),null)
+})
+test("Support refuses stale resolutions and staff replies from customer sessions",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/api/v1/support/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ const api={},secret="demo",id="operator",crypto=require("node:crypto")
+ const ref=crypto.createHmac("sha256",secret).update("support:user:"+id).digest("hex").slice(0,32)
+ const env={SUPPORT_STAFF_IDS:ref}
+ const prior={id:"ticket",messages:[{staff:false,time:20,text:"please help"}]}
+ let writes=0
+ const tx={$executeRaw:async sql=>{if(sql[0].includes("UPDATE"))writes++},$queryRaw:async()=>[prior]}
+ const mocks={"next-auth":{getServerSession:async()=>({user:{id,staffVerified:true}})},"@/app/lib/auth":{authOptions:{secret}},"@/lib/prisma":{prisma:{$transaction:f=>f(tx)}},"@/app/support/answers":{sensitive:()=>false}}
+ new Function("exports","require","process",code)(api,k=>mocks[k]||require(k),{env})
+ const reply=lastTime=>api.POST({method:"POST",url:"https://example.org/api/v1/support",headers:new Headers({origin:"https://example.org","content-type":"application/json"}),cookies:new Map(),nextUrl:new URL("https://example.org"),json:async()=>({text:"We can help",nonce:crypto.randomUUID(),id:"ticket",close:true,lastTime})})
+ assert.equal((await reply(10)).status,409)
+ assert.equal(writes,0)
+ assert.equal((await reply(20)).status,200)
+ env.SUPPORT_STAFF_IDS=""
+ assert.equal((await reply(20)).status,403)
+ assert.equal(writes,1)
 })

@@ -34,6 +34,7 @@ async function handle(req:NextRequest){
  if(post&&Number(req.headers.get("content-length"))>8000)return fail("Message too long.",413)
  const action=post?await req.json().catch(()=>null):null
  if(post&&(!action||typeof action.text!=="string"||!action.text.trim()||action.text.length>800||sensitive(action.text)||!/^[-a-f0-9]{36}$/.test(action.nonce)))return fail("Send 1–800 characters without passwords, email addresses, card details or codes.",400)
+ if(post&&!staff&&action.id)return fail("Staff session ended.",403)
  const base={staff,ref,ready,signedIn:!!uid}
  if(!post&&!valid&&!uid)return NextResponse.json({...base,tickets:[]})
  try{
@@ -47,6 +48,7 @@ async function handle(req:NextRequest){
     const time=Date.now()
     const messages=prior?.messages||[]
     if(!messages.some(m=>m.nonce===action.nonce&&m.staff===staff)){
+     if(staff&&action.lastTime!==undefined&&messages.at(-1)?.time!==action.lastTime)return fail("A new message arrived. Refresh and read it before replying.",409)
      if(messages.filter(m=>m.staff===staff&&time-m.time<60000).length>=10)return fail("Please wait a minute before sending more.",429)
      messages.push({text:action.text.trim(),staff,time,nonce:action.nonce})
      const body=JSON.stringify(messages.slice(-100))

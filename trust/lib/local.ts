@@ -13,7 +13,23 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
  await q("CREATE TABLE IF NOT EXISTS local_customers(id TEXT PRIMARY KEY, customer TEXT UNIQUE)").run()
  const stripe=!!e.STRIPE_KEY?.startsWith("sk_test_")&&!!e.STRIPE_SECRET
  const staff=user?await q("SELECT area,name FROM local_staff WHERE id=?",user).first<Row>():null
- const approved=!!staff&&!!e.LOCAL_COURIERS?.split(",").map(x=>x.trim()).includes(user)
+ await q("CREATE TABLE IF NOT EXISTS local_reviews(seq INTEGER PRIMARY KEY, id TEXT, area TEXT, name TEXT, active INTEGER, reviewer TEXT, updated INTEGER)").run()
+ await q("CREATE INDEX IF NOT EXISTS review_by_person ON local_reviews(id,seq)").run()
+ const allowed=(id:string)=>!!e.LOCAL_COURIERS?.split(",").some(x=>x.trim()===id)
+ const latest=(id:string)=>q("SELECT * FROM local_reviews WHERE id=? ORDER BY seq DESC LIMIT 1",id).first<Row>()
+ const decision=staff?await latest(user):null
+ const approved=!!staff&&(decision?decision.active===1:allowed(user))
+ if(action==="review"){
+  if(Object.keys(data).length){
+   const input=z.object({id:z.string().min(1),area,name:text,seq:z.number().int(),approve:z.boolean()}).parse(data)
+   if(input.id===user)deny(403,"A different administrator must review your profile")
+   const profile=await q("SELECT * FROM local_staff WHERE id=?",input.id).first<Row>()
+   if(!profile||profile.area!==input.area||profile.name!==input.name||((await latest(input.id))?.seq??0)!==input.seq)deny(409,"Profile changed. Refresh before reviewing.")
+   await q("INSERT INTO local_reviews(id,area,name,active,reviewer,updated) VALUES(?,?,?,?,?,?)",input.id,input.area,input.name,Number(input.approve),user,Date.now()).run()
+  }
+  const rows=(await q("SELECT s.*,r.seq,r.active,r.updated FROM local_staff s LEFT JOIN local_reviews r ON r.seq=(SELECT MAX(seq) FROM local_reviews WHERE id=s.id) ORDER BY s.area,s.name").all<Row>()).results
+  return rows.map(r=>({id:r.id,name:r.name,area:r.area,seq:r.seq??0,updated:r.updated,self:r.id===user,status:r.active===0?"Suspended":(r.active===1||(!r.seq&&allowed(r.id)))?"Approved":"Pending"}))
+ }
  const now=Date.now()
  if(action==="list"){
   const jobs=(await q("SELECT * FROM local_jobs WHERE owner=? OR courier=? ORDER BY created DESC LIMIT 60",user,user).all<Row>()).results.map(row=>{
@@ -29,6 +45,9 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
  }
  if(action==="register"){
   const name=text.max(40).parse(data.name),zone=area.parse(data.zone)
+  if(staff&&(decision||!allowed(user))&&(staff.area!==zone||staff.name!==name)){
+   await q("INSERT INTO local_reviews(id,area,name,active,reviewer,updated) VALUES(?,?,?,?,?,?)",user,zone,name,decision?.active===0?0:2,user,now).run()
+  }
   await q("INSERT INTO local_staff VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,area=excluded.area",user,zone,name).run()
   return true
  }
@@ -64,7 +83,7 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
   return false
  }
  if(action==="accept"){
-  if(!staff||staff.area!==job!.area||mine||(!approved&&data.invite!==b.invite))deny(403,"Register for this area and check your invitation")
+  if(decision?.active===0||!staff||staff.area!==job!.area||mine||(!approved&&data.invite!==b.invite))deny(403,"Register for this area and check your invitation")
   if(state!=="Open")deny(409,"Already taken or cancelled")
   return change(b.kind==="Shopping"?"Accepted":"Quoted",{name:staff.name,total:b.kind==="Pickup"?b.fee:null},user)
  }

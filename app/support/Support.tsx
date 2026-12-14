@@ -43,7 +43,7 @@ function Panel({close,request}:{close:()=>void;request:string}){
   if(send){pending.current=true;lock(true);say("");nonce.current||=crypto.randomUUID()}
   const n=++seq.current
   try{
-   const r=await fetch("/api/v1/support?offset="+offset,{cache:"no-store",signal:AbortSignal.timeout(9000),...(send?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:draft,id:selected,nonce:nonce.current,close:resolve})}:{})})
+   const r=await fetch("/api/v1/support?offset="+offset,{cache:"no-store",signal:AbortSignal.timeout(9000),...(send?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:draft,id:selected,nonce:nonce.current,close:resolve,lastTime:desk?.staff?ticket?.messages.at(-1)?.time:undefined})}:{})})
    const result=await r.json()
    if(n!==seq.current)return
    if(!r.ok){if(r.status===403||r.status===401)load(undefined);say(result.error||"Inbox unavailable.");return}

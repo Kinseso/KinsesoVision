@@ -16,7 +16,7 @@ async function route(req:Request){
  const headers=new Headers(req.headers)
  headers.set("oai-authenticated-user-id",id)
  headers.delete("x-worker-key")
- try{return await preview(new Request(req.url,{headers,method:req.method,body:req.method==="GET"?undefined:await req.arrayBuffer()}))}
+ try{return await preview(new Request(req.url,{headers,method:req.method,body:req.method==="GET"?undefined:await req.arrayBuffer()}),(session?.user as {adminVerified?:boolean})?.adminVerified===true?id:undefined)}
  catch{return fail("Preview storage unavailable. Check database and preview capacity.",503)}
 }
 export {route as GET,route as POST,route as DELETE,route as PUT,route as PATCH}

@@ -142,7 +142,7 @@ test("Every shopping category renders matching items and comparison controls",()
 })
 test("Old menu searches point to their merged destinations",()=>{
  let query=""
- const {Directory}=load("app/Directory.tsx",{react:{useState:()=>[query,()=>{}]},"next-auth/react":{useSession:()=>({})}})
+ const {Directory}=load("app/Directory.tsx",{react:{...React,useState:()=>[query,()=>{}]},"next-auth/react":{useSession:()=>({})}})
  for(const [name,url] of [["Community chat","/trust/creators?view=friends"],["Reports","/report"],["Creator tools","/trust/creators?view=design"],["Dating profiles","/match"]]){
   query=name
   assert.ok(renderToStaticMarkup(React.createElement(Directory,{compact:true})).includes('href="'+url+'"'),name)

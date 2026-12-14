@@ -118,7 +118,12 @@ export const authOptions: AuthOptions = {
       }
       return token
     },
-    async session({session,token}) { if(session.user && token.sub) Object.assign(session.user,{id:token.sub,staffVerified:!!token.staffStamp&&Number(token.staffUntil)>Date.now()}); return session } },
+    async session({session,token}) { if(session.user && token.sub){
+      const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?staffKey(token.sub):null
+      const staffVerified=!!staff&&token.staffStamp===version(staff.ref+staff.key)
+      const adminVerified=staffVerified&&!!staff&&!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===staff.ref)
+      Object.assign(session.user,{id:token.sub,staffVerified,adminVerified})
+    } return session } },
   secret: process.env.VERCEL_ENV==="preview" ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 
 }

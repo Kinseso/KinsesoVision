@@ -8,7 +8,7 @@ import {handle,sharedBytes,clipBytes} from "./lib/api"
 
 // Small, isolated preview only. Serialize the pilot's SQLite metadata inside a
 // PostgreSQL transaction so concurrent requests cannot overwrite one another.
-export async function preview(r:Request){
+export async function preview(r:Request,admin?:string){
  return prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(81233991)`
   await tx.$executeRaw`CREATE TABLE IF NOT EXISTS "TrustPilot" (key text PRIMARY KEY, bytes bytea NOT NULL, created timestamptz NOT NULL DEFAULT now())`
@@ -58,7 +58,7 @@ export async function preview(r:Request){
      return {body,size:body.length,uploaded:row.created,arrayBuffer:async()=>body.buffer}
     }
    }
-   const response=await handle(r,{DB,BUCKET,availableBytes,
+   const response=await handle(r,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
       LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})

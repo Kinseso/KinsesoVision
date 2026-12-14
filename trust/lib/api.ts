@@ -945,6 +945,10 @@ export async function handle(r: Request, e: Env) {
       );
     if (k === "admin") {
       if (!e.ADMIN_ID || t !== e.ADMIN_ID) fail(403, "Administrator only");
+      if(id==="operations"&&(get||post)){
+        const review=await localJobs(q,e,t,"review",post?data:{},url.origin)
+        return json({review,capacity:sharedBytes,available:await e.availableBytes?.()})
+      }
       return json(
         (
           await q(

@@ -1152,3 +1152,24 @@ test("Shopping help escalates delivery issues and filters private invitations",a
  assert.ok(sensitive("handover code: 1234abcd"))
  assert.equal(sensitive("Shopping Call request ab12cd34 — I need help with delivery"),false)
 })
+test("Courier reviews require an administrator and current profile",async()=>{
+ const staff="operator",id="driver2"
+ const review=body=>call("admin/operations",body,staff)
+ await call("admin/operations",undefined,staff,403)
+ env.ADMIN_ID=staff
+ try{
+  for(const user of [staff,id])await call("local/register",{name:"Sam",zone:"BD7"},user)
+  const input={id,name:"Sam",area:"BD7",seq:0,approve:true}
+  await call("admin/operations",input,id,403)
+  await call("admin/operations",{...input,id:staff},staff,403)
+  const row=(await review(input)).review.find(r=>r.id===id)
+  assert.equal(row.status,"Approved")
+  assert.equal((await call("local",undefined,id)).approved,true)
+  await call("admin/operations",input,staff,409)
+  await call("local/register",{name:"Samuel",zone:"BD7"},id)
+  assert.equal((await call("local",undefined,id)).approved,false)
+  const pending=(await review()).review.find(r=>r.id===id)
+  await review({...pending,approve:false})
+  assert.equal((await review()).review.find(r=>r.id===id).status,"Suspended")
+ }finally{delete env.ADMIN_ID}
+})
