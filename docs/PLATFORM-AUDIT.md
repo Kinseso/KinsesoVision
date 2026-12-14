@@ -42,3 +42,14 @@ For each cohort measure paid conversion, monthly retention and cost per retained
 ## Operational and governance gates
 
 Map controls to OWASP ASVS and the API Security Top 10. Check server-side object access, safe defaults, session expiry, input budgets, dependency hygiene, output encoding and privilege boundaries. Inventory processor agreements, data residency, lawful bases, retention periods, child safety, transfer mechanisms and incident obligations for each market. Test backups in an isolated environment against documented recovery objectives. Seek independent accessibility and data protection review. Consider ISO 27001 or SOC 2 only after operating controls have evidence and customer demand justifies assurance cost. No certification, clinical approval or global legal compliance is asserted.
+
+## Beta 5 · Explore and planning tools
+
+|Area|New scope|Commercial position and next checks|
+|---|---|---|
+|Health and Roadmap|Edit and filter entries, export only visible entries, print summaries and remove drafts. Mean sleep uses the number of entries, including zero-hour entries.|Free, in-memory tools for fictional examples. No clinical interpretation, NHS integration, shared project ownership or durable history. Keep the healthcare pilot separate pending privacy and clinical review. Test downloads with regional spreadsheet settings.|
+|Map and Browser|Reorder up to three intermediate stops and download a route list. Separate app and article searches, exact phrases and optional Google links.|No paid map API, location collection or server search. A user opening an external link shares the selected query or itinerary. Check mobile map handoff on actual devices before claiming navigation support.|
+|Food, Beauty, Salon, Fashion and Marketplace|Use sample catalogue choices across categories to total a guest plan in integer pence, compare an optional spending limit and download an estimate. Sign-in is still required for saved items and trial checkout.|Free sample planner only. No real stock, allergen validation, appointments, payments, seller fulfilment or contractual quotes. Validate merchant onboarding, cancellation, tax, refunds and liability before commerce.|
+|Directory and Test Centre|Additional search terms and revised manual checks for the new workflows.|Keep search local. Recheck keyboard use, reduced motion and screen-reader announcements before making accessibility conformance claims.|
+
+No new supplier fees, database schema, persistent guest storage or provider calls are required. Hosting, transfer and support costs remain unmeasured. Downloads may contain sensitive entries in plain text. Use test data only.
