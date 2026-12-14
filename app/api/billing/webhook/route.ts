@@ -24,7 +24,11 @@ export async function POST(req:Request){
  const item=sub.items?.data?.[0]
  const plan=Object.entries(cfg.prices).find(([,price])=>price===item?.price?.id)?.[0]
  if(!plan||sub.items?.data?.length!==1)return NextResponse.json({received:true})
- const end=sub.status==="trialing"?sub.trial_end:sub.current_period_end
+ // Stripe moved period boundaries to subscription items in 2025-03-31.basil.
+ const end=sub.status==="trialing"?sub.trial_end:(item.current_period_end??sub.current_period_end)
+ if(["active","trialing"].includes(sub.status)&&(!Number.isSafeInteger(end)||end<=0)){
+  return new Response("Missing subscription period",{status:503})
+ }
  await prisma.$transaction(async tx=>{
  const account=await tx.billingAccount.findUnique({where:{stripeCustomerId:customer}})
  if(!account)return
