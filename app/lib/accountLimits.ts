@@ -6,6 +6,15 @@ const limits:Record<Scope,[number,number]>={
  login:[10,90],signup:[5,25],mail:[5,30],link:[8,35]
 }
 type HeadersLike=Headers|Record<string,string|string[]|undefined>|undefined
+// Retry only a connection failure. Never replay a completed write or a timeout with an unknown outcome.
+export async function onConnectionFailure<T>(run:()=>Promise<T>):Promise<T>{
+ try{return await run()}catch(e){
+  const err=e as {code?:string,errorCode?:string}
+  if(err?.code!=="P1001"&&err?.errorCode!=="P1001")throw e
+  await new Promise(resolve=>setTimeout(resolve,500))
+  return run()
+ }
+}
 // Keep counters across serverless instances. Store opaque identifiers only.
 export async function allowAttempt(scope:Scope,identity:string,headers:HeadersLike,reportFailure=false){
  const secret=process.env.VERCEL_ENV==="preview"?process.env.TRUST_PREVIEW_SECRET:process.env.NEXTAUTH_SECRET
@@ -15,7 +24,7 @@ export async function allowAttempt(scope:Scope,identity:string,headers:HeadersLi
  const [perUser,perNetwork]=limits[scope]
  const digest=(value:string)=>createHmac("sha256",secret).update(scope+":"+value).digest("hex")
  try{
-  return await prisma.$transaction(async tx=>{
+  return await onConnectionFailure(()=>prisma.$transaction(async tx=>{
    await tx.$executeRaw`CREATE TABLE IF NOT EXISTS "AccountLimits" (bucket text PRIMARY KEY, attempts integer NOT NULL, expires timestamptz NOT NULL)`
    await tx.$executeRaw`DELETE FROM "AccountLimits" WHERE expires<now()-interval '1 day'`
    async function take(key:string,maximum:number){
@@ -30,7 +39,7 @@ export async function allowAttempt(scope:Scope,identity:string,headers:HeadersLi
    }
    if(address&&!await take("network:"+address,perNetwork))return false
    return take("user:"+identity.trim().toLowerCase(),perUser)
-  })
+  }))
  }catch{
   console.error("Account limiter unavailable",scope)
   if(reportFailure)throw Error("LoginUnavailable")

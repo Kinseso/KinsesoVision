@@ -36,6 +36,12 @@ test("Account counters normalise emails, isolate operations, limit repeated atte
  }}
  const prisma={$transaction:fn=>fn(tx)}
  new Function("exports","require","process",source)(api,k=>k==="@/lib/prisma"?{prisma}:require(k),{env:{NEXTAUTH_SECRET:"test"}})
+ let tries=0
+ assert.equal(await api.onConnectionFailure(async()=>{if(++tries===1)throw {errorCode:"P1001"};return "ready"}),"ready")
+ assert.equal(tries,2)
+ tries=0
+ await assert.rejects(api.onConnectionFailure(async()=>{tries++;throw Error("unknown outcome")}))
+ assert.equal(tries,1)
  const headers={"x-vercel-forwarded-for":"192.0.2.1"}
  for(let i=0;i<10;i++)assert.equal(await api.allowAttempt("login","example@sample.invalid",headers),true)
  assert.equal(await api.allowAttempt("login"," EXAMPLE@sample.invalid ",headers),false)
