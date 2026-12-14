@@ -49,9 +49,9 @@ export default function Overview(){
  ].map(([label,n,detail])=><div key={label} className={box}><p className="text-sm">{label}</p><strong className="block my-2 text-3xl text-teal-200">{n}</strong><small className="text-slate-300">{detail}</small></div>)}</div>
  <section className={box}>
  <h2 className="text-xl font-bold">{summary.sandbox?"Sandbox subscriptions":"Subscriptions"}</h2>
- {summary.subscriptions?<><p className="text-2xl text-teal-200 my-2">{amount("GBP",String(summary.subscriptions.monthlyPence))} estimated monthly revenue</p>
+ {summary.subscriptions?<>
  <p>{summary.subscriptions.active} active · {summary.subscriptions.trialing} on trial · {summary.subscriptions.pastDue} past due · {summary.subscriptions.canceled} canceled</p>
- <small>List prices for active subscriptions with unexpired access. Excludes trials, discounts, taxes, fees and refunds. Actual receipts may differ.</small></>:<p>Subscription data unavailable.</p>}
+ <small>See Revenue and service usage for recurring estimates and reconciled invoices.</small></>:<p>Subscription data unavailable.</p>}
  </section>
  <div className="grid md:grid-cols-2 gap-3">
  <section className={box}><h2 className="text-xl font-bold mb-3">Payments</h2>

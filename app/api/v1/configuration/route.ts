@@ -32,10 +32,10 @@ async function control(req:Request){
  try{settings=validate(source,live)}catch{return reply({error:"Check the settings, limits and permitted values."},400)}
  const reason=body.reason
  if(typeof reason!=="string"||reason.trim().length<5||reason.length>200||/(?:sk_|whsec_|postgresql:|password|bearer )/i.test(raw))return reply({error:"Enter a short reason without credentials."},400)
- const expires=body.expires??Date.now()+120000
+ const expires=body.token?body.expires:Date.now()+120000
  const signature=createHmac("sha256",String(authOptions.secret)).update(JSON.stringify(["configuration",actor,live,before.revision,settings,reason,restore,expires])).digest()
  if(!body.token)return reply({token:signature.toString("hex"),expires,settings})
- if(!Number.isSafeInteger(expires)||expires<Date.now()||!/^([a-f0-9]{64})$/.test(body.token)||!timingSafeEqual(signature,Buffer.from(body.token,"hex"))||body.confirm!==`APPLY ${before.revision+1}`)return reply({error:"Review and confirm again."},403)
+ if(!Number.isSafeInteger(expires)||expires<=Date.now()||expires>Date.now()+120000||!/^([a-f0-9]{64})$/.test(body.token)||!timingSafeEqual(signature,Buffer.from(body.token,"hex"))||body.confirm!==`APPLY ${before.revision+1}`)return reply({error:"Review and confirm again."},403)
  const prices=await syncPrices(before,settings)
  const revision=before.revision+1
  await prisma.$transaction(async tx=>{

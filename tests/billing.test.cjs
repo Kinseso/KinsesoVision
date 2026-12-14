@@ -16,9 +16,10 @@ function load(path,dependencies){
 test("signed subscription lifecycle supports legacy and item period ends",async()=>{
  const secret=randomUUID()
  const seen=new Set()
+ let locked=false
  const account={userId:"local",stripeCustomerId:"cus_test"}
  const db={
-  $queryRaw:async()=>[],$executeRaw:async()=>1,
+  $queryRaw:async(sql,id)=>{if(sql[0].includes("81233994")&&id==="sub_test")locked=true;return []},$executeRaw:async()=>1,
   billingAccount:{
    findUnique:async({where})=>where.stripeCustomerId===account.stripeCustomerId?account:null,
    update:async({data})=>Object.assign(account,data)
@@ -28,7 +29,7 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
    seen.add(id)
    return {count:1}
   }},
-  $transaction:fn=>fn(db)
+  $transaction:fn=>{locked=false;return fn(db)}
  }
  const item={price:{id:"price_test"}}
  const start=Math.floor(Date.now()/1000)
@@ -40,7 +41,7 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
   "@/app/lib/stripe-signature":require("../app/lib/stripe-signature.ts"),
   "@/app/lib/stripe-billing":{
    stripeConfig:()=>({secret,isLive:false,prices:{essential:"price_test"}}),
-   stripeRequest:async()=>sub
+   stripeRequest:async()=>{assert.ok(locked);return sub}
   }
  }
  const {POST}=load("app/api/billing/webhook/route.ts",deps)
@@ -74,7 +75,10 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  sub.status="canceled"
  assert.equal(await deliver("cancel"),200)
  assert.equal(hasPaidAccess(account),false)
- assert.equal(seen.size,4)
+ sub.status="active"
+ assert.equal(await deliver("late"),200)
+ assert.equal(account.status,"canceled")
+ assert.equal(seen.size,5)
 })
 
 test("subscription estimates exclude expired, trial, past due and unknown plans",()=>{

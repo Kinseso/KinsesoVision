@@ -1,0 +1,100 @@
+"""Run after npm run build with a disposable local PostgreSQL cluster.
+Needs a loopback-only qa role with CREATEDB on port 55437 and Playwright.
+Each run creates a new randomly named fixture DB. Dispose of the cluster after QA.
+"""
+import json,os,secrets,subprocess,hmac,hashlib,time,base64,struct
+from playwright.sync_api import sync_playwright
+url="http://localhost:3456"
+env=dict(PATH=os.environ["PATH"],HOME=os.environ["HOME"],VERCEL_ENV='preview',VERCEL_GIT_COMMIT_REF='trustcloud-development',KINSESO_BILLING_MODE='test',KINSESO_BILLING_SANDBOX='true',KINSESO_BILLING_ORIGIN=url,NEXTAUTH_URL=url,TRUST_PREVIEW_SECRET=secrets.token_hex(36),DATABASE_URL="postgresql://"+"qa"+"@127.0.0.1:55437/qa_"+secrets.token_hex(12))
+if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
+ raise SystemExit("Requires an explicitly disposable local cluster")
+def prisma(*args):
+ subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+prisma("push","--skip-generate")
+for migration in ["configuration","creative-storage"]:
+ prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
+uid=secrets.token_hex(12)
+ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
+key=secrets.token_bytes(20)
+env.update(SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
+pw=secrets.token_hex(16)
+env.update(QA_PASSWORD=pw,QA_ID=uid)
+seed='''const db=new (require("@prisma/client").PrismaClient)()
+const id=process.env.QA_ID
+;(async()=>{for(let prefix of ['admin','free','paid'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
+await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',status:'active',stripeSubscriptionId:'sub_'+id,accessUntil:new Date(Date.now()+86400000)}})})().finally(()=>db.$disconnect())'''
+subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+del env['QA_PASSWORD']
+subprocess.run(['node','tests/local-creative.cjs'],env=env,check=True)
+server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p','3456'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
+try:
+ time.sleep(3)
+ with sync_playwright() as p:
+  b=p.chromium.launch(executable_path='/usr/bin/chromium',)
+  def login(who):
+   ctx=b.new_context(viewport={'width':390,'height':844})
+   req=ctx.request
+   csrf=req.get(url+'/api/auth/csrf').json()['csrfToken']
+   mac=hmac.digest(key,struct.pack('>Q',int(time.time()/30)),'sha1')
+   k=mac[-1]&15
+   otp=str((int.from_bytes(mac[k:k+4],'big')&0x7fffffff)%1000000).zfill(6)
+   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,otp=otp if who=='admin' else '',csrfToken=csrf,json='true'))
+   assert req.get(url+'/api/auth/session').json().get('user',{}).get('email')==who+uid+'@example.invalid',who
+   return ctx
+  def post(ctx,route,data,origin=url):
+   return ctx.request.post(url+'/api/v1/'+route,headers={'origin':origin},data=data)
+  def get(ctx,route):
+   return ctx.request.get(url+'/api/v1/'+route)
+  free=login('free')
+  assert get(free,'configuration').status==403
+  assert post(free,'devices',{'label':'one'}).status==409
+  assert get(free,'creators').status==200
+  assert get(free,'evidence').status==200
+  assert post(free,'settings',{'delete':True}).status==200
+  print('Free user social, evidence and privacy available. Device and admin requests denied.')
+  paid=login('paid')
+  assert get(paid,'account').json()['data']['limits']['cameras']==3
+  for n in range(4):
+   r=post(paid,'devices',{'label':'cam'+str(n)})
+   assert r.status==(200 if n<3 else 409),r.status
+  assert post(paid,'creative',{'idea':'test','format':'Script','caption':'preview'}).status==200
+  assert get(free,'creative').json()['data']['draft'] is None
+  assert post(paid,'creative-jobs',{}).status==503
+  assert get(paid,'company').status==200
+  print('Professional camera limit, creative isolation, spending gate and analytics passed.')
+  admin=login('admin')
+  config=get(admin,'configuration')
+  assert config.status==200,config.status
+  base=config.json()
+  assert post(admin,'configuration',{},'https://example.invalid').status==403
+  data=dict(expires=4102444800000,revision=base['revision'],reason='Local QA change',settings=base['settings'])
+  data['settings']['plans']['professional']['cameras']=2
+  review=post(admin,'configuration',data)
+  assert review.status==200,review.status
+  assert review.json()["expires"]<=int(time.time()*1000)+120000
+  data.update(review.json())
+  assert post(admin,'configuration',data).status==403
+  data['confirm']='APPLY '+str(base['revision']+1)
+  assert post(admin,'configuration',data).status==200
+  assert post(admin,'configuration',data).status==409
+  assert get(paid,'account').json()['data']['limits']['cameras']==2
+  assert len(get(paid,'devices').json()['data'])==3
+  rollback=dict(restore=base['revision'],revision=base['revision']+1,reason='Rollback QA limits')
+  rollback.update(post(admin,'configuration',rollback).json())
+  rollback['confirm']='APPLY '+str(base['revision']+2)
+  assert post(admin,'configuration',rollback).status==200
+  assert get(paid,'account').json()['data']['limits']['cameras']==3
+  assert get(admin,'insights').status==200
+  print('Admin MFA, origin, double confirmation, revision conflict, downgrade preservation and rollback passed.')
+  page=admin.new_page()
+  for path in ['/admin','/pricing','/trust/app/billing']:
+   assert page.goto(url+path).status==200
+   if path=='/admin':
+    page.get_by_text('Business configuration',exact=False).first.click()
+    page.get_by_text('Billing, access and notifications').wait_for(timeout=12000)
+   assert page.evaluate('document.documentElement.scrollWidth-innerWidth')==0,path
+   print(path,'mobile layout passed')
+  b.close()
+finally:
+ server.terminate()
+ server.wait(timeout=10)
