@@ -2,6 +2,7 @@ import {localJobs} from "./local.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
+import {previewRequest,previewFor} from "./arrival-sandbox.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
@@ -1395,6 +1396,9 @@ export async function handle(r: Request, e: Env) {
     }
     if (k === "arrival-id") {
       if (get && id === "profile") return json(await read("arrival", "me"));
+      if (m==="PUT"&&id==="profile")z.object({name:str}).strict().parse(data)
+      if(post&&id==="consents")z.object({recipient:str,attributes:z.array(z.string()).optional(),hours:z.number().optional()}).strict().parse(data)
+      if(post&&(id==="documents"||id==="verification"))z.object({}).strict().parse(data)
       if (m === "PUT" && id === "profile")
         return json(
           await put("arrival", "me", {
@@ -1440,6 +1444,13 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "gateway") {
+      if(post&&id==="partner-preview"){
+        const input=previewRequest.parse(data)
+        const grant=await need("consents",input.consent)
+        const summary=previewFor(grant,input.recipient,Date.now())
+        if(!summary)fail(403,"Active consent for the selected recipient is required.")
+        return json(summary)
+      }
       if (get) return json(await list(id === "tasks" ? "tasks" : "referrals"));
       if (id === "tasks" && m === "PATCH")
         return json(
@@ -1448,6 +1459,7 @@ export async function handle(r: Request, e: Env) {
           }),
         );
       if (post && id === "referrals") {
+        z.object({consent:uuid}).strict().parse(data)
         const g = await need("consents", uuid.parse(data.consent));
         if (g.withdrawn || g.expires <= now)
           fail(403, "Consent expired or withdrawn");

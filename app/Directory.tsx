@@ -4,11 +4,11 @@ import {useSession} from "next-auth/react";
 import {ArrowUpRight,Search,LayoutGrid,Shield,Users,Wallet,Compass,Briefcase,Info} from "lucide-react";
 export const groups = [
   ["TrustCloud",Shield,[
-    ["Dashboard","/trust/app/dashboard"],["Devices","/trust/app/devices"],["SecureStream • record & trip GPS","/trust/app/live"],["Cloud & evidence vault","/trust/app/evidence"],["KSEE • incidents","/trust/app/incidents"],["ArrivalID","/trust/app/arrival-id"],["Gateway","/trust/app/gateway"],["Settings & alerts","/trust/app/settings"]]],
+    ["Dashboard","/trust/app/dashboard"],["Devices","/trust/app/devices"],["SecureStream • record & trip GPS","/trust/app/live"],["Cloud & evidence vault","/trust/app/evidence"],["KSEE • incidents","/trust/app/incidents"],["ArrivalID","/trust/app/arrival-id"],["ArrivalID • partner preview","/arrival-partners"],["Gateway","/trust/app/gateway"],["Settings & alerts","/trust/app/settings"]]],
   ["Social & creators",Users,[
     ["Social Hub","/trust/creators"],["AI Creative Pilot","/studio/local"],["Friends & messages","/trust/creators?view=friends"],["Creator design studio","/trust/creators?view=design"],["Calls & broadcasts","/trust/creators?view=live"],["My profile","/profile"],["Saved posts","/trust/creators?view=saved"],["Blog & video guides","/blog"],["Kinseso Dating","/dating"],["Discover profiles","/match"]]],
   ["Money & campaigns",Wallet,[
-    ["Crypto terminal","/crypto"],["Payments & billing","/payments"],["My earnings","/trust/creators?view=earnings"],["Advertise","/trust/creators?view=advertise"],["Orders","/orders"],["Pricing","/trust/pricing"],["Subscription plans","/pricing"]]],
+    ["Crypto terminal","/crypto"],["Kinseso Token • concept","/kinseso-token"],["Payments & billing","/payments"],["My earnings","/trust/creators?view=earnings"],["Advertise","/trust/creators?view=advertise"],["Orders","/orders"],["Pricing","/trust/pricing"],["Subscription plans","/pricing"]]],
   ["Explore",Compass,[
     ["Health • wellbeing journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
@@ -29,7 +29,7 @@ export const aliases:Record<string,string>={
  "/food":"meal planner budget menu dining",
  "/beauty":"consultation styling budget",
  "/salon":"barber grooming haircut budget",
- "/fashion":"fashion tech clothing outfit budget",
+ "/fashion":"fashion tech clothing outfit budget jacket tote size colour look",
  "/blog":"discover articles news guides",
  "/map":"navigation directions driving walking cycling transit public transport multi stop itinerary",
  "/match":"dating matches sample matches dating profiles",
@@ -49,8 +49,10 @@ export const aliases:Record<string,string>={
  "/payments":"pay subscription card invoice stripe",
  "/trust/creators?view=live":"voice video streaming broadcast",
  "/trust/creators?view=design":"creative studio media creator tools editor photo video",
- "/crypto":"wallet exchange paper trading bots",
- "/marketplace":"shopping shop basket seller budget estimate",
+ "/crypto":"wallet exchange paper trading bots investment simulator bitcoin ethereum",
+ "/kinseso-token":"demo loyalty points rewards badge",
+ "/arrival-partners":"airline airport seaport travel partner integration sandbox",
+ "/marketplace":"shopping shop basket seller budget estimate crypto payments goods services",
  "/trust/app/incidents":"reports claims evidence"
 }
 export function Directory({compact=false,art}:{compact?:boolean,art?:React.ReactNode}){

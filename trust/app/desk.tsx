@@ -1,4 +1,5 @@
 "use client";
+import {organisations} from "../lib/arrival-sandbox"
 import SocialLink from "./social-link";
 import { useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
@@ -703,6 +704,8 @@ export default function Desk({ page: p }: { page: string }) {
               )}
               {p === "arrival-id" && (
                 <section className="panel">
+                  <a className="link" href="/arrival-partners">Airline, airport and seaport partner preview</a>
+                  <p>Do not enter financial, passport or banking information. This cannot grant entry or check you in.</p>
                   <h3>Identity sandbox • {d.profile?.status || "Optional"}</h3>
                   <p>
                     Use an invented alias only. No external verification or real
@@ -762,7 +765,7 @@ export default function Desk({ page: p }: { page: string }) {
                       >
                         <label>
                           Demo partner name
-                          <input name="recipient" required />
+                          <input name="recipient" list="demo-partners" required /><datalist id="demo-partners"><option value="Demo airline"/><option value="Demo airport"/><option value="Demo seaport"/></datalist>
                         </label>
                         <fieldset>
                           <legend>Fields for the simulated referral</legend>
@@ -830,6 +833,7 @@ export default function Desk({ page: p }: { page: string }) {
               {p === "gateway" && (
                 <section className="panel">
                   <h3>Pre-Arrival Gateway</h3>
+                  <a className="link" href="/arrival-partners">View partner availability and simulated fields</a>
                   <p>
                     Plan your UK arrival. These steps are a rehearsal. There is
                     no booking, bank connection or wallet.
@@ -891,15 +895,15 @@ export default function Desk({ page: p }: { page: string }) {
                   {d.consents
                     .filter((x: any) => !x.withdrawn && x.expires > Date.now())
                     .map((x: any) => (
-                      <button
-                        type="button"
-                        key={x.id}
-                        onClick={() =>
-                          act("gateway/referrals", { consent: x.id })
-                        }
-                      >
-                        Simulate referral to {x.recipient}
-                      </button>
+                      <div className="row" key={x.id}>
+                        <button type="button" onClick={()=>act("gateway/referrals",{consent:x.id})}>Simulate referral to {x.recipient}</button>
+                        {organisations.includes(x.recipient)&&<button type="button" onClick={async()=>{
+                          try{
+                           const result=await api("gateway/partner-preview",{consent:x.id,recipient:x.recipient})
+                           say("Sandbox only · "+result.recipient+" · "+result.fields.join(", ")+" · No transmission or travel approval.")
+                          }catch(error){say(error instanceof Error?error.message:"Preview unavailable")}
+                        }}>Check consent for {x.recipient}</button>}
+                      </div>
                     ))}
                   {d.referrals.map((x: any) => (
                     <p key={x.id}>

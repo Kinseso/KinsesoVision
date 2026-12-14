@@ -1173,3 +1173,19 @@ test("Courier reviews require an administrator and current profile",async()=>{
   assert.equal((await review()).review.find(r=>r.id===id).status,"Suspended")
  }finally{delete env.ADMIN_ID}
 })
+
+test("partner rehearsal isolates recipient and account and cannot claim travel approval",async()=>{
+ const user="traveller",recipient="Demo seaport"
+ await call("arrival-id/profile",{name:"Alias only"},user,200,"PUT")
+ await call("arrival-id/profile",{name:"Alias only",creditScore:100},user,400,"PUT")
+ await call("arrival-id/consents",{recipient,attributes:["bank account"]},user,400)
+ const g=await call("arrival-id/consents",{recipient,hours:1,attributes:["check status"]},user)
+ const payload={recipient,consent:g.id}
+ await call("gateway/partner-preview",payload,"another",404)
+ await call("gateway/partner-preview",{...payload,recipient:"Demo airline"},user,403)
+ await call("gateway/partner-preview",{...payload,bankDetails:"test"},user,400)
+ const response=await call("gateway/partner-preview",payload,user)
+ assert.deepEqual(response,{sandbox:true,recipient,purpose:"Gateway referral",expires:g.expires,fields:["check status"],identityVerified:false,checkIn:false,borderClearance:false,transmission:"none"})
+ await call("arrival-id/consents/"+g.id,undefined,user,200,"DELETE")
+ await call("gateway/partner-preview",payload,user,403)
+})
