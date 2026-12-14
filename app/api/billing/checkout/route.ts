@@ -17,12 +17,18 @@ export async function POST(req:Request){
  if(!Object.hasOwn(cfg.prices,plan))return new Response("Invalid plan",{status:400})
  const userId=user.id
  await prisma.billingAccount.upsert({where:{userId},create:{userId},update:{}})
+ const prior=await prisma.billingAccount.findUniqueOrThrow({where:{userId}})
+ if(prior.checkoutSessionId&&!prior.stripeSubscriptionId&&!prior.trialUsedAt){
+ const old=await stripeRequest("checkout/sessions/"+prior.checkoutSessionId)
+ if(old.status==="expired")await prisma.billingAccount.updateMany({where:{userId,checkoutSessionId:prior.checkoutSessionId,stripeSubscriptionId:null,trialUsedAt:null},data:{checkoutSessionId:null,checkoutReservedAt:null}})
+ else if(old.status==="open"&&typeof old.url==="string"&&new URL(old.url).origin==="https://checkout.stripe.com")return NextResponse.redirect(old.url,303)
+ }
  const reserved=await prisma.billingAccount.updateMany({where:{userId,checkoutReservedAt:null,stripeSubscriptionId:null,trialUsedAt:null},data:{checkoutReservedAt:new Date()}})
  if(!reserved.count)return new Response("Existing subscription or checkout; contact support",{status:409})
  const account=await prisma.billingAccount.findUniqueOrThrow({where:{userId}})
  const customer=account.stripeCustomerId|| (await stripeRequest("customers",new URLSearchParams({"metadata[kinseso_user]":userId}),"kinseso-test-customer-"+userId)).id
  await prisma.billingAccount.update({where:{userId},data:{stripeCustomerId:customer}})
- const checkout=await stripeRequest("checkout/sessions",new URLSearchParams({mode:"subscription",customer,"line_items[0][price]":cfg.prices[plan as keyof typeof cfg.prices],"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"14","subscription_data[trial_settings][end_behavior][missing_payment_method]":"cancel",payment_method_collection:"always",success_url:origin+"/pricing",cancel_url:origin+"/pricing","automatic_tax[enabled]":"false"}),"kinseso-test-checkout-"+userId)
+ const checkout=await stripeRequest("checkout/sessions",new URLSearchParams({mode:"subscription",customer,"line_items[0][price]":cfg.prices[plan as keyof typeof cfg.prices],"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"14","subscription_data[trial_settings][end_behavior][missing_payment_method]":"cancel",payment_method_collection:"always",success_url:origin+"/pricing",cancel_url:origin+"/pricing","automatic_tax[enabled]":"false"}),"kinseso-test-checkout-"+userId+"-"+account.checkoutReservedAt!.getTime())
  await prisma.billingAccount.update({where:{userId},data:{checkoutSessionId:checkout.id}})
  if(typeof checkout.url!=="string"||new URL(checkout.url).origin!=="https://checkout.stripe.com")throw Error("Invalid checkout URL")
  return NextResponse.redirect(checkout.url,303)
