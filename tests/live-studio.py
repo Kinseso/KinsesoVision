@@ -22,8 +22,22 @@ with sync_playwright() as pw:
   e.get_by_role("button",name="Duplicate scene",exact=True).click()
   e.get_by_text('Scene 2 of 4',exact=True).wait_for()
   assert e.get_by_label("Narration script").input_value()=="Sample narration"
+  page.on("dialog",lambda dialog:dialog.accept())
+  e.get_by_role("checkbox").check()
+  e.get_by_text("Encrypted backup & recovery",exact=True).click()
+  phrase=os.urandom(24).hex()
+  e.get_by_label("Backup passphrase").fill(phrase)
+  with page.expect_download() as backup:
+   e.get_by_role("button",name="Download encrypted project").click()
+  data=backup.value.path().read_bytes()
+  assert data.startswith(b"KCP1") and b"Sample narration" not in data
+  e.get_by_label("Narration script").fill("Change before restore")
+  e.get_by_label("Backup passphrase").fill(phrase)
+  e.get_by_label("Open encrypted project").set_input_files(dict(name="sample.kcp",mimeType="application/octet-stream",buffer=data))
+  e.get_by_text("Project restored.",exact=False).wait_for()
+  assert e.get_by_label("Narration script").input_value()=="Sample narration"
   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
   assert not writes,writes
-  print(w,"live duplicate, narration, layout, no writes passed")
+  print(w,"live duplicate, narration, encrypted download and restoration, layout, no writes passed")
   page.close()
  b.close()
