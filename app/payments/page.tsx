@@ -16,6 +16,11 @@ export default async function Payments(){
    {signed&&portal&&<p><a className="underline" rel="noreferrer" href={portal}>Manage existing billing on Stripe ↗</a></p>}
    <p>Never share card details in chat. Withdrawals are unavailable.</p>
   </section>
+  <section className="space-y-3">
+   <h2 className="text-xl font-semibold">Crypto payment practice</h2>
+   <p>Add sample goods or services to your plan or basket. Open the crypto payment simulator to compare fictional BTC and ETH amounts. Real crypto payments are unavailable. Kinseso Token has no monetary value.</p>
+   <a className="underline" href="/marketplace">Browse sample goods and services</a>
+  </section>
   <section className="space-y-3"><h2 className="text-xl font-semibold">Practice services</h2>
    <p>These tools use simulated balances. No money moves.</p>
    <div className="flex flex-wrap gap-5 underline"><a href="/trust/app/billing">Test plans</a><a href="/trust/creators?view=earnings">Test earnings</a><a href="/crypto">Crypto terminal</a></div>

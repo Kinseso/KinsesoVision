@@ -58,6 +58,50 @@ try:
   assert post(free,'settings',{'delete':True}).status==200
   print('Free user social, evidence and privacy available. Device and admin requests denied.')
   paid=login('paid')
+  # Use only synthetic accounts in the disposable cluster.
+  assert get(paid,'arrival-id/profile').ok
+  def put_profile(data):
+   return paid.request.put(url+'/api/v1/arrival-id/profile',headers={'origin':url},data=data)
+  assert put_profile({'name':'Sample','bankDetails':'forbidden'}).status==400
+  assert put_profile({'name':'Sample'}).ok
+  grant=post(paid,'arrival-id/consents',{'recipient':'Demo airline','attributes':['alias'],'hours':1}).json()['data']
+  request={'consent':grant['id'],'recipient':'Demo airline'}
+  assert post(paid,'gateway/partner-preview',request).json()['data']['transmission']=='none'
+  assert post(free,'gateway/partner-preview',request).status in (403,404)
+  assert paid.request.delete(url+'/api/v1/arrival-id/consents/'+grant['id'],headers={'origin':url}).ok
+  assert post(paid,'gateway/partner-preview',request).status==403
+  print("ArrivalID recipient scope, financial field rejection, account isolation and withdrawal passed.")
+  paper=paid.new_page()
+  paper.set_default_timeout(14000)
+  assert paper.goto(url+"/crypto").ok
+  terminal=paper.frame_locator("iframe#paper")
+  def click(name):
+   terminal.get_by_role('button',name=name,exact=True).click()
+  click("Review order")
+  click("Confirm")
+  assert "9,900.00" in terminal.locator("#stats").inner_text()
+  click("Sell")
+  click("Review order")
+  click("Confirm")
+  click("Investment plans & bots")
+  terminal.locator("#interval").select_option("1")
+  terminal.locator("#budget").fill("50")
+  click("Review bot")
+  click("Confirm")
+  click("+1 step")
+  click("+1 step")
+  click("Portfolio")
+  assert "4 trades" in terminal.locator("#summary").inner_text()
+  with paper.expect_download() as history:
+   click("Export CSV")
+  assert len(history.value.path().read_text().splitlines())==5
+  click("Strategy lab")
+  assert "Buy and hold" in terminal.locator("#results").inner_text()
+  paper.reload()
+  click("Portfolio")
+  assert "4 trades" in terminal.locator("#summary").inner_text()
+  paper.close()
+  print("Signed-in simulated buy, sell, scheduled purchases, history export, strategy lab and reload passed.")
   assert get(paid,'account').json()['data']['limits']['cameras']==3
   for n in range(4):
    r=post(paid,'devices',{'label':'cam'+str(n)})

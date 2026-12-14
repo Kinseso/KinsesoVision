@@ -132,7 +132,7 @@ test("Account forms remain free of full-screen artwork",()=>{
 })
 test("Every shopping category renders matching items and comparison controls",()=>{
  const catalog=load("trust/lib/catalog.ts",{})
- const Market=load("app/Market.tsx",{"./lib/planning":require("../app/lib/planning.ts"),"../trust/lib/catalog":catalog,"./MediaGuide":()=>null,"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}).default
+ const Market=load("app/Market.tsx",{"./FashionLook":()=>null,"./CryptoDemo":()=>null,"./lib/planning":require("../app/lib/planning.ts"),"../trust/lib/catalog":catalog,"./MediaGuide":()=>null,"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}).default
  for(const initial of ["Salon","Beauty","Fashion","Food","Logistics","Services"]){
   const html=renderToStaticMarkup(React.createElement(Market,{initial}))
   for(const p of catalog.catalog)assert.equal(html.includes('aria-label="Save '+p.name+'"'),p.category===initial,p.name)

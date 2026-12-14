@@ -31,3 +31,16 @@ test("Kraken snapshots reject guests, stale quotes and crossed markets",async t=
  age=0;ask="1"
  assert.equal((await GET()).status,503)
 })
+
+test("Coinbase snapshots require authentication, recent timestamps and positive prices",async t=>{
+ let signed=false,age=0,eth=0.0004
+ const {GET}=load("app/api/v1/markets/route.ts",{"next-auth":{getServerSession:async()=>signed?{user:{}}:null},"@/app/lib/auth":{}})
+ t.mock.method(global,"fetch",async()=>Response.json({data:{currency:"GBP",rates:{BTC:0.00001,ETH:eth,SOL:1,XRP:1,ADA:1,DOGE:1}}},{headers:{date:new Date(Date.now()-age).toUTCString()}}))
+ assert.equal((await GET()).status,401)
+ signed=true
+ assert.equal((await (await GET()).json()).prices.ETH,2500)
+ age=150000
+ assert.equal((await GET()).status,503)
+ age=0;eth=0
+ assert.equal((await GET()).status,503)
+})

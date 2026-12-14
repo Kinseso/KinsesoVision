@@ -4,6 +4,8 @@ import {useSession} from "next-auth/react"
 import {catalog,calculate,type Line} from "../trust/lib/catalog"
 import {Bike,Palette,Scissors,Shirt,Utensils,Briefcase,Heart,ShoppingBag} from "lucide-react"
 import {downloadCSV,pounds} from "./lib/planning"
+import FashionLook from "./FashionLook"
+import CryptoDemo from "./CryptoDemo"
 import MediaGuide from "./MediaGuide"
 const icons:Record<string,typeof Bike>={Logistics:Bike,Beauty:Palette,Salon:Scissors,Fashion:Shirt,Food:Utensils,Services:Briefcase}
 const sections:Record<string,[string,string,string]>={
@@ -85,6 +87,19 @@ function Shop({user,initial}:{user?:string;initial:string}){
  <select aria-label="Sort" value={sort} onChange={e=>orderBy(e.target.value)}><option value="featured">Featured</option><option value="low">Lowest price</option><option value="high">Highest price</option></select>
  <button onClick={()=>{filter("");search("");limit("");orderBy("featured")}}>Clear filters</button></div>
  {budget&&maximum===null&&<p role="alert">Use a positive amount or zero with up to two decimal places.</p>}
+ {tab==="Browse"&&category==="Fashion"&&!term.trim()&&!budget&&<FashionLook
+  options={opts} user={!!user} blocked={busy||!!user&&!ready}
+  select={(id,value)=>choose(old=>({...old,[id]:value}))}
+  add={pair=>{
+   const next=lines.map(line=>({...line}))
+   for(const choice of pair){
+    const existing=next.find(l=>l.id===choice.id&&l.option===choice.option)
+    if(existing)existing.qty++
+    else next.push(choice)
+   }
+   try{calculate(next)}catch{say("This look would exceed the item or quantity limit. Review your selections.");return}
+   change(next);say("City jacket and tote added.")
+  }}/>}
  {sections[category]&&<article><h2>{sections[category][0]}</h2><p>{sections[category][1]}</p></article>}
  {compare.length>0&&<article><h2>Compare choices · {compare.length} of 3</h2>
  {compare.map(id=>{
@@ -121,6 +136,7 @@ function Shop({user,initial}:{user?:string;initial:string}){
   <button onClick={()=>show("Browse")}>Continue browsing</button>
   <button disabled={busy} onClick={()=>{if(confirm("Remove all selections?")){change([]);say("Selections cleared.")}}}>Clear selections</button>
  </div>}
+ {lines.length>0&&<CryptoDemo key={JSON.stringify(lines)} estimate={estimate}/>}
  {user&&<><p>No extra test fees. Cancel submitted orders before starting a test payment.</p>
  <button className="primary" disabled={!lines.length||busy||!ready} onClick={()=>void run(async()=>{
  const receipt=await shop("/order",{lines,total,token:token.current})
