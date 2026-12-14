@@ -3,7 +3,7 @@ import {useEffect,useState} from "react"
 const money=(n:number)=>"£"+(n/100).toFixed(2)
 type Report={sandbox:boolean,mrr:number,arr:number,costs:number|null,margin:number|null,usage:{mb:number},ai:{reserved:number,jobs:number},invoices:{paid:number,collected:number,open:number,trials:number,converted:number},growth:{day:string,joined:number}[],tiers:{plan:string,mrr:number,active:number,trial:number,due:number,canceled:number}[]}
 export default function Insights(){
- const [days,period]=useState(30),[report,set]=useState<Report>(),[note,say]=useState(""),[busy,lock]=useState(false)
+ const [days,period]=useState(30),[report,set]=useState<Report>(),[note,say]=useState(""),[busy,lock]=useState(true)
  async function refresh(sync=false){
   lock(true);say("")
   try{
@@ -22,7 +22,15 @@ export default function Insights(){
   }catch{set(undefined);say("Report unavailable. Check billing access or refresh later.")}
   finally{lock(false)}
  }
- useEffect(()=>{void refresh()},[days])
+ useEffect(()=>{
+  const controller=new AbortController()
+  fetch("/api/v1/insights?days="+days,{cache:"no-store",signal:controller.signal})
+   .then(r=>{if(!r.ok)throw Error();return r.json()})
+   .then(data=>{if(!controller.signal.aborted){set(data);say("")}})
+   .catch(()=>{if(!controller.signal.aborted){set(undefined);say("Report unavailable.")}})
+   .finally(()=>{if(!controller.signal.aborted)lock(false)})
+  return ()=>controller.abort()
+ },[days])
  function download(){
   if(!report)return
   const csv=["Tier,Active,Trial,Past due,Canceled,Estimated monthly pence",...report.tiers.map(t=>[t.plan.replace(/[^a-zA-Z]/g,""),t.active,t.trial,t.due,t.canceled,t.mrr].join(",")),"","Days,Paid invoices,Collected pence,AI reserved pence",[days,report.invoices.paid,report.invoices.collected,report.ai.reserved].join(",")].join("\r\n")
@@ -31,7 +39,7 @@ export default function Insights(){
  return <details className="bg-slate-900 rounded-2xl p-5 border border-slate-700 mt-4">
   <summary className="font-bold text-xl cursor-pointer">Revenue and service usage</summary>
   <div className="flex flex-wrap gap-4 my-4">
-   <select className="bg-slate-800" aria-label="Reporting period" disabled={busy} value={days} onChange={e=>period(Number(e.target.value))}>{[7,30,90,365].map(n=><option value={n} key={n}>{n} days</option>)}</select>
+   <select className="bg-slate-800" aria-label="Reporting period" disabled={busy} value={days} onChange={e=>{lock(true);set(undefined);period(Number(e.target.value))}}>{[7,30,90,365].map(n=><option value={n} key={n}>{n} days</option>)}</select>
    <button disabled={busy} onClick={()=>refresh(true)}>Reconcile Stripe invoices</button>
    <button disabled={!report||busy} onClick={download}>Download CSV</button>
   </div>

@@ -13,7 +13,8 @@ export default function CreativeJobs({prompt,draft}:{prompt:string,draft:(text:s
  const [image,attach]=useState<string>()
  const [note,say]=useState("")
  const [busy,lock]=useState(false)
- const [rights,consent]=useState(false)
+ const [approved,consent]=useState<{prompt:string,mode:Kind,image?:string}>()
+ const rights=approved?.prompt===prompt&&approved.mode===mode&&approved.image===image
  const [preview,select]=useState<{id:string,text:string}>()
  async function refresh(){
   const r=await fetch(path,{cache:"no-store"})
@@ -26,7 +27,6 @@ export default function CreativeJobs({prompt,draft}:{prompt:string,draft:(text:s
   void update()
   if(pending){const timer=setInterval(update,8000);return ()=>clearInterval(timer)}
  },[pending])
- useEffect(()=>{consent(false)},[prompt,mode,image])
  const price=summary?.rates[mode]
  async function submit(){
   if(!rights||!price||!summary?.enabled||!confirm("Send this material to OpenAI for private generation and moderation?"))return
@@ -36,7 +36,7 @@ export default function CreativeJobs({prompt,draft}:{prompt:string,draft:(text:s
     body:JSON.stringify({kind:mode,prompt,image,consent:true,rights,requestId:crypto.randomUUID()})})
    const data=await response.json()
    if(!response.ok){say(data.error);return}
-   consent(false);say("Job submitted. Review the result before use.");await refresh()
+   consent(undefined);say("Job submitted. Review the result before use.");await refresh()
   }catch{say("Submission uncertain. Refresh your jobs before retrying.")}
   finally{lock(false)}
  }
@@ -55,12 +55,14 @@ export default function CreativeJobs({prompt,draft}:{prompt:string,draft:(text:s
    reader.onload=()=>attach(String(reader.result));reader.readAsDataURL(f)
   }}/></label>}
   {summary?.enabled&&price?<><p>Maximum budget reservation £{(price/100).toFixed(2)}. Uses the headline and caption above. Interrupted jobs retain the reservation.</p>
-  <label><input type="checkbox" checked={rights} onChange={e=>consent(e.target.checked)}/> I own this material and have permission for every person’s likeness and voice.</label>
+  <label><input type="checkbox" checked={rights} onChange={e=>consent(e.target.checked?{prompt,mode,image}:undefined)}/> I own this material and have permission for every person’s likeness and voice.</label>
   <button type="button" disabled={busy||!rights||!prompt.trim()||(mode==="edit"&&!image)||(mode==="video"&&!summary.videoCredits)} onClick={submit}>Generate private draft</button></>:<p>Generation is off for this format. You can still prepare a brief.</p>}
   <output>{note}</output>
   {summary?.jobs.map(j=><article key={j.id}>
    <p>AI-generated {modes[j.kind]} · {j.state} · £{(j.pence/100).toFixed(2)} reserved</p>
    {j.state==="ready"&&<>
+    {/* Same-origin private assets require the active session cookie. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
     {j.mime==="image/png"?<img alt="AI-generated preview" style={{maxWidth:"100%"}} src={asset(j.id)}/>:
      j.mime==="audio/mpeg"?<audio controls src={asset(j.id)}/>:j.mime==="video/mp4"?<video controls style={{maxWidth:"100%"}} src={asset(j.id)}/>:
      <button type="button" onClick={async()=>{const r=await fetch(asset(j.id));if(r.ok)select({id:j.id,text:await r.text()})}}>Review text</button>}

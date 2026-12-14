@@ -29,7 +29,11 @@ export default function Configuration(){
   const next=await config()
   set(next);edit(next.settings);stage(undefined);type("");explain("")
  }
- useEffect(()=>{refresh().catch(()=>say("Configuration unavailable."))},[])
+ useEffect(()=>{
+  let active=true
+  config().then(next=>{if(active){set(next);edit(next.settings)}}).catch(()=>{if(active)say("Configuration unavailable.")})
+  return ()=>{active=false}
+ },[])
  async function submit(restore:number|null=null){
   if(!state||!form)return
   lock(true);say("")
@@ -48,7 +52,7 @@ export default function Configuration(){
   return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(obj).filter(([key])=>key!=="packages"&&key!=="plans"&&key!=="ai").map(([key,value])=>{
    function update(v:string|number|boolean|null){
     const data=structuredClone(form!)
-    const section=path.reduce((o,k)=>o[k],data as any)
+    const section=path.reduce<unknown>((o,k)=>(o as Record<string,unknown>)[k],data) as Record<string,unknown>
     section[key]=v;edit(data)
    }
    return <label key={key} className="text-sm text-slate-200">{names[key]??key.replace(/([A-Z])/g," $1").replace(/^./,s=>s.toUpperCase())}

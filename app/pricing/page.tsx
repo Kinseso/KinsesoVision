@@ -1,4 +1,3 @@
-import {type Tier} from "@/app/lib/entitlements"
 import {checkoutConfig} from "@/app/lib/stripe-billing"
 import {current} from "@/app/lib/config-store"
 import {tierKeys} from "@/app/lib/business-settings"

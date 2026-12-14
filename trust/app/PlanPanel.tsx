@@ -14,7 +14,13 @@ export default function PlanPanel({limits}:{limits:Limits}){
   setTeam(await api("team"))
   if(limits.analytics!=="none")setStats(await api("company"))
  }
- useEffect(()=>{refresh().catch(()=>say("Unable to load reports."))},[])
+ useEffect(()=>{
+  let active=true
+  Promise.all([api("team"),limits.analytics==="none"?undefined:api("company")])
+   .then(([members,report])=>{if(active){setTeam(members);setStats(report)}})
+   .catch(()=>{if(active)say("Unable to load reports.")})
+  return ()=>{active=false}
+ },[limits.analytics])
  async function change(id:string,body?:object){
   try{
    await api("team"+(id?"/"+id:""),body,id?"DELETE":"POST")
@@ -26,8 +32,8 @@ export default function PlanPanel({limits}:{limits:Limits}){
   <h3>{limits.name} membership</h3>
   <p>{limits.cameras} cameras · {limits.days} days of recording retention · {limits.images} monthly image credits</p>
   <a href="/pricing">Compare plans and manage your subscription</a>
-  {stats&&<section><h3>Company analytics</h3><p>{stats.result.incidents} incidents · {stats.result.confirmed??0} confirmed</p>
-   {stats.trend&&<details><summary>Recording activity over the last 30 days</summary>
+  {limits.analytics!=="none"&&stats&&<section><h3>Company analytics</h3><p>{stats.result.incidents} incidents · {stats.result.confirmed??0} confirmed</p>
+   {limits.analytics==="advanced"&&stats.trend&&<details><summary>Recording activity over the last 30 days</summary>
     {stats.trend.length===0&&<p>No verified recordings in this period.</p>}
     {stats.trend.map(row=><p key={row.day}>{row.day} · {row.clips} clips · {(row.bytes/1e6).toFixed(2)} MB</p>)}
    </details>}</section>}

@@ -33,3 +33,40 @@ No earlier master tracker or Test 21B definition was found in the checkout, conn
 - Development Neon received additive configuration, pricing, invoice, AI job and credit tables. A restricted receiver function change was applied after comparing the original function with Git. An old event returned stale in a rolled-back database check. Two automatically collected sandbox invoices totalled £9.98. No production migration.
 - Sandbox trial changed from Personal to Professional to Business to Personal and then canceled. Neon matched each transition and trial expiry stayed fixed. Portal session creation succeeded. Hosted interaction and paid prorations remain unverified.
 - Paid API calls, commercial resource allowances and live checkout remain disabled. No production credentials or customer records changed. Administrator configuration is versioned, with a review token, typed confirmation and append-only rollback. New price creation was tested with mocks only.
+
+## Security and release verification
+
+- `8190a19` fixed the support test, added configuration, pricing, reconciliation and reporting. Vercel ready at https://kinseso-vision-6gqpnqwdi-kingsley-iziegbe-agbeso-s-projects.vercel.app
+- `be3b4ce` moved the canonical Stripe read under the subscription lock, limited upstream request time, rejected redirects and bounded configuration confirmations to two minutes. Vercel ready at https://kinseso-vision-6vbyeqhww-kingsley-iziegbe-agbeso-s-projects.vercel.app
+- Stable development alias https://kinseso-vision-git-tr-55bc0f-kingsley-iziegbe-agbeso-s-projects.vercel.app remains SSO protected. Automatic approval review rejected a share URL and protected preview fetch because of the access they would grant. No bypass was used. Run the browser scenarios again in an authorised hosted session. Local verification cannot establish hosted runtime behaviour.
+- Production https://www.kinsesogroups.co.uk still runs `e4357f9`. Its checkout guard is closed. Configuring the live webhook mode resolved the 503. The registered endpoint targets www directly to avoid the apex 307. A bad signature returns 400. The endpoint accepts subscription creation, update and deletion plus checkout expiry. Reconcile invoices separately. Verify a genuine signed delivery and review Stripe account restrictions before any launch. Production has not received the development dependency updates or migrations.
+- Isolated development receiver https://kinseso-stripe-sandbox.vercel.app/api/billing/webhook uses the restricted Neon function. Sandbox invoice references ending `W00s2fr` and `kt6k5Sy` matched automatic collections. Reconciliation stored three invoices including the £0 trial. Subscription access was paid through 28 February at the last check, subject to further renewal or cancellation.
+- Local tests use `npm run build` under the test billing mode and preview branch flags. With a disposable loopback PostgreSQL cluster and Chromium, run `TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/local-auth.py`. It creates a fresh database, applies both SQL additions and invokes `tests/local-creative.cjs`. Verified simultaneous mock requests at the spending cap, duplicate reservation, private retrieval, deletion without credit reuse and server-side plan checks. No paid provider traffic. The build skips lint. The development dependency audit returned zero known vulnerabilities.
+
+## Capacity and commercial decision
+
+The current pilot shares 256 MB of clip capacity and caps each clip at 4 MB. A development Neon branch with a 1 GiB logical limit cannot validate commercial storage. The following sizing scenario assumes 1 Mbit/s per camera, continuous recording at the camera limit, decimal GB, and no overhead. Needed GB equals cameras × retention days × 10.8.
+
+|Plan|Included GB|Continuous GB|Maximum recording duty cycle within allowance|
+|---|---:|---:|---:|
+|Personal|10|75.6|13.2%|
+|Professional|50|972|5.1%|
+|Business|150|9,720|1.5%|
+
+These are capacity estimates only. Measure representative bitrate and event frequency, then price storage, upload, playback, backups, AI, tax, payment fees and support against each tariff. Keep commercial allowances off until costs and customer-facing retention terms are validated. Preserve stored evidence and export access throughout.
+
+## Outstanding implementation and proof
+
+1. P0. Verify authenticated protected development checkout and portal changes, paid proration, abandoned-session recovery, concurrent webhook delivery and signature rejection end to end. The automatic trial is limited per account. Cross-account abuse, repeat subscription after cancellation and recovery of reservations older than 23 hours require further work. Live portal plan updates remain disabled. Review subscription terms and Stripe catalogue compatibility before changing prices.
+2. P0. Review application-wide access including direct APIs, legacy modules, offline clients, storage and device sessions. Confirm operational backups, restore drills, erasure and evidence retention obligations. Rehearse additive migrations separately from production release. Keep production SSO and signing controls.
+3. P1. Configuration covers plan fields, trial eligibility switch, checkout, model choices, budgets, packages, Stripe coupon reference, offers via promotion codes, maintenance and basic storage alerts. Remaining work includes eligibility cohorts, coupon lifecycle, notification delivery, role-specific feature permissions and explicit migration workflows. Existing Stripe price IDs remain associated with original terms.
+4. P1. Generation is private and disabled by default. Mock adapters and reservation accounting do not establish actual OpenAI costs. Complete provider charge reconciliation, durable workers, credit purchases and refund handling, large asset storage and moderated media publication. Text can be staged for user review. Video needs separately purchased credits. No approved spending or automatic budget increases.
+5. P1. Reporting distinguishes reconciled invoice amounts, subscription run rate and manually estimated costs. Reconciliation currently checks up to 100 invoices per subscription. Add pagination, refunds, failure history, churn cohorts, net revenue, provider costs and verified margin inputs. Test clock dates can be in the future.
+6. Retain the cross-module acceptance table above. Physical camera reliability, Test 21B, accessibility, healthcare privacy and capacity testing remain open. Never infer acceptance from a build.
+
+## Final development validation
+
+- `3b9f4f6` added two-step customer permission changes and gated direct Stripe portal plan updates. Development deployment ready at https://kinseso-vision-6k4vmfphb-kingsley-iziegbe-agbeso-s-projects.vercel.app
+- 152 automated tests passed. Local Chromium confirmed the pending action cannot be changed, reused or submitted without confirmation. Suspension invalidated a synthetic session. Portal unit tests used mock Stripe responses to verify ordinary billing management remains available with plan updates disabled.
+- Follow-up UI work binds AI consent to the selected prompt, image and mode, guards reporting updates and handles configuration loading. The branch alias above tracks the current deployment. Use the Git history of this file for the checkpoint commit.
+- The repository omits ESLint from dependencies. A separate check using temporary ESLint 9 with the Next 16 rules found 52 errors and 7 warnings across five existing files. Counts match `ed645c6` in each file. Address hooks, loose types and navigation in app/admin/Desk.tsx, trust/app/capture.tsx, trust/app/desk.tsx, trust/lib/api.ts and trust/storage.ts before declaring lint clean. No project dependencies were added for this check.

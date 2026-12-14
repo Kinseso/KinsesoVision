@@ -1,5 +1,5 @@
-import type {subscriptionSummary} from "@/app/lib/subscription-summary"
 "use client"
+import type {subscriptionSummary} from "@/app/lib/subscription-summary"
 import {useEffect,useState} from "react"
 type Account={ref:string,email:string,joined:string,mode:string,revision:number}
 type Snapshot={subscriptions:ReturnType<typeof subscriptionSummary>|null,sandbox:boolean,users:{total:number,recent:number},roles:{suspended:number,invitations:number},staff:number,support:{waiting:number,total:number,closed:number},alerts:number,history:{actor:string,subject:string,action:string,created:string}[],receipts:{total:number,currency:string,units:string}[],checkout:boolean,portal:boolean}
@@ -23,9 +23,9 @@ export default function Overview(){
   try{set(await control())}catch{set(undefined);say("Summary unavailable. Refresh or sign in again.")}
  }
  useEffect(()=>{
-  void refresh()
+  const initial=setTimeout(()=>void refresh(),0)
   const timer=setInterval(()=>{if(!document.hidden)void refresh()},60000)
-  return ()=>clearInterval(timer)
+  return ()=>{clearTimeout(initial);clearInterval(timer)}
  },[])
  async function change(action:string){
   lock(true);say("")
