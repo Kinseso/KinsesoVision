@@ -1,1 +1,1 @@
-export { Matches as default } from "@/app/Tools"
+export {default} from "@/app/dating/page"

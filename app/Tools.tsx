@@ -4,7 +4,6 @@ import {groups,aliases} from "./Directory"
 import {articles} from "./articles"
 const tools={
  health:["Wellbeing journal","Record your own observations for this session. No medical assessment or automatic monitoring.",["Activity","Sleep duration","Energy level","Notes for my next appointment"]],
- dating:["Dating preferences","Private practice profile. No public directory, personal details or contact with real matches.",["Display alias","Interests","Relationship goals","Boundaries"]],
  roadmap:["Project roadmap","Keep track of a milestone and its evidence. No endorsement assessment.",["Milestone","Owner role","Evidence required","Next action"]],
  map:["Route planner","Open a route in Google Maps. Only the two places you enter are sent when you open the link.",["Starting place","Destination"]]
 } as const
@@ -17,7 +16,7 @@ export default function Tool({kind}:{kind:keyof typeof tools}){
  <div className="bar">{kind==="map"?ready&&<a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(values[fields[0]])+"&destination="+encodeURIComponent(values[fields[1]])}>Open directions ↗</a>:<button className="primary" disabled={!ready} onClick={()=>{set([fields.map(f=>f+" · "+(values[f]||"—")).join("\n"),...rows]);write({})}}>Add entry</button>}
  <button onClick={()=>{write({});set([])}}>Clear all</button>
 
- {kind==="dating"&&<a href="/match">Try example matches</a>}</div></article>
+ </div></article>
  {rows.length>0&&<><button onClick={()=>window.print()}>Print or save PDF</button>{rows.map((r,i)=><article key={i}><p style={{whiteSpace:"pre-line"}}>{r}</p><button onClick={()=>set(rows.filter((_,j)=>j!==i))}>Remove entry</button></article>)}</>}
  </main>
 }
@@ -38,13 +37,6 @@ export function Search(){
  <p>Local results update here. Submitting sends your query to Google in another tab. No VPN is provided.</p>
  <h2 aria-live="polite">{q?matches.length+" Kinseso results":"Popular destinations"}</h2>
  {!q?<div className="bar"><a href="/marketplace">Marketplace</a><a href="/insurance">Insurance</a><a href="/blog">Blog</a><a href="/">All apps</a></div>:matches.map(m=><article key={m.url}><small>{m.topic}</small><h2><a href={m.url}>{m.title}</a></h2>{m.body.slice(0,130)}</article>)}</main>
-}
-export function Matches(){
- const people=[["Ari","Design","Long-term"],["Sam","Technology","Friendship"],["Alex","Travel","Long-term"]]
- const [q,filter]=useState(""),[saved,keep]=useState<string[]>([])
- return <main className="suite"><h1>Sample matches</h1><p>Fictional profiles for trying the filters. Your shortlist clears when you leave.</p>
- <div className="bar"><a href="/dating">Private preferences</a><select value={q} aria-label="Goal" onChange={e=>filter(e.target.value)}><option value="">All goals</option><option>Long-term</option><option>Friendship</option></select></div>
- <div className="cards">{people.filter(p=>!q||p[2]===q).map(([name,interest,goal])=><article key={name}><h2>{name}</h2><p>{interest} · {goal}</p><button aria-pressed={saved.includes(name)} onClick={()=>keep(saved.includes(name)?saved.filter(s=>s!==name):[...saved,name])}>{saved.includes(name)?"Remove from shortlist":"Shortlist"}</button></article>)}</div></main>
 }
 export function Guides(){
  const [term,edit]=useState(""),[topic,filter]=useState("All")

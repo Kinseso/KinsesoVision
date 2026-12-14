@@ -1,2 +1,2 @@
-import Tool from "@/app/Tools"
-export default function Page(){return <Tool kind="dating"/>}
+import Dating from "./Dating"
+export default function Page(){return <Dating/>}
