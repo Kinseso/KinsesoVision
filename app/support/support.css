@@ -20,3 +20,7 @@
 .kh-panel [role=status]{color:#ffdb93;font-size:13px}
 @media(max-width:600px){.kh-launch span{display:none}.kv-help .kh-launch{padding:12px}.kh-panel{padding:12px}}
 @media print{.kv-help{display:none}}
+.kv-help .kh-suggestions button{border:1px solid #426482;background:#10263e;color:#c5f8f0;border-radius:20px;padding:6px 11px;min-height:36px}
+.kv-help .kh-suggestions button:hover{background:#254c5d}
+.kh-log a{display:block;margin-top:6px;font-weight:600}
+.kh-panel .kh-log{scrollbar-color:#537a99 #10243b}

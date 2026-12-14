@@ -202,3 +202,17 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
  assert.equal((await (await ask(null,undefined,cookie)).json()).tickets[0].messages[0].text,"Guest")
  }finally{if(previous===undefined)delete process.env.SUPPORT_STAFF_IDS;else process.env.SUPPORT_STAFF_IDS=previous}
 })
+test("Assistant follows the current topic, routes every menu and escalates",()=>{
+ const {answer,sensitive}=require("../app/support/answers.ts")
+ const menu=load("app/Directory.tsx",{}).groups.flatMap(g=>g[2])
+ for(const [label,url] of menu)assert.equal(answer("Open "+label,undefined,menu).url,url,label)
+ assert.equal(answer("Create account").url,"/register")
+ assert.equal(answer("Forgot password").url,"/access")
+ assert.equal(answer("register a device").url,"/blog/recording-check")
+ assert.match(answer("how long?",answer("Recording")).text,/seven days/)
+ assert.match(answer("track it",answer("Shopping Call")).text,/Request history/)
+ assert.equal(answer("track it",answer("Orders")).url,"/orders")
+ assert.equal(answer("No",answer("Payments")).handoff,true)
+ assert.equal(answer("talk to a person",answer("Shopping Call")).handoff,true)
+ assert.ok(sensitive("OTP 123456"))
+})

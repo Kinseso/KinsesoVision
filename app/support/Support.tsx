@@ -2,9 +2,11 @@
 import {useSession} from "next-auth/react"
 import {useEffect,useRef,useState} from "react"
 import {MessagesSquare,X} from "lucide-react"
-import {answer,sensitive,type Answer} from "./answers"
+import {groups} from "../Directory"
+import {answer,suggestions,sensitive,type Answer} from "./answers"
 import "./support.css"
 
+const menu:readonly (readonly [string,string])[]=groups.flatMap(group=>Array.from(group[2] as readonly (readonly [string,string])[]))
 type Ticket={id:string,closed:boolean,messages:{text:string,time:number,staff:boolean}[]}
 type Desk={more?:boolean,tickets:Ticket[],ready:boolean,staff:boolean,ref:string,signedIn:boolean}
 export default function Support(){
@@ -62,20 +64,28 @@ function Panel({close,request}:{close:()=>void;request:string}){
   if(!q.trim())return
   if(sensitive(q)){say("Remove email addresses, passwords, card details and codes first.");return}
   say("")
-  const a=answer(q)
+  const a=answer(q,history.at(-1),menu)
   append(items=>[...items.slice(-19),{...a,question:q}])
-  if(a.handoff){transfer(true);edit(q);say(a.text)}else edit("")
+  if(a.handoff){nonce.current="";transfer(true);edit(q);say(a.text);void sync()}else edit("")
  }
  const inbox=human||desk?.staff
+ const last=history.at(-1)
+ function startHandoff(){
+  nonce.current=""
+  transfer(true)
+  if(!draft.trim()&&last&&!last.handoff)edit(last.question)
+  say("Review your message before sending. Earlier chat stays private.")
+  void sync()
+ }
  return <section className="kh-panel" role="dialog" aria-label="Kinseso support" onKeyDown={e=>{if(e.key==="Escape"&&!busy)close()}}>
  <header><strong>{desk?.staff?"Staff inbox":human?"Human support":"Kinseso assistant"}</strong><button autoFocus disabled={busy} aria-label="Close support" onClick={close}><X size={19}/></button></header>
  {!desk?.staff&&<div className="kh-tools"><button disabled={busy} aria-pressed={!human} onClick={()=>{transfer(false);say("");edit("");nonce.current=""}}>Assistant</button>
- <button disabled={busy} aria-pressed={human} onClick={()=>{transfer(true);say("");void sync()}}>Talk to a person {desk?.tickets.length?"· Inbox":""}</button></div>}
+ <button disabled={busy} aria-pressed={human} onClick={startHandoff}>Talk to a person {desk?.tickets.length?"· Inbox":""}</button></div>}
  {desk?.staff&&(offset>0||desk.more)&&<div className="kh-tools">{[[-20,"Previous"],[20,"Next"]].map(([n,label])=><button key={label} disabled={busy||(n===-20?!offset:!desk.more)} onClick={()=>{page(offset+Number(n));select("");edit("");say("");finish(false)}}>{label}</button>)}</div>}
  {desk?.staff&&<select aria-label="Choose a conversation" disabled={busy} value={selected} onChange={e=>{select(e.target.value);edit("");finish(false);say("");nonce.current=""}}><option value="">Choose a conversation ({desk.tickets.length})</option>{desk.tickets.map(t=><option key={t.id} value={t.id}>{t.closed?"Closed":t.messages.at(-1)?.staff?"Replied":"Waiting"} · {t.id.slice(0,8)} · {t.messages.at(-1)?.text.slice(0,35)}</option>)}</select>}
  <div className="kh-log" ref={log} role="log" aria-live="polite">
- {!inbox?<><p>I’m an automated guide. What can I help you find?</p>
- {history.map((a,i)=><div key={i}><p className="kh-mine">{a.question}</p><p>{a.text} {a.url&&<a href={a.url}>Open page ↗</a>}</p></div>)}</>:<>
+ {!inbox?<><p>I’m the Kinseso automated guide. Ask a question or type “Open” followed by a menu name.</p>
+ {history.map((a,i)=><div key={i}><p className="kh-mine">{a.question}</p><p>{a.text} {a.url&&<a href={a.url}>{a.label||menu.find(([,url])=>url===a.url)?.[0]||"Open page"} ↗</a>}</p></div>)}</>:<>
  {!desk?.staff&&<p>{!desk?"Checking inbox…":!desk.ready?"Staff access is pending. Requests can be saved, but nobody can reply yet.":"Leave a message for the team. Replies appear here. No immediate response is guaranteed."} Review the message before sending. Leave out addresses and handover codes.</p>}
  {ticket&&<><small>Request {ticket.id.slice(0,8)} · {ticket.closed?"Resolved":ticket.messages.at(-1)?.staff?"Staff replied":"Waiting for staff"}</small>
  {ticket.messages.map((m,i)=><p key={i} className={m.staff===desk?.staff?"kh-mine":""}><small>{m.staff?"Support team":"Customer"} · {new Date(m.time).toLocaleString()}</small>{m.text}</p>)}</>}
@@ -83,12 +93,15 @@ function Panel({close,request}:{close:()=>void;request:string}){
  </div>
  {inbox&&desk&&!desk.signedIn&&<small>Guest replies use a 30-day cookie. Return signed out on this browser or sign in before sending.</small>}
  {inbox&&desk?.ref&&<details><summary>Account support reference</summary><code>{desk.ref}</code></details>}
- {!inbox&&!history.length&&<div className="kh-tools">{["Orders","Insurance","Recording"].map(t=><button key={t} onClick={()=>ask(t)}>{t}</button>)}</div>}
+ {!inbox&&<div className="kh-tools kh-suggestions">
+ {(history.length?suggestions(last?.url):["Create account","Shopping Call","Payments","Recording"]).map(t=><button key={t} onClick={()=>ask(t)}>{t}</button>)}
+ {last&&<><button onClick={startHandoff}>Still need help</button><button onClick={()=>{append([]);edit("");say("");nonce.current=""}}>Clear chat</button></>}
+ </div>}
  <small>Beta · Use sample details only. No passwords, codes or card numbers.</small>
  {note&&<div role="status">{note}</div>}
  {desk?.staff&&ticket&&<label><input type="checkbox" checked={resolve} onChange={e=>finish(e.target.checked)}/> Resolve after reply</label>}
- <form onSubmit={e=>{e.preventDefault();if(inbox)void sync(true);else ask(draft)}}>
- <textarea rows={2} maxLength={800} aria-label="Support message" placeholder={inbox?"Describe the issue…":"Ask a question…"} disabled={busy} value={draft} onChange={e=>{nonce.current="";edit(e.target.value)}}/>
+ <form onSubmit={e=>{e.preventDefault();if(sensitive(draft)){say("Remove private details and codes before sending.");return}if(inbox)void sync(true);else ask(draft)}}>
+ <textarea onKeyDown={e=>{if(!inbox&&e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();ask(draft)}}} rows={2} maxLength={800} aria-label="Support message" placeholder={inbox?"Describe the issue…":"Ask a question…"} disabled={busy} value={draft} onChange={e=>{nonce.current="";edit(e.target.value)}}/>
  <button disabled={busy||!draft.trim()||!!inbox&&(!desk||desk.staff&&!ticket)}>{busy?"Saving…":!inbox?"Ask":desk?.staff?"Reply":"Send"}</button>
  </form>
  {inbox&&<button disabled={busy} onClick={()=>{say("");void sync()}}>Refresh inbox</button>}
