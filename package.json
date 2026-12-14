@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "npm test && prisma generate && next build",
+    "postbuild": "node scripts/preview-catalogue.cjs",
     "start": "next start",
     "lint": "next lint",
     "prisma:generate": "prisma generate",
