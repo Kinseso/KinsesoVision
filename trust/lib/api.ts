@@ -273,6 +273,22 @@ export async function handle(r: Request, e: Env) {
       }
       const me = actor!.id;
       await q("CREATE TABLE IF NOT EXISTS friendships (lo TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, hi TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(lo,hi))").run();
+      await q("CREATE TABLE IF NOT EXISTS private_chat(id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER DEFAULT 0)").run();
+      await q("CREATE TABLE IF NOT EXISTS saved_posts(owner TEXT, post TEXT REFERENCES posts(id) ON DELETE CASCADE, PRIMARY KEY(owner,post))").run();
+      if(post && id==="bookmark"){
+        const pid=uuid.parse(data.post);
+        if(!await q("SELECT id FROM posts WHERE id=?",pid).first())fail(404,"Post unavailable");
+        await q(z.boolean().parse(data.save)?"INSERT OR IGNORE INTO saved_posts VALUES(?,?)":"DELETE FROM saved_posts WHERE owner=? AND post=?",me,pid).run();
+        return json(true)
+      }
+      if(post && id==="chat"){
+        const peer=uuid.parse(data.peer),[lo,hi]=[me,peer].sort()
+        if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Only accepted friends can exchange messages")
+        if(data.body!==undefined)await q("INSERT OR IGNORE INTO private_chat VALUES(?,?,?,?,?,0)",uuid.parse(data.token),me,peer,text(600).parse(data.body),now).run()
+        await q("UPDATE private_chat SET seen=1 WHERE recipient=? AND sender=?",me,peer).run()
+        const thread=await q("SELECT id,sender,body,created FROM private_chat WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?) ORDER BY created DESC,rowid DESC LIMIT 50",me,peer,peer,me).all()
+        return json(thread.results.reverse())
+      }
       if (post && id === "friends") {
         const peer = uuid.parse(data.peer);
         if (peer === me || !(await q("SELECT id FROM creators WHERE id=?",peer).first()))
@@ -452,10 +468,11 @@ export async function handle(r: Request, e: Env) {
           me,
         ).first();
         const friends = await q(
-          "SELECT c.id,c.name,f.sender,f.accepted FROM friendships f JOIN creators c ON c.id=CASE WHEN f.lo=? THEN f.hi ELSE f.lo END WHERE f.lo=? OR f.hi=? ORDER BY f.accepted,c.name",
-          me,me,me
+          "SELECT c.id,c.name,f.sender,f.accepted,(SELECT count(*) FROM private_chat m WHERE m.recipient=? AND m.sender=c.id AND m.seen=0) AS unread FROM friendships f JOIN creators c ON c.id=CASE WHEN f.lo=? THEN f.hi ELSE f.lo END WHERE f.lo=? OR f.hi=? ORDER BY f.accepted,c.name",
+          me,me,me,me
         ).all();
         return json({
+          saved:(await q("SELECT post FROM saved_posts WHERE owner=?",me).all()).results.map((x:any)=>x.post),
           friends: friends.results,
           profile: actor,
           wall,

@@ -142,9 +142,10 @@ export default function Desk({ page: p }: { page: string }) {
   const used = (d?.account?.usage || 0) / 1e6;
   const name = (x: any) =>
     devices.find((y) => y.id === x.device)?.label || x.device;
-  const watch = (id: string) =>
+  const [queue,enqueue]=useState<string[]>([]);
+  const watch = (id: string,rest:string[]=[]) =>
     run(
-      async () => play((await api("evidence/" + id + "/playback", {})).url),
+      async () => {play((await api("evidence/" + id + "/playback", {})).url);enqueue(rest)},
       "Playback link valid for five minutes",
     );
   const selector = (
@@ -194,7 +195,7 @@ export default function Desk({ page: p }: { page: string }) {
             </a>
           )}
           {src && (
-            <video key={src} src={src} muted controls autoPlay playsInline />
+            <video onEnded={()=>{if(queue.length)void watch(queue[0],queue.slice(1))}} key={src} src={src} muted controls autoPlay playsInline />
           )}
           {d && (
             <>
@@ -396,6 +397,10 @@ export default function Desk({ page: p }: { page: string }) {
                       />
                     </label>
                   )}
+                  {clips.length>1 && <button type="button" onClick={()=>{
+                    const ids=clips.filter(x=>(name(x)+time(x.capture)+x.sha256).toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>a.capture-b.capture).map(x=>x.id)
+                    if(ids.length)void watch(ids[0],ids.slice(1))
+                  }}>Play matching clips oldest first</button>}
                   {clips
                     .filter((x) =>
                       (name(x) + time(x.capture) + x.sha256)
@@ -622,7 +627,7 @@ export default function Desk({ page: p }: { page: string }) {
                       {x.model && (
                         <p>
                           {x.model} · {Math.round(x.score * 100)}% of sampled
-                          pixels changed. Human review required.
+                          pixels changed. {["Confirmed","Rejected"].includes(x.status)?"Review recorded.":"Human review required."}
                         </p>
                       )}
                       <label>
@@ -670,7 +675,18 @@ export default function Desk({ page: p }: { page: string }) {
                         ))}
                         <button
                           type="button"
-                          onClick={() => save(x, "incident.json")}
+                          onClick={()=>{
+                            const w=window.open("","_blank")
+                            if(!w)return
+                            w.opener=null
+                            w.document.title="Kinseso incident report"
+                            const item=clips.find(c=>c.id===x.clip)
+                            for(const line of ["Kinseso TrustCloud · Incident report",x.title,"Case "+x.id,new Date(x.capture||x.created).toISOString(),x.status,x.notes||"No saved notes","Clip "+(x.clip||"None"),"SHA-256 "+(item?.sha256||"Unavailable"),"Generated "+new Date().toISOString()]){
+                              const el=w.document.createElement("p");el.style.overflowWrap="anywhere";el.textContent=line;w.document.body.appendChild(el)
+                            }
+                            w.print()
+                          }}>Print or save PDF</button>
+                        <button type="button" onClick={() => save(x, "incident.json")}
                         >
                           Export case
                         </button>

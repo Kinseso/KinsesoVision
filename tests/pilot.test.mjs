@@ -926,3 +926,23 @@ test("Stripe test checkout rejects live responses, amount changes and duplicate 
   assert.equal(db.prepare("SELECT count(*) AS n FROM campaigns WHERE id=?").get(id).n,1);
  }finally{global.fetch=before;delete env.STRIPE_KEY}
 });
+
+test("Only current friends can send and read messages, and saved posts stay private",async()=>{
+ const a="NorthFriend",b="SouthFriend",c="OtherFriend";
+ const state=u=>call("creators",undefined,u),peer=(await state(b)).profile.id,x=(await state(a)).profile.id
+ await call("creators/friends",{peer,action:"send"},a)
+ await call("creators/chat",{peer},a,403)
+ await call("creators/friends",{peer:x,action:"accept"},b)
+ const msg={peer,body:"Test message",token:crypto.randomUUID()}
+ await call("creators/chat",msg,a);await call("creators/chat",msg,a)
+ assert.equal((await state(b)).friends[0].unread,1)
+ await call("creators/chat",{peer},c,403)
+ assert.equal((await call("creators/chat",{peer:x},b)).length,1)
+ assert.equal((await state(b)).friends[0].unread,0)
+ await call("creators/friends",{peer,action:"remove"},a)
+ await call("creators/chat",{peer},a,403)
+ const post=(await state(a)).items[0].id
+ await call("creators/bookmark",{post,save:true},a)
+ assert.deepEqual((await state(a)).saved,[post])
+ assert.deepEqual((await state(b)).saved,[])
+})

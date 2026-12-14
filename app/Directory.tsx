@@ -6,7 +6,7 @@ const groups = [
   ["TrustCloud",Shield,[
     ["Dashboard","/trust/app/dashboard"],["Devices","/trust/app/devices"],["SecureStream • record","/trust/app/live"],["Cloud & evidence vault","/trust/app/evidence"],["KSEE • incidents","/trust/app/incidents"],["ArrivalID","/trust/app/arrival-id"],["Gateway","/trust/app/gateway"],["Settings & alerts","/trust/app/settings"]]],
   ["Social & creators",Users,[
-    ["Social Hub","/trust/creators"],["Friends","/trust/creators?view=friends"],["Creator design studio","/trust/creators?view=design"],["Camera rehearsal","/trust/creators?view=live"],["Community","/feed"],["Messages","/chat"],["Blog","/blog"],["Dating","/dating"],["Profiles","/dating/profiles"],["Matches","/match"]]],
+    ["Social Hub","/trust/creators"],["Friends","/trust/creators?view=friends"],["Creator design studio","/trust/creators?view=design"],["Camera rehearsal","/trust/creators?view=live"],["Community","/feed"],["Friend messages","/trust/creators?view=friends"],["Community chat","/chat"],["Blog","/blog"],["Dating","/dating"],["Profiles","/dating/profiles"],["Matches","/match"]]],
   ["Money & campaigns",Wallet,[
     ["Crypto terminal","/crypto"],["Payments & billing","/trust/app/billing"],["My earnings","/trust/creators?view=earnings"],["Advertise","/trust/creators?view=advertise"],["Orders","/orders"],["Pricing","/trust/pricing"]]],
   ["Explore",Compass,[

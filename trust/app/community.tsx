@@ -51,7 +51,8 @@ type Entry = {
 type Data = {
   wall: Member | null;
   directory: Member[];
-  friends: {id:string; name:string; sender:string; accepted:number}[];
+  saved:string[];
+  friends: {unread:number;id:string; name:string; sender:string; accepted:number}[];
   studio: StudioData;
   profile: Member | null;
   items: Entry[];
@@ -98,6 +99,7 @@ export default function Community() {
     [price, cost] = useState(2),
     [parent, respond] = useState<{ name: string; id: string } | null>(null);
   const [original, confirmOriginal] = useState(false);
+  const [peer,chat]=useState("");
   const [people, findPeople] = useState("");
   const [expanded, expand] = useState(false);
   useEffect(() => {
@@ -146,7 +148,7 @@ export default function Community() {
     (x) =>
       (tab === "For you" ||
         tab === "Latest" ||
-        (tab === "Following" ? x.following : profile?.id === x.creator)) &&
+        (tab === "Saved" ? data?.saved.includes(x.id) : tab === "Following" ? x.following : profile?.id === x.creator)) &&
       [x.name, x.caption, x.topic]
         .join(" ")
         .toLowerCase()
@@ -293,15 +295,17 @@ export default function Community() {
             {" "}
             <section className="connections">
               <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
-                Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}
+                Unread · {data.friends.reduce((sum,f)=>sum+(f.accepted?f.unread:0),0)} · Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}
               </button>
               {expanded && <>
                 {data.friends.map(f=><div className="row" key={f.id}>
                   <a href={"/trust/creators?wall="+f.id}>{f.name}</a>
+                  {!!f.accepted && <button onClick={()=>chat(peer===f.id?"":f.id)}>{peer===f.id?"Close chat":"Message"} ({f.unread})</button>}
                   {f.accepted ? friendButton(f.id,"remove","Remove friend") :
                     f.sender===profile.id ? friendButton(f.id,"cancel","Cancel request") :
                     <>{friendButton(f.id,"accept","Accept")}{friendButton(f.id,"decline","Decline")}</>}
                 </div>)}
+                {data.friends.filter(f=>f.accepted && f.id===peer).map(f=><Thread key={f.id} peer={f.id} name={f.name}/>)}
                 <label>Find people in the latest 100 members
                   <input value={people} onChange={e=>findPeople(e.target.value)} placeholder="Search by name" />
                 </label>
@@ -482,7 +486,7 @@ export default function Community() {
                   <>
                     <h3>Community feed</h3>
                     <div className="row">
-                      {["Latest", "For you", "Following", "My posts"].map(
+                      {["Latest", "For you", "Following", "My posts","Saved"].map(
                         (x) => (
                           <button
                             className="pill"
@@ -583,7 +587,10 @@ export default function Community() {
                         <button
                           className="pill"
                           type="button"
-                          aria-label={"Like " + x.likes}
+                          onClick={()=>void run(async()=>{await api("creators/bookmark",{post:x.id,save:!data.saved.includes(x.id)})})} disabled={busy}>
+                          {data.saved.includes(x.id)?"Unsave":"Save"}
+                        </button>
+                        <button type="button" className="pill" aria-label={"Like " + x.likes}
                           disabled={mine || busy}
                           aria-pressed={!!x.liked}
                           onClick={() => action("like", !!x.liked)}
@@ -1010,4 +1017,29 @@ export default function Community() {
       </div>
     </main>
   );
+}
+
+function Thread({peer,name}:{peer:string;name:string}){
+ const [messages,set]=useState<{id:string;body:string;sender:string;created:number}[]>([])
+ const [body,edit]=useState(""),[busy,lock]=useState(false),[error,say]=useState("")
+ useEffect(()=>{
+  let active=true
+  async function read(){
+   if(document.hidden||busy)return
+   try{const rows=await api("creators/chat",{peer});if(active)set(rows)}
+   catch{if(active){set([]);say("Chat unavailable")}}
+  }
+  void read();const i=setInterval(read,10000);return ()=>{active=false;clearInterval(i)}
+ },[peer,busy])
+ return <form className="panel" onSubmit={async e=>{
+  e.preventDefault();if(busy||!body.trim())return
+  lock(true)
+  try{set(await api("creators/chat",{peer,body,token:crypto.randomUUID()}));edit("");say("")}
+  catch{say("Unable to confirm delivery. Check the thread before retrying.")}
+  finally{lock(false)}
+ }}>
+ <strong>Chat with {name} · Last 50 messages</strong>
+ {messages.map(m=><p key={m.id}><b>{m.sender===peer?name:"You"}</b> · {when(m.created)} · {m.body}</p>)}
+ <input required maxLength={600} value={body} disabled={busy} onChange={e=>edit(e.target.value)} placeholder="Write a message"/>
+ <button disabled={busy}>Send</button><output>{error}</output></form>
 }

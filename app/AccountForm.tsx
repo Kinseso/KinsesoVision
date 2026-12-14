@@ -98,7 +98,7 @@ export default function AccountForm({register}: {register: boolean}) {
       <button type="submit" disabled={busy || blocked} className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
         {register ? (busy ? "Creating..." : "Register") : (busy ? "Signing in..." : "Login")}
       </button>
-      <p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
+      {!register && <a className="block text-teal-300" href="/access">Forgot password?</a>}<p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
         <a className="text-blue-300 underline" href={register?"/login":"/register"}>{register?"Login":"Register"}</a>
       </p>
     </form>

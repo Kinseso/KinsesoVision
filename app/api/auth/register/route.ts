@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma"
 import bcrypt from "bcrypt"
 import {z} from "zod"
 export async function POST(r:Request){
+ if(process.env.RESEND_API_KEY && process.env.MAIL_FROM && process.env.ACCOUNT_ORIGIN)return Response.json({error:"Verify email first"},{status:403})
  if(r.headers.get("origin")!==new URL(r.url).origin)return new Response(null,{status:403})
  const parsed=z.object({email:z.string().trim().email().max(254),name:z.string().trim().min(1).max(100),password:z.string().min(12).refine(x=>Buffer.byteLength(x)<=72)}).safeParse(await r.json().catch(()=>null))
  if(!parsed.success)return Response.json({error:"Check name, email and password (12–72 bytes)."}, {status:400})
