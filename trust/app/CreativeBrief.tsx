@@ -39,6 +39,16 @@ export default function CreativeBrief({idea,edit,draft}:{idea:string,edit:(s:str
  return <details>
   <summary>AI Creative Pilot · private brief</summary>
   <p>Plan one project with the headline above. Saving never publishes or sends your brief to an AI provider.</p>
+  <label>Start with a template<select defaultValue="" onChange={e=>{
+   const text=e.target.value
+   if(text&&(!caption||confirm("Replace the current caption?")))setCaption(text)
+   e.target.value=""
+  }}>
+   <option value="">Choose a template</option>
+   <option value={"Audience — …\nProblem — …\nBenefit — …\nCall to action — …"}>Product announcement</option>
+   <option value={"Opening shot — …\nVoice-over — …\nClosing caption — …"}>Short video</option>
+   <option value={"Event — …\nWhen and where — …\nHow to take part — …"}>Community invitation</option>
+  </select></label>
   <label>Format<select value={format} onChange={e=>setFormat(e.target.value)}>
    {["Image","Video","Script"].map(f=><option key={f}>{f}</option>)}
   </select></label>

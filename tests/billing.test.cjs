@@ -18,6 +18,7 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  const seen=new Set()
  const account={userId:"local",stripeCustomerId:"cus_test"}
  const db={
+  $queryRaw:async()=>[],$executeRaw:async()=>1,
   billingAccount:{
    findUnique:async({where})=>where.stripeCustomerId===account.stripeCustomerId?account:null,
    update:async({data})=>Object.assign(account,data)
@@ -31,8 +32,9 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  }
  const item={price:{id:"price_test"}}
  const start=Math.floor(Date.now()/1000)
- const sub={customer:"cus_test",items:{data:[item]},status:"trialing",trial_start:start,trial_end:start+3600}
+ const sub={id:"sub_test",livemode:false,customer:"cus_test",items:{data:[item]},status:"trialing",trial_start:start,trial_end:start+3600}
  const deps={
+  "./config-store":{},"./business-settings":require("../app/lib/business-settings.ts"),
   "./entitlements":require("../app/lib/entitlements.ts"),
   "@/lib/prisma":{prisma:db},
   "@/app/lib/stripe-signature":require("../app/lib/stripe-signature.ts"),
@@ -82,4 +84,72 @@ test("subscription estimates exclude expired, trial, past due and unknown plans"
   {...active,status:"trialing"},{...active,status:"past_due"},{...active,status:"canceled"},
   {...active,current:false},{...active,plan:"invalid"}]),
   {active:3,monthlyPence:3997,trialing:1,pastDue:1,canceled:1})
+})
+
+test("checkout locks duplicate attempts, recovers expiry and preserves trial history",async()=>{
+ const origin="https://preview.example"
+ const account={userId:"fixture",stripeSubscriptionId:null,trialUsedAt:null,checkoutSessionId:null,checkoutReservedAt:null}
+ const checkoutSessions=new Map()
+ let calls=0
+ const {POST}=load("app/api/billing/checkout/route.ts",{
+  "next-auth":{getServerSession:async()=>({user:{id:"fixture"}})},"@/app/lib/auth":{},
+  "@/app/lib/config-store":{current:async()=>({settings:require("../app/lib/business-settings.ts").defaults(),prices:{}})},
+  "@/lib/prisma":{prisma:{billingAccount:{
+   upsert:async()=>{},findUniqueOrThrow:async()=>({...account}),
+   updateMany:async({where,data})=>{
+    if(!Object.entries(where).every(([k,v])=>account[k]===v))return {count:0}
+    Object.assign(account,data);return {count:1}
+   },
+   update:async({data})=>Object.assign(account,data)
+  }}},
+  "@/app/lib/stripe-billing":{
+   checkoutConfig:()=>({origin,isLive:false,prices:{essential:"price1"}}),
+   stripeRequest:async(path,body)=>{
+    if(path==="customers")return {id:"cus_1"}
+    if(path==="checkout/sessions"){
+     assert.equal(body.get("subscription_data[trial_period_days]"),"14")
+     assert.equal(body.get("line_items[0][price]"),"price1")
+     const id="cs_"+(++calls)
+     const session={id,url:"https://checkout.stripe.com/test/"+id,customer:"cus_1",mode:"subscription",livemode:false,status:"open"}
+     checkoutSessions.set(id,session)
+     return session
+    }
+    return checkoutSessions.get(path.split("/").pop())
+   }
+  }
+ })
+ const start=(from=origin,plan="essential")=>POST(new Request(origin+"/api/billing/checkout",{method:"POST",headers:{origin:from},body:new URLSearchParams({plan})}))
+ assert.equal((await start("https://other.invalid")).status,403)
+ assert.equal((await start(origin,"bogus")).status,400)
+ const replies=await Promise.all([start(),start()])
+ assert.deepEqual(replies.map(r=>r.status).sort(),[303,409])
+ assert.equal((await start()).status,303)
+ assert.equal(calls,1)
+ checkoutSessions.get("cs_1").status="expired"
+ assert.equal((await start()).status,303)
+ assert.equal(calls,2)
+ account.trialUsedAt=new Date()
+ assert.equal((await start()).status,409)
+ assert.equal(calls,2)
+})
+
+test("price change creates a separate GBP recurring price without mutating the old price",async()=>{
+ const settings=require("../app/lib/business-settings.ts")
+ const before={settings:settings.defaults(),revision:1,prices:{essential:"price_old"}}
+ const calls=[]
+ const {syncPrices}=load("app/lib/config-store.ts",{
+  "@/lib/prisma":{},"./business-settings":settings,
+  "./stripe-billing":{stripeConfig:()=>({isLive:false,prices:{essential:"price_old"}}),stripeRequest:async(path,body,key)=>{
+   calls.push(path)
+   if(!body)return {product:"prod_1",currency:"gbp",livemode:false}
+   assert.equal(body.get("unit_amount"),"599")
+   assert.ok(key.startsWith("kinseso-price-"))
+   return {active:true,id:"price_new",unit_amount:599,product:"prod_1",currency:"gbp",livemode:false,recurring:{interval:"month"}}
+  }}
+ })
+ const next=settings.defaults()
+ next.plans.essential.pence=599
+ assert.equal((await syncPrices(before,next)).essential,"price_new")
+ assert.deepEqual(calls,["prices/price_old","prices"])
+ assert.equal(before.prices.essential,"price_old")
 })

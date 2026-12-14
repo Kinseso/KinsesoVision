@@ -1,4 +1,4 @@
-import type {Limits} from "../../app/lib/entitlements.ts"
+import type {allowance} from "../../app/lib/business-settings.ts"
 import {localJobs} from "./local.ts"
 import {calculate,catalog} from "./catalog.ts"
 import { keys } from "./rights.ts";
@@ -7,7 +7,10 @@ export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
 type Env = {
-  limits?:Limits;
+  limits?:ReturnType<typeof allowance>;
+  maintenance?:boolean;
+  alerts?:boolean;
+  storageAlert?:number;
   teamSeats?:(owner:string)=>Promise<number>;
   creativeAccess?:()=>Promise<boolean>;
   availableBytes?:()=>Promise<number>;
@@ -224,6 +227,8 @@ export async function handle(r: Request, e: Env) {
       JSON.stringify(data).length > 12000
     )
       fail(400, "Invalid request");
+    if(e.maintenance&&!get&&!del&&!["account","settings","evidence","watch","maintenance","shares"].includes(k)
+      &&!(k==="devices"&&["stop","revoke","interruption"].includes(a)))fail(503,"Maintenance in progress. Please retry later.")
     if(k==="creative"){
       if(id || !e.creativeAccess)fail(404,"Creative pilot unavailable")
       if(get)return json({draft:await read("creative_drafts","brief"),canSave:await e.creativeAccess!()})
@@ -1101,7 +1106,7 @@ export async function handle(r: Request, e: Env) {
       const usage=await reserved()
       const available=e.availableBytes?await e.availableBytes():sharedBytes
       return json({
-        usage,workspaceBytes:capacity,sharedBytes,clipBytes,limits:quota,cameras:await cameraCount(),
+        usage,workspaceBytes:capacity,sharedBytes,clipBytes,storageAlert:e.storageAlert,limits:quota,cameras:await cameraCount(),
         sharedLow:available<clipBytes*2,
         sharedFull:available<clipBytes,
         registered: !!(await read("profiles", "me")),
@@ -1110,6 +1115,7 @@ export async function handle(r: Request, e: Env) {
     }
     if (k === "account" && post)
       return json(await put("profiles", "me", { accepted: true }));
+    if(k==="settings"&&post&&data.alerts===true&&!data.delete&&e.alerts===false)fail(403,"Alerts are disabled")
     if (k === "settings" && post)
       return json(
         data.delete
@@ -1461,7 +1467,7 @@ export async function handle(r: Request, e: Env) {
         return json(await edit(k, await need(k, id), b));
     }
     if (k === "arrival-id") {
-      if(!get&&!del&&quota&&!quota.cameras)fail(403,"ArrivalID requires a subscription.")
+      if(!get&&!del&&quota&&!quota.arrival)fail(403,"ArrivalID requires a subscription.")
       if(post&&id==="consents"&&quota&&!quota.advanced&&
         (z.array(z.string()).parse(data.attributes??["alias"]).some(v=>v!=="alias")||data.hours===168))
         fail(403,"Extended sharing requires advanced ArrivalID.")

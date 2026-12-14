@@ -1,4 +1,6 @@
-import {activeTier,limits,resourcesEnabled} from "@/app/lib/entitlements"
+import {current} from "@/app/lib/config-store"
+import {allowance} from "@/app/lib/business-settings"
+import {activeTier,resourcesEnabled} from "@/app/lib/entitlements"
 import {prisma} from "@/lib/prisma"
 import {DatabaseSync} from "node:sqlite"
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from "node:fs"
@@ -10,6 +12,7 @@ import {handle,sharedBytes,clipBytes} from "./lib/api"
 // Small, isolated preview only. Serialize the pilot's SQLite metadata inside a
 // PostgreSQL transaction so concurrent requests cannot overwrite one another.
 export async function preview(r:Request,admin?:string){
+ const {settings}=await current()
  return prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(81233991)`
   await tx.$executeRaw`CREATE TABLE IF NOT EXISTS "TrustPilot" (key text PRIMARY KEY, bytes bytea NOT NULL, created timestamptz NOT NULL DEFAULT now())`
@@ -63,9 +66,11 @@ export async function preview(r:Request,admin?:string){
    const tier=userId&&resourcesEnabled()?activeTier(await tx.billingAccount.findUnique({
      where:{userId},select:{plan:true,status:true,accessUntil:true}
    })):null
+   const plan=allowance(settings,tier)
    const response=await handle(r,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
-      teamSeats:async owner=>resourcesEnabled()?limits(activeTier(await tx.billingAccount.findUnique({where:{userId:owner}}))).team:0,
-      limits:limits(tier),creativeAccess:async()=>!!tier,
+      maintenance:settings.maintenance,alerts:settings.alerts,storageAlert:settings.storageAlert,
+      teamSeats:async owner=>resourcesEnabled()?allowance(settings,activeTier(await tx.billingAccount.findUnique({where:{userId:owner}}))).team:0,
+      limits:plan,creativeAccess:async()=>plan.creative&&!settings.maintenance,
       LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})

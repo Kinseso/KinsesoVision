@@ -1,5 +1,5 @@
 import {z} from "zod"
-export const kinds=["image","edit","script","caption","hashtags","advert","brief","video","voice"] as const
+export const kinds=["image","edit","script","story","subtitles","caption","hashtags","advert","brief","video","voice"] as const
 export type Kind=typeof kinds[number]
 export const requestSchema=z.object({
  kind:z.enum(kinds),prompt:z.string().trim().min(1).max(1500),
@@ -7,7 +7,7 @@ export const requestSchema=z.object({
  image:z.string().max(2600000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/).optional()
 }).strict().refine(x=>x.kind==="edit"?!!x.image:!x.image||x.kind==="video")
 export type JobInput=z.infer<typeof requestSchema>
-export type Usage={day:number,month:number,images:number,other:number,minute:number,videos:number}
+export type Usage={day:number,month:number,images:number,other:number,voice?:number,minute:number,videos:number}
 export type Rates=Partial<Record<Kind,number>>
 export function budget(env=process.env){
  const live=env.VERCEL_ENV==="production"
@@ -17,7 +17,7 @@ export function budget(env=process.env){
   for(const k of kinds)if(Number.isSafeInteger(raw[k])&&raw[k]>0)rates[k]=raw[k]
  }
  const otherLimit=Number(env.CREATIVE_MONTHLY_OTHER_LIMIT||0)
- return {day:live?5000:200,month:live?5000:2000,rates,
+ return {perMinute:3,day:live?5000:200,month:live?5000:2000,rates,
   otherLimit:Number.isSafeInteger(otherLimit)&&otherLimit>0?otherLimit:0,
   enabled:env.CREATIVE_SPEND_APPROVED===(live?"production":"preview")&&!!env.OPENAI_API_KEY&&
     !!env.CREATIVE_RATES_VALID_UNTIL&&Date.parse(env.CREATIVE_RATES_VALID_UNTIL)>Date.now()}
@@ -25,7 +25,7 @@ export function budget(env=process.env){
 export function checkReservation(kind:Kind,usage:Usage,images:number,policy:ReturnType<typeof budget>){
  const cost=policy.rates[kind]
  if(!policy.enabled||!cost)return "Generation disabled"
- if(usage.minute>=3)return "Rate limit reached"
+ if(usage.minute>=policy.perMinute)return "Rate limit reached"
  if(usage.day+cost>policy.day||usage.month+cost>policy.month)return "Spending limit reached"
  if(kind==="video")return usage.videos<1?"Separate video credit required":null
  if(kind==="image"||kind==="edit")return usage.images>=images?"Monthly image credits used":null

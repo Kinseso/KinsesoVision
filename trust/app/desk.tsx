@@ -165,7 +165,7 @@ export default function Desk({ page: p }: { page: string }) {
     </label>
   );
   const capacity=(d?.account?.workspaceBytes??0)/1e6
-  const storageWarning=d?.account?.sharedFull?"Shared storage may not fit a full clip. Keep local copies and contact support.":d?.account?.sharedLow?"Shared storage is running low. Keep local copies.":capacity===0?"A subscription is required for new recordings. Existing evidence remains available.":used>=capacity*0.8?"Account storage nearing capacity. Export important clips before deleting.":""
+  const storageWarning=d?.account?.sharedFull?"Shared storage may not fit a full clip. Keep local copies and contact support.":d?.account?.sharedLow?"Shared storage is running low. Keep local copies.":capacity===0?"A subscription is required for new recordings. Existing evidence remains available.":used>=capacity*(d?.account?.storageAlert??80)/100?"Account storage nearing capacity. Export important clips before deleting.":""
   const stats = (
     <div className="grid">
       {[

@@ -3,7 +3,7 @@ import {useEffect,useState} from "react"
 import type {Kind} from "../../app/lib/creative/policy"
 
 const path="/api/v1/creative-jobs"
-const modes:Record<Kind,string>={image:"Image",edit:"Edit image",script:"Script",caption:"Caption",hashtags:"Hashtags",advert:"Advertising copy",brief:"Creative brief",video:"Video",voice:"Voice-over"}
+const modes:Record<Kind,string>={story:"Story",subtitles:"Subtitles",image:"Image",edit:"Edit image",script:"Script",caption:"Caption",hashtags:"Hashtags",advert:"Advertising copy",brief:"Creative brief",video:"Video",voice:"Voice-over"}
 type Job={id:string,kind:Kind,state:string,pence:number,mime:string}
 type Summary={enabled:boolean,rates:Partial<Record<Kind,number>>,jobs:Job[],imagesUsed:number,imageLimit:number,videoCredits:number}
 const asset=(id:string)=>path+"?id="+encodeURIComponent(id)

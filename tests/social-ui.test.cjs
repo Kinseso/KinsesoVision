@@ -173,7 +173,7 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
   }
  })}
  let staffVerified=false
- const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/lib/entitlements":require("../app/lib/entitlements.ts"),"@/app/support/answers":require("../app/support/answers.ts")},{env})
+ const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/lib/config-store":{},"@/app/lib/business-settings":require("../app/lib/business-settings.ts"),"@/app/lib/entitlements":require("../app/lib/entitlements.ts"),"@/app/support/answers":require("../app/support/answers.ts")},{env})
  const ask=(body,origin="https://test.invalid",cookie="")=>route[body?"POST":"GET"](new NextRequest("https://test.invalid/api/v1/support",{method:body?"POST":"GET",headers:{origin,cookie,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}))
  const body={nonce:crypto.randomUUID(),text:"Order issue",staff:true,close:true}
  assert.equal((await ask(body,"https://other.invalid")).status,403)

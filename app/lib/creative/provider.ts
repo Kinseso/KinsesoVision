@@ -5,11 +5,12 @@ export interface CreativeProvider{
  create:(input:JobInput)=>Promise<Result>
 }
 const instructions={
+ story:"Write a short original story.",subtitles:"Create a WebVTT subtitle draft from the supplied transcript. Mark estimated timings.",
  script:"Write a short original script.",caption:"Write a social caption under 400 characters.",
  hashtags:"Suggest up to eight relevant hashtags.",advert:"Write truthful short advertising copy without unsupported claims.",
  brief:"Draft a concise creative brief with audience, objective, message and visual direction."
 }
-export function openAI(key:string,send:typeof fetch=fetch):CreativeProvider{
+export function openAI(key:string,send:typeof fetch=fetch,models={textModel:"gpt-4.1-mini",imageModel:"gpt-image-1",voiceModel:"gpt-4o-mini-tts",videoModel:"sora-2"}):CreativeProvider{
  if(!key)throw Error("Missing credentials")
  async function call(path:string,data?:FormData|object){
   const form=data instanceof FormData
@@ -35,13 +36,13 @@ export function openAI(key:string,send:typeof fetch=fetch):CreativeProvider{
     form.set(kind==="video"?"input_reference":"image",new Blob([new Uint8Array(bytes)],{type:png?"image/png":"image/jpeg"}),png?"image.png":"image.jpg")
    }
    if(kind==="image"||kind==="edit"){
-    const options={model:"gpt-image-1",quality:"low",size:"1024x1024",prompt}
+    const options={model:models.imageModel,quality:"low",size:"1024x1024",prompt}
     for(const [k,v] of Object.entries(options))form.set(k,v)
     const result=await (await (kind==="edit"?call("images/edits",form):call("images/generations",options))).json()
     return {mime:"image/png",bytes:Buffer.from(result.data[0].b64_json,"base64")}
    }
    if(kind==="video"){
-    form.set("model","sora-2");form.set("seconds","4");form.set("size","1280x720")
+    form.set("model",models.videoModel);form.set("seconds","4");form.set("size","1280x720")
     const {id}=await (await call("videos",form)).json()
     if(!/^video_[a-zA-Z0-9_-]+$/.test(id))throw Error()
     for(let i=0;i<20;i++){
@@ -53,10 +54,10 @@ export function openAI(key:string,send:typeof fetch=fetch):CreativeProvider{
     throw Error("Video timed out")
    }
    if(kind==="voice"){
-    const audio=await call("audio/speech",{model:"gpt-4o-mini-tts",voice:"alloy",input:prompt})
+    const audio=await call("audio/speech",{model:models.voiceModel,voice:"alloy",input:prompt})
     return {mime:"audio/mpeg",bytes:Buffer.from(await audio.arrayBuffer())}
    }
-   const result=await (await call("responses",{model:"gpt-4.1-mini",store:false,max_output_tokens:400,
+   const result=await (await call("responses",{model:models.textModel,store:false,max_output_tokens:400,
      instructions:instructions[kind],input:prompt})).json()
    const text=result.output?.find((o:{type:string})=>o.type==="message")?.content?.find((c:{type:string})=>c.type==="output_text")?.text
    if(!text)throw Error()

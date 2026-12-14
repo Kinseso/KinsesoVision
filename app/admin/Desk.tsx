@@ -1,4 +1,6 @@
 "use client"
+import Insights from "./Insights"
+import Configuration from "./Configuration"
 import Overview from "./Overview"
 import {useEffect,useRef,useState} from "react"
 type Ticket={priority?:boolean,id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
@@ -60,7 +62,7 @@ export default function Desk({admin}:{admin:boolean}){
  },[busy,selected,draft,query,offset,filter])
  return <main className="mx-auto max-w-6xl px-4 py-8 text-slate-100 pb-32">
  <p className="text-xs uppercase tracking-widest text-teal-300">{admin?"Administrator":"Support staff"} · Kinseso Vision</p>
- {admin&&<Overview/>}
+ {admin&&<><Overview/><Insights/><div className="mt-4"><Configuration/></div></>}
  <div id="inbox" className="scroll-mt-40 my-5 flex items-center justify-between flex-wrap gap-3"><h1 className="text-3xl font-bold">Customer support</h1><button className={button} disabled={busy} onClick={()=>inbox(offset)}>Refresh inbox</button></div>
  <p role="status" className="mb-3 text-teal-200">{busy?"Updating…":message}</p>
  <fieldset disabled={busy} className="grid gap-4 md:grid-cols-[minmax(280px,2fr)_3fr]">

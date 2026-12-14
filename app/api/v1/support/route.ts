@@ -1,4 +1,6 @@
-import {activeTier,resourcesEnabled,limits} from "@/app/lib/entitlements"
+import {current} from "@/app/lib/config-store"
+import {allowance} from "@/app/lib/business-settings"
+import {activeTier,resourcesEnabled} from "@/app/lib/entitlements"
 import {getServerSession} from "next-auth"
 import {authOptions,invite,enrolled} from "@/app/lib/auth"
 import {prisma} from "@/lib/prisma"
@@ -62,7 +64,7 @@ async function handle(req:NextRequest){
     if(!messages.some(m=>m.nonce===action.nonce&&m.staff===staff)){
      if(staff&&action.lastTime!==undefined&&messages.at(-1)?.time!==action.lastTime)return fail("A new message arrived. Refresh and read it before replying.",409)
      if(messages.filter(m=>m.staff===staff&&time-m.time<60000).length>=10)return fail("Please wait a minute before sending more.",429)
-     const priority=!!uid&&!staff&&resourcesEnabled()&&limits(activeTier(await tx.billingAccount.findUnique({where:{userId:uid}}))).priority
+     const priority=!!uid&&!staff&&resourcesEnabled(process.env)&&allowance((await current()).settings,activeTier(await tx.billingAccount.findUnique({where:{userId:uid}}))).priority
      messages.push({priority,text:action.text.trim(),staff,time,nonce:action.nonce})
      const body=JSON.stringify(messages.slice(-100))
      if(prior)await tx.$executeRaw`UPDATE "SupportDesk" SET messages=${body}::jsonb,closed=${staff&&action.close===true},updated=now() WHERE id=${prior.id}`

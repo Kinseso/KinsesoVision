@@ -1194,7 +1194,8 @@ test("creative briefs are private, gated on save and removable after expiry",asy
 })
 
 test("plan controls reject spoofed grants, retain evidence and isolate team reports",async()=>{
- const {limits}=await import("../app/lib/entitlements.ts")
+ const {allowance,defaults}=await import("../app/lib/business-settings.ts")
+ const limits=tier=>allowance(defaults(),tier)
  const owner="tier-test",other="seat-test"
  try{
   env.limits=limits("essential")

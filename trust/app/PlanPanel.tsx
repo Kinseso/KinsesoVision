@@ -1,7 +1,8 @@
 "use client"
 import {useEffect,useState} from "react"
 import {api} from "./site"
-import type {Limits} from "../../app/lib/entitlements"
+import type {allowance} from "../../app/lib/business-settings"
+type Limits=ReturnType<typeof allowance>
 
 type Seat={id:string,label:string}
 type Report={incidents:number,confirmed:number|null}

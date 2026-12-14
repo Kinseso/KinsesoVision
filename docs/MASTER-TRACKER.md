@@ -25,3 +25,11 @@ Development branch `trustcloud-development`. Production is separate. No producti
 |P2|Healthcare, mobile, performance|Define privacy-approved data and measures. Exercise responsive layouts, accessibility, API load, backup recovery and incident response before release.|
 
 No earlier master tracker or Test 21B definition was found in the checkout, connected Pages listing or repository issue search. Continue recording implementation and deployment results below.
+
+## Development checkpoint 99e2bf5 and follow-up
+
+- Implemented tier quotas, camera admission, recording retention, team reporting seats, account usage, priority support, advanced ArrivalID options, private briefs, AI jobs and separate video credit gates. The first preview build failed a support test due to inherited environment flags. The follow-up explicitly passes the request runtime to the policy.
+- Verified 151 automated checks and an optimized build. Local Chromium exercised free, Professional and MFA administrator sessions, unauthorized requests, private draft isolation, paid API lockout, configuration review, stale revision rejection, rollback and camera quota reduction without removing existing devices. Admin, pricing and billing had zero horizontal overflow at 390 px.
+- Development Neon received additive configuration, pricing, invoice, AI job and credit tables. A restricted receiver function change was applied after comparing the original function with Git. An old event returned stale in a rolled-back database check. Two automatically collected sandbox invoices totalled £9.98. No production migration.
+- Sandbox trial changed from Personal to Professional to Business to Personal and then canceled. Neon matched each transition and trial expiry stayed fixed. Portal session creation succeeded. Hosted interaction and paid prorations remain unverified.
+- Paid API calls, commercial resource allowances and live checkout remain disabled. No production credentials or customer records changed. Administrator configuration is versioned, with a review token, typed confirmation and append-only rollback. New price creation was tested with mocks only.

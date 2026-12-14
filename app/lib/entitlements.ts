@@ -15,18 +15,3 @@ export function resourcesEnabled(env=process.env){
    env.VERCEL_GIT_COMMIT_REF==="main"&&env.KINSESO_RESOURCE_COSTS_APPROVED==="true":
    env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="trustcloud-development"&&env.KINSESO_BILLING_MODE==="test"
 }
-export function limits(tier:Tier|null,env=process.env){
- const base=tier?tiers[tier]:{name:"Free",storageGB:0,cameras:0,days:0,images:0,team:0,advanced:false,analytics:"none",priority:false}
- const value={...base}
- if(tier&&env.KINSESO_PLAN_LIMITS){
-  const settings=JSON.parse(env.KINSESO_PLAN_LIMITS)[tier]??{}
-  for(const key of ["storageGB","cameras","days","images","team"] as const){
-   const n=settings[key]
-   if(n===undefined)continue
-   if(!Number.isSafeInteger(n)||n<0||n>base[key]||(n===0&&["days","storageGB","cameras"].includes(key)))throw Error("Invalid plan configuration")
-   value[key]=n
-  }
- }
- return {...value,storageBytes:value.storageGB*1_000_000_000}
-}
-export type Limits=ReturnType<typeof limits>

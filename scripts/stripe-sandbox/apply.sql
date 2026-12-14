@@ -6,7 +6,7 @@ CREATE TABLE kinseso_test_hook.last_update (
 -- next statement
 REVOKE ALL ON kinseso_test_hook.last_update FROM PUBLIC, kinseso_test_receiver;
 -- next statement
-CREATE FUNCTION kinseso_test_hook.apply_event(e jsonb)
+CREATE OR REPLACE FUNCTION kinseso_test_hook.apply_event(e jsonb)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
   a public."BillingAccount"%ROWTYPE;
@@ -40,6 +40,9 @@ BEGIN
     WHEN 'price_1UmXIfJQmRqVm2CuQOaTNboP' THEN 'essential'
     WHEN 'price_1UmXIhJQmRqVm2CuiAbbVRKX' THEN 'professional'
     WHEN 'price_1UmXIjJQmRqVm2CuwlA9hAvL' THEN 'premium' END;
+  IF tier IS NULL THEN
+    SELECT c.tier INTO tier FROM public."BillingCatalog" c WHERE c.price=item#>>'{price,id}' AND NOT c.live;
+  END IF;
   IF tier IS NULL THEN RETURN 'ignored'; END IF;
   expiry := CASE WHEN state='trialing' THEN e->>'trial_end'
     ELSE coalesce(item->>'current_period_end',e->>'current_period_end') END;
@@ -47,10 +50,13 @@ BEGIN
   IF state IN ('trialing','active') AND coalesce(expiry,0)<=0 THEN RETURN 'invalid'; END IF;
   INSERT INTO public."BillingWebhookEvent"(id) VALUES (e->>'event') ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN 'duplicate'; END IF;
-  IF a.status='canceled' OR (a.status='active' AND state='trialing') THEN RETURN 'stale'; END IF;
+  IF a.status='canceled' OR (state='active' AND a.status='active' AND a."accessUntil">to_timestamp(expiry) AT TIME ZONE 'UTC' AND
+     EXISTS(SELECT 1 FROM kinseso_test_hook.last_update WHERE subscription=sub AND created=stamp)) OR (a.status='active' AND state='trialing') THEN RETURN 'stale'; END IF;
   INSERT INTO kinseso_test_hook.last_update AS last(subscription,created) VALUES (sub,stamp)
     ON CONFLICT (subscription) DO UPDATE SET created=excluded.created WHERE last.created<=excluded.created;
   IF NOT FOUND THEN RETURN 'stale'; END IF;
+  INSERT INTO public."SubscriptionTerms"(subscription,price) VALUES(sub,item#>>'{price,id}')
+    ON CONFLICT(subscription) DO UPDATE SET price=excluded.price;
   UPDATE public."BillingAccount" SET "stripeSubscriptionId"=sub, plan=tier,status=state,
     "accessUntil"=to_timestamp(expiry) AT TIME ZONE 'UTC',
     "trialUsedAt"=coalesce(a."trialUsedAt",to_timestamp(started) AT TIME ZONE 'UTC'),"updatedAt"=now()

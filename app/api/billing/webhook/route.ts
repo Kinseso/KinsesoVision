@@ -22,7 +22,12 @@ export async function POST(req:Request){
  const sub=await stripeRequest("subscriptions/"+id)
  const customer=typeof sub.customer==="string"?sub.customer:sub.customer?.id
  const item=sub.items?.data?.[0]
- const plan=Object.entries(cfg.prices).find(([,price])=>price===item?.price?.id)?.[0]
+ if(sub.id!==id||sub.livemode!==cfg.isLive||typeof customer!=="string"||!/^cus_[a-zA-Z0-9]+$/.test(customer))return new Response("Invalid subscription",{status:400})
+ let plan=Object.entries(cfg.prices).find(([,price])=>price===item?.price?.id)?.[0]
+ if(!plan&&typeof item?.price?.id==="string"){
+  const [match]=await prisma.$queryRaw<{tier:string}[]>`SELECT tier FROM "BillingCatalog" WHERE price=${item.price.id} AND live=${cfg.isLive}`
+  plan=match?.tier
+ }
  if(!plan||sub.items?.data?.length!==1)return NextResponse.json({received:true})
  // Stripe moved period boundaries to subscription items in 2025-03-31.basil.
  const end=sub.status==="trialing"?sub.trial_end:(item.current_period_end??sub.current_period_end)
@@ -30,11 +35,15 @@ export async function POST(req:Request){
   return new Response("Missing subscription period",{status:503})
  }
  await prisma.$transaction(async tx=>{
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${customer}))`
  const account=await tx.billingAccount.findUnique({where:{stripeCustomerId:customer}})
  if(!account)return
  const inserted=await tx.billingWebhookEvent.createMany({data:[{id:event.id}],skipDuplicates:true})
  if(!inserted.count)return
  if(account.stripeSubscriptionId&&account.stripeSubscriptionId!==id)return
+ if(account.status==="canceled"&&sub.status!=="canceled")return
+ if(account.status==="active"&&sub.status==="trialing")return
+ await tx.$executeRaw`INSERT INTO "SubscriptionTerms"(subscription,price) VALUES(${id},${item.price.id}) ON CONFLICT(subscription) DO UPDATE SET price=excluded.price`
  await tx.billingAccount.update({where:{userId:account.userId},data:{stripeSubscriptionId:id,plan,status:sub.status,accessUntil:typeof end==="number"?new Date(end*1000):null,trialUsedAt:account.trialUsedAt??(sub.trial_start?new Date(sub.trial_start*1000):null)}})
  })
  return NextResponse.json({received:true})

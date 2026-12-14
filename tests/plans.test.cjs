@@ -1,6 +1,7 @@
 const {test}=require("node:test")
 const assert=require("node:assert/strict")
-const {activeTier,limits,resourcesEnabled}=require("../app/lib/entitlements.ts")
+const {defaults,allowance,validate}=require("../app/lib/business-settings.ts")
+const {activeTier,resourcesEnabled}=require("../app/lib/entitlements.ts")
 const {checkReservation,budget,requestSchema}=require("../app/lib/creative/policy.ts")
 const {openAI,generate}=require("../app/lib/creative/provider.ts")
 const {randomUUID}=require("node:crypto")
@@ -8,7 +9,7 @@ const {randomUUID}=require("node:crypto")
 test("tier quotas, expiry boundary, production approval and configuration ceilings",()=>{
  const now=new Date()
  for(const [tier,gb,cameras,days,images,team] of [["essential",10,1,7,5,0],["professional",50,3,30,20,0],["premium",150,10,90,50,5]]){
-  const l=limits(tier,{})
+  const l=allowance(defaults(),tier)
   assert.deepEqual([l.storageBytes,l.cameras,l.days,l.images,l.team],[gb*1e9,cameras,days,images,team])
   for(const status of ["trialing","active","canceled","past_due","incomplete","unpaid","paused"]){
    const a={status,plan:tier,accessUntil:new Date(+now+1)}
@@ -19,9 +20,12 @@ test("tier quotas, expiry boundary, production approval and configuration ceilin
  const env={VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main"}
  assert.equal(resourcesEnabled(env),false)
  assert.equal(resourcesEnabled({...env,KINSESO_RESOURCE_COSTS_APPROVED:"true"}),true)
- assert.equal(limits(null).cameras,0)
- assert.equal(limits("premium",{KINSESO_PLAN_LIMITS:'{"premium":{"images":12}}'}).images,12)
- assert.throws(()=>limits("premium",{KINSESO_PLAN_LIMITS:'{"premium":{"images":500}}'}))
+ assert.equal(allowance(defaults(),null).cameras,0)
+ const config=defaults()
+ config.plans.premium.images=12
+ assert.equal(allowance(validate(config,false),"premium").images,12)
+ config.plans.premium.images=-1
+ assert.throws(()=>validate(config,false))
 })
 test("AI requires explicit scoped approvals, positive prices, budget, rate and credits",()=>{
  const env={VERCEL_ENV:"preview",CREATIVE_RATES_VALID_UNTIL:"2099-01-01",CREATIVE_MAX_PENCE:'{"image":10,"video":40,"script":2}',OPENAI_API_KEY:"mock"}
@@ -63,4 +67,19 @@ test("mock generations require consent, moderate input and output and never publ
  await assert.rejects(generate({...provider,moderate:async()=>false},job))
  await assert.rejects(generate(provider,{...job,rights:false}))
  assert.equal(calls.length,before)
+})
+
+test("business settings reject unknown keys, excessive budgets and invalid permissions",()=>{
+ const s=defaults()
+ assert.deepEqual(validate(s,false),s)
+ assert.deepEqual(validate(defaults(true),true),defaults(true))
+ assert.throws(()=>validate({...s,secret:"forbidden"},false))
+ assert.throws(()=>validate({...s,ai:{...s.ai,monthlyPence:2001}},false))
+ assert.throws(()=>validate({...s,ai:{...s.ai,monthlyPence:5001}},true))
+ assert.throws(()=>validate({...s,coupon:"abc",promotionCodes:true},false))
+ assert.throws(()=>validate({...s,trialDays:365},false))
+ s.plans.essential.recording=false
+ assert.equal(allowance(s,"essential").storageBytes,0)
+ assert.equal(allowance(s,"essential").cameras,0)
+ assert.equal(allowance(s,null).arrival,false)
 })
