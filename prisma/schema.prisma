@@ -14,6 +14,7 @@ model User {
   password  String?
   createdAt DateTime @default(now())
 
+  billingAccount BillingAccount?
   files     File[]
   folders   Folder[]
   posts     Post[]
@@ -132,4 +133,23 @@ model DatingMatch {
   profileB   DatingProfile @relation("matchB", fields: [profileBId], references: [id])
 
   @@unique([profileAId, profileBId])
+}
+
+model BillingAccount {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  stripeCustomerId String? @unique
+  stripeSubscriptionId String? @unique
+  checkoutSessionId String? @unique
+  checkoutReservedAt DateTime?
+  trialUsedAt DateTime?
+  plan String @default("free")
+  status String @default("inactive")
+  accessUntil DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model BillingWebhookEvent {
+  id String @id
+  receivedAt DateTime @default(now())
 }
