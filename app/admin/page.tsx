@@ -1,5 +1,6 @@
 import {getServerSession} from "next-auth"
 import {authOptions} from "@/app/lib/auth"
+import ReleaseProgress from "./ReleaseProgress"
 import Desk from "./Desk"
 
 export const dynamic="force-dynamic"
@@ -11,5 +12,5 @@ export default async function Admin(){
   <p className="my-5">Only enrolled team members can open this dashboard. Customers can use the support button on this page.</p>
   <a className="underline" href={user?"/":"/login"}>{user?"Return home":"Sign in"}</a>
  </main>
- return <Desk admin={user.adminVerified===true}/>
+ return <>{user.adminVerified===true&&<ReleaseProgress/>}<Desk admin={user.adminVerified===true}/></>
 }

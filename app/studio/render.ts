@@ -1,6 +1,6 @@
 import {dimensions,duration,type Project,type Scene} from "../lib/creative/project"
-export type Asset={id:string,mime:string,generated:boolean}
-export const source=(a:Asset)=>a.generated?"/api/v1/creative-jobs?id="+a.id:"/api/v1/studio?asset="+a.id
+export type Asset={id:string,mime:string,generated:boolean,local?:string}
+export const source=(a:Asset)=>a.local?.startsWith("blob:")?a.local:a.generated?"/api/v1/creative-jobs?id="+a.id:"/api/v1/studio?asset="+a.id
 export type Visual=HTMLImageElement|HTMLVideoElement
 const palettes={Midnight:["#10172d","#14637c","#65f8d0"],Plum:["#241432","#733858","#fec2e8"],Forest:["#092622","#267059","#defc88"],Ember:["#391920","#954935","#ffde95"]}
 export async function loadVisual(asset:Asset){
@@ -37,7 +37,7 @@ function lines(ctx:CanvasRenderingContext2D,text:string,width:number){
  if(row)out.push(row)
  return out
 }
-export function paint(canvas:HTMLCanvasElement,p:Project,s:Scene,visual?:Visual,f=0){
+export function paint(canvas:HTMLCanvasElement,p:Project,s:Scene,visual?:Visual,f=0,local=false){
  const [w,h]=dimensions(p)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const c=canvas.getContext("2d",{willReadFrequently:s.effect==="Green screen"})!
@@ -78,13 +78,13 @@ export function paint(canvas:HTMLCanvasElement,p:Project,s:Scene,visual?:Visual,
  while(lines(c,s.title,max).length*size>h*.33&&size>unit*.035){size*=.92;c.font="bold "+size+"px sans-serif"}
  const title=lines(c,s.title,max)
  title.forEach((l,i)=>c.fillText(l,x,y-unit*.03-(title.length-1-i)*size*1.1,max))
- c.fillStyle=accent;c.font="bold "+unit*.023+"px sans-serif";c.fillText("AI-ASSISTED DESIGN   •   CREATIVE MEDIA",x,h*.956,max)
+ c.fillStyle=accent;c.font="bold "+unit*.023+"px sans-serif";c.fillText(local?"LOCAL EDITOR   •   CREATIVE MEDIA":"AI-ASSISTED DESIGN   •   CREATIVE MEDIA",x,h*.956,max)
 }
 export function download(data:Blob,name:string){
  const a=document.createElement("a");a.href=URL.createObjectURL(data);a.download=name;a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
-export async function movie(canvas:HTMLCanvasElement,p:Project,library:Asset[],progress:(n:number)=>void,signal:AbortSignal){
+export async function movie(canvas:HTMLCanvasElement,p:Project,library:Asset[],progress:(n:number)=>void,signal:AbortSignal,local=false){
  if(!p.scenes.every(s=>s.approved))throw Error("Approve every scene before export")
  if(!window.MediaRecorder||!MediaRecorder.isTypeSupported("video/webm")||!canvas.captureStream)throw Error("Use a browser with WebM support")
  const find=(id:string)=>{
@@ -137,7 +137,7 @@ export async function movie(canvas:HTMLCanvasElement,p:Project,library:Asset[],p
    signal.throwIfAborted()
    const v=s.media?visuals.get(s.media):undefined
    if(v instanceof HTMLVideoElement){await seek(v,s.trim);await v.play()}
-   paint(canvas,p,s,v)
+   paint(canvas,p,s,v,0,local)
    if(!elapsed){r.start(500);if(p.music)play(p.music,.16,true)}
    const speech=s.voice?play(s.voice,1,false):null
    const start=performance.now()
@@ -146,7 +146,7 @@ export async function movie(canvas:HTMLCanvasElement,p:Project,library:Asset[],p
     if(document.hidden||failed)throw Error("Keep this tab active during rendering")
     const t=(performance.now()-start)/1000
     if(t>=s.duration)break
-    paint(canvas,p,s,v,t/s.duration);progress(Math.floor(100*(elapsed+t)/total))
+    paint(canvas,p,s,v,t/s.duration,local);progress(Math.floor(100*(elapsed+t)/total))
     await new Promise(resolve=>setTimeout(resolve,40))
    }
    speech?.stop()

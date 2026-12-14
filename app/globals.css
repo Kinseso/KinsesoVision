@@ -147,3 +147,8 @@ html{scroll-padding-top:100px}
 @media(max-width:700px){.kv-emblem{left:59%;width:91vw}.kv-watermark{opacity:.08}.kv-emblem b{font-size:88vw}}
 @media(prefers-reduced-motion:reduce){.kv-watermark>*{animation:none}.kv-emblem{transform:translate(-50%,-50%)}}
 @media print,(forced-colors:active),(prefers-contrast:more){.kv-watermark{display:none}}
+
+.kv-skip{position:fixed;top:8px;left:8px;padding:14px;background:#99f6e4;color:#071123;z-index:9999;transform:translateY(-150%)}
+.kv-skip:focus{transform:none}
+.kv-dir :focus-visible,.kv-top :focus-visible{outline:3px solid #99f6e4;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.kv-dir *,.kv-top *{transition:none!important;animation:none!important}}

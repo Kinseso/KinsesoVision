@@ -1,0 +1,31 @@
+const {readFileSync}=require("node:fs")
+const ts=require("typescript")
+const directory={}
+new Function("exports","require",ts.transpileModule(readFileSync("app/Directory.tsx","utf8"),{
+ compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+}).outputText)(directory,require)
+const origin="https://www.kinsesogroups.co.uk"
+const paths=directory.groups.flatMap(([group,,items])=>items.map(([title,path])=>({group,title,path})))
+async function check(item){
+ const started=Date.now()
+ let url=new URL(item.path,origin)
+ for(let n=0;n<=4;n++){
+  if(url.origin!==origin||url.username||url.password||url.pathname.startsWith("/api/"))throw Error("Redirect outside page scope")
+  const response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(15000)})
+  if([301,302,303,307,308].includes(response.status)){
+   await response.body?.cancel()
+   url=new URL(response.headers.get("location"),url);continue
+  }
+  const body=await response.text()
+  const ok=response.status===200&&response.headers.get("content-type")?.includes("text/html")&&
+   !body.includes("NEXT_HTTP_ERROR_FALLBACK;404")&&!body.includes("Application error: a server-side exception")
+  return {...item,status:response.status,ok,ms:Date.now()-started,landing:url.pathname}
+ }
+ throw Error("Redirect loop")
+}
+;(async()=>{
+ for(let i=0;i<paths.length;i+=2){
+  const batch=await Promise.all(paths.slice(i,i+2).map(item=>check(item).catch(()=>({...item,ok:false,status:"unreachable"}))))
+  for(const result of batch){console.log(JSON.stringify(result));if(!result.ok)process.exitCode=1}
+ }
+})()
