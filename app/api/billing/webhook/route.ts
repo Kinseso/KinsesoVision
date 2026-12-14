@@ -11,6 +11,11 @@ export async function POST(req:Request){
  if(!validStripeSignature(raw,req.headers.get("stripe-signature")||"",cfg.secret))return new Response("Invalid signature",{status:400})
  const event=JSON.parse(raw)
  if(event.livemode!==cfg.isLive||typeof event.id!=="string")return new Response("Invalid event",{status:400})
+ if(event.type==="checkout.session.expired"){
+ const checkout=event.data?.object
+ if(typeof checkout?.id==="string"&&typeof checkout?.customer==="string")await prisma.billingAccount.updateMany({where:{checkoutSessionId:checkout.id,stripeCustomerId:checkout.customer,stripeSubscriptionId:null,trialUsedAt:null},data:{checkoutSessionId:null,checkoutReservedAt:null}})
+ return NextResponse.json({received:true})
+ }
  if(!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
  const id=event.data?.object?.id
  if(typeof id!=="string"||!/^sub_[a-zA-Z0-9]+$/.test(id))return new Response("Invalid subscription",{status:400})
