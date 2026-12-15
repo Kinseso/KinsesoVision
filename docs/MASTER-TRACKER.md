@@ -2,13 +2,20 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
-## Beta 23 • release candidate
+## Beta 23 • 15 December 2026
+
+- Development [8ad72b0](https://github.com/Kinseso/KinsesoVision/actions/runs/49486299068) • [Protected Preview](https://kinseso-vision-34ckq30nx-kingsley-iziegbe-agbeso-s-projects.vercel.app) • 223 tests, optimized build and CI passed. Seven protected GET checks passed, including the staff-only boundary. No authenticated hosted user session verified.
+- Production [0c92bfb](https://github.com/Kinseso/KinsesoVision/actions/runs/49486625597) • [Deployment](https://kinseso-vision-q6r5y6fno-kingsley-iziegbe-agbeso-s-projects.vercel.app) • 191 tests, optimized build and CI passed. [Live release notes](https://www.kinsesogroups.co.uk/releases). Selective release only. No production schema, credentials or customer record changes. Rollback tag rollback/pre-hold-a7801b8 verified.
+- Public checks • Canonical revision and security headers verified, status 200 and control 403. [54 destinations](audit/0c92bfb.jsonl) returned 200. Local production build passed 69 guest routes at 320 and 1024 pixels with de-DE locale and Asia/Kolkata time zone. These checks establish reachability and layout only.
+- Live Chromium at 320, 390 and 1366 pixels • token offer warning, payment hold, plan filters, invalid input, no match, reset, multilingual timed transcript download, keyboard focus and approval reset passed. No public financial or provider actions.
+- Disposable PostgreSQL and Chromium • Rehearsed configuration, creative storage, studio and care SQL. MFA, origin, plan rollback, activation denial, private quotes, ArrivalID withdrawal, synthetic orders and paper trading passed. WebM export first failed under concurrent load in two tests. Both passed separately without relaxing assertions. Stress reliability remains open.
+- Social and recording regression • FRIENDS_ONLY=yes passed self-request denial, consent, declined request, deduplicated chat, third-party isolation and revocation. QUEUE_ONLY=yes verified an offline ZIP and six synthetic WebM checksums after reconnect. No physical recording or sustained streaming test.
 
 - **P0 payment security** • [Release gates](PHASE-2.md). Stripe live charges enabled, payouts disabled, one pending item. Zero live payment links. One enabled www endpoint for subscription create/update/delete and Checkout expiration. A configured destination does not establish successful signed delivery. No invoice or refund subscriptions observed. New payment access remains closed. Administrator activation is development-only, fail-closed and requires independent sign-off.
 - **Sandbox** • Read-only invoice recheck confirmed automatic £0 on 14 December 2026, £4.99 on 28 December and £4.99 on 28 January 2027, all paid with zero due balance. Development Neon shows the corresponding active Personal plan (internal essential). Prior cancellation and failure fixtures are historical. No live payments tested.
 - **P0 Creative Pilot** • Six previous provider successes in the development acceptance record. Estimated USD 0.020833 is not actual spend. Zero reconciled studio charges observed. Additional paid tests held pending provider cost totals. Local authenticated tests passed project isolation, media exports, approval reset, Social draft, mock deductions and recovery. No chargeable service enabled.
 - **P1 Social and recording** • Three disposable local users exercised guest approval, removal, mute and call hangup. No internet relay, physical hardware or formal Test 21B completion claim. [Media setup and cost assumptions](PHASE-2.md) show continuous retention across all cameras exceeds every plan quota at 1 Mbps.
-- **P0 Token** • [Listing decision and dependencies](TOKEN-READINESS.md). No issued asset, trading, sale, sold-out status or listing. Keep demo separate from payments. Public safety guidance included in this candidate. [Module-by-module decisions](MENU-REVIEW.md) remain in force.
+- **P0 Token** • [Listing decision and dependencies](TOKEN-READINESS.md). No issued asset, trading, sale, sold-out status or listing. Keep demo separate from payments. Public safety guidance released. [Module-by-module decisions](MENU-REVIEW.md) remain in force.
 
 ## Remaining work · 15 December 2026
 

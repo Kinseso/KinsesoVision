@@ -90,3 +90,7 @@ Development 218 tests and production 188 tests passed. Both builds, both GitHub 
 Production verified the exact revision, health, unauthenticated control denial and [54 directory URLs](audit/a7801b8.jsonl). Health, insurance, ArrivalID preview, reports, stats, incident review, settings redirect and admin returned private no-store, noindex and same-origin resource headers. See [service integration scope](INTEGRATIONS.md).
 
 [Live mobile and desktop browser checks](audit/a7801b8-live.txt) passed with synthetic inputs. No live call to a customer, real quote request or partner submission was made.
+
+## Beta 23 • 15 December 2026
+
+[Development 8ad72b0](https://github.com/Kinseso/KinsesoVision/actions/runs/49486299068) and [production 0c92bfb](https://github.com/Kinseso/KinsesoVision/actions/runs/49486625597) passed CI. Vercel production dpl_6C6QBqiUm7ruwCroYHA4z8pJLFwm. Verified [www](https://www.kinsesogroups.co.uk/releases), [all public links](audit/0c92bfb.jsonl), token warnings, captions and plan comparison at three widths. New customer payments remain closed. No migration. Previous production dpl_9sEF68SmeT7fRUMdGNB92CEydp6c corresponds to rollback/pre-hold-a7801b8. If rollback is needed keep hosted payment settings off, recheck Stripe links and verify the canonical SHA and payment hold immediately.
