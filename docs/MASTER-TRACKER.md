@@ -318,3 +318,15 @@ Browser uses page-local search tabs and explicit device-local bookmarks. No web 
 Production 282d793, Preview ebc461a. Directory item 26 now covers [free pilot limits](https://www.kinsesogroups.co.uk/trust/pricing) and item 27 [compares subscription allowances](https://www.kinsesogroups.co.uk/pricing). Minimum requirements stay in page memory. No automatic plan selection, subscription change or payment. See [release log](RELEASES.md).
 
 Development reads validated business settings. Production uses the three approved planning defaults only. Before enabling live subscriptions, validate cost, verify all resource permissions, reconcile the live Stripe catalogue with approved configuration revisions, and complete payment lifecycle checks. Keep simulation choices separate from commercial plans. No production database changes.
+
+### Beta 22 · six workstreams and administrator integration checks
+Development 6e3bb85 and production a7801b8. [Service interfaces and dependencies](INTEGRATIONS.md) · [Local workflows](audit/a7801b8-local.txt) · [Compact layout checks](audit/a7801b8-layout.jsonl).
+
+| Priority | Implemented and exercised | Acceptance work remaining |
+|---|---|---|
+| P1 Social | Answered peer timeout, connection interruption notice and bounded signalling requests. Three local accounts tested stage consent, host moderation, audio/video and device release. | Validate real TURN, NAT, background tabs and cellular handovers. |
+| P1 Creative | No-cost four-scene template and line-by-line script conversion, editable shot directions, estimates, caption and storyboard exports. Authenticated development jobs used mocks. | Verify commercial model access, rates, licensing and reconciliation. No chargeable provider activated. |
+| P1 Recording | Pending ZIP with original WebM and SHA-256 metadata. Offline synthetic clip, reload, backup, retry and Vault checksum tested in a disposable database. | Hardware tests, real storage resilience and long-duration restore exercises. Local copies are unencrypted and unverified. |
+| P1 Care | Private on-screen budget comparison, daily and per-visit averages. Two test agencies, permissions, expiry display and withdrawal. | Real agency onboarding, provider vetting, safeguarding and retention. Hosted production inbox remains off. |
+| P0 Partners | Manual insurance CSV with formula escaping and controlled synthetic ArrivalID export. Consent isolation and withdrawal checked in development. | Authorised broker connectivity, insurance permissions, partner agreements, credentials and signed test transactions. |
+| P0 Access | Administrator-only service diagnostics with fixed status labels, added sensitive route headers, keyboard focus and reduced motion. 69 local routes checked at 320 and 1024 px with de-DE and Asia/Kolkata. | Independent accessibility review, translations, data protection and production device verification. |

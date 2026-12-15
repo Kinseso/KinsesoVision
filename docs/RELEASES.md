@@ -82,3 +82,11 @@ Beta 21 · 282d793d511438da5ef953ac179a469e4f14eba7 · [production](https://kins
 Production candidate passed 185 automated tests, build, isolated release smoke including media export, and comparison tests at 320, 390 and 1366 pixels. Development build passed with 214 tests, then the expanded suite passed 215. An additional PLANS_ONLY=yes run of tests/local-auth.py used disposable local PostgreSQL, a free account, a Professional subscriber and an MFA administrator. The three-camera comparison followed quota changes and rollback (3 to 2 to 3). Unconfirmed administrative writes were rejected.
 
 Live verification passed for the revision, security headers, status, signed-out admin denial, [54 menu URLs](audit/282d793.jsonl) and [plan comparisons at three widths](audit/282d793-plans.txt).
+
+Beta 22 · a7801b8fb42e27c7d0542766e8ebf614993e7284 · [production deployment](https://kinseso-vision-2yowxvp40-kingsley-iziegbe-agbeso-s-projects.vercel.app) · dpl_9sEF68SmeT7fRUMdGNB92CEydp6c. Remote rollback/pre-integrations-282d793 verified at 282d793d511438da5ef953ac179a469e4f14eba7. Restore dpl_4DpnKTPgrTWiPjn1KXFLZnbrxNtQ if necessary. [Development Preview](https://kinseso-vision-bvszv5n5p-kingsley-iziegbe-agbeso-s-projects.vercel.app) · 6e3bb8585d1c6fb31faab15d7ca3708007adfeab. No production migration, credentials change or new paid provider. Admin checks inspect presence only.
+
+Development 218 tests and production 188 tests passed. Both builds, both GitHub CI runs, protected development checks, 69 compact guest layouts and the release smoke test passed. npm audit found no known dependency vulnerabilities. Disposable account tests used local PostgreSQL, a loopback media relay, synthetic browser devices and mocked AI. [Workflow evidence](audit/a7801b8-local.txt).
+
+Production verified the exact revision, health, unauthenticated control denial and [54 directory URLs](audit/a7801b8.jsonl). Health, insurance, ArrivalID preview, reports, stats, incident review, settings redirect and admin returned private no-store, noindex and same-origin resource headers. See [service integration scope](INTEGRATIONS.md).
+
+[Live mobile and desktop browser checks](audit/a7801b8-live.txt) passed with synthetic inputs. No live call to a customer, real quote request or partner submission was made.

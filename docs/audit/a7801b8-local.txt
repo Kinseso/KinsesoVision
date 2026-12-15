@@ -1,0 +1,48 @@
+auth22:Concurrent budget, idempotency, private downloads and deletion passed with mock AI.
+auth22:Care request, two independent quotes, recipient isolation, consent, replay and withdrawal passed.
+auth22:390 Social invitation, draft suppression, cooldown and zero writes passed.
+auth22:1366 Social invitation, draft suppression, cooldown and zero writes passed.
+auth22:/stats signed-in menu passed
+auth22:/ai signed-in menu passed
+auth22:/report signed-in menu passed
+auth22:/logistics signed-in menu passed
+auth22:/trust/app/devices signed-in menu passed
+auth22:ArrivalID recipient scope, financial field rejection, account isolation and withdrawal passed.
+auth22:Signed-in order comparison, origin, price, isolation and cancellation passed.
+auth22:Signed-in simulated buy, sell, scheduled purchases, history export, strategy lab and reload passed.
+auth22:Professional camera limit, creative isolation, spending gate and analytics passed.
+auth22:Studio ownership, plan access, recovery, approvals, PNG, VTT, WebM audio/video, Social draft, duplication and layouts passed.
+auth22:Account confirmation, action binding, replay protection and session revocation passed.
+auth22:Admin cost reconciliation, conservative cap, promotional credits and replay rejection passed.
+auth22:Authenticated background jobs, model quote binding, asset serving and mock deductions passed.
+auth22:Admin MFA, origin, double confirmation, revision conflict, downgrade preservation and rollback passed.
+auth22:/admin mobile layout passed
+auth22:/pricing mobile layout passed
+auth22:/trust/app/billing mobile layout passed
+queue22:Concurrent budget, idempotency, private downloads and deletion passed with mock AI.
+queue22:Offline backup, unchanged bytes, retained queue, verified upload and vault checksum passed
+calls22:Concurrent budget, idempotency, private downloads and deletion passed with mock AI.
+calls22:No route warning and device release passed
+calls22:Two viewers, no early capture, host approval, guest camera, split video and mixed audio track passed
+calls22:Mute, camera off, removal, declined request, host feed restoration and shutdown passed
+calls22:audio one-to-one connection and hangup passed
+calls22:video one-to-one connection and hangup passed
+desk22c:390 search filters, tabs, navigation, bookmarks and address validation passed
+desk22c:390 quote costs, separation, clearing and planning tools passed
+desk22c:390 synthetic travel preview passed
+desk22c:390 safe CSV, scoped JSON, local template and edited script export passed
+desk22c:1366 search filters, tabs, navigation, bookmarks and address validation passed
+desk22c:1366 quote costs, separation, clearing and planning tools passed
+desk22c:1366 synthetic travel preview passed
+desk22c:1366 safe CSV, scoped JSON, local template and edited script export passed
+care22:390 Care schedule, encrypted family and agency files, quote comparison, invalid files and clearing passed
+care22:1366 Care schedule, encrypted family and agency files, quote comparison, invalid files and clearing passed
+smoke22:/ mobile passed
+smoke22:/admin mobile passed
+smoke22:/pricing mobile passed
+smoke22:/releases mobile passed
+smoke22:/analytics mobile passed
+smoke22:/trust/creators?view=design mobile passed
+smoke22:/studio/local mobile passed
+smoke22:Encrypted backup, wrong password, overwrite protection, reload, recovery and deletion passed.
+smoke22:Export, control restrictions, zero media writes and desktop layout passed.
