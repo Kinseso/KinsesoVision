@@ -8,6 +8,21 @@ export default function ArrivalPartners(){
  const [scope,select]=useState<string[]>(["alias"])
  const [preview,show]=useState(false)
  const [message,say]=useState("")
+ const values=["Sample 01","Unverified","Yes"]
+ function example(){
+  if(!preview||!scope.length)return
+  const record={
+   version:1,sandbox:true,recipient:organisations[index],purpose:"Gateway referral",
+   fields:Object.fromEntries(fields.flatMap((field,i)=>scope.includes(field)?[[field,values[i]]]:[])),
+   identityVerified:false,checkIn:false,borderClearance:false,transmission:"none"
+  }
+  const a=document.createElement("a")
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:"application/json"}))
+  a.download="arrivalid-synthetic-example.json"
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  say("Sample download requested. No information sent to a partner.")
+ }
  return <main className="suite">
   <span className={styles.badge}>Partner sandbox · no external connection</span>
   <h1>ArrivalID partner preview</h1>
@@ -33,7 +48,14 @@ export default function ArrivalPartners(){
    </article>
    <article>
     <small>SYNTHETIC DATA ONLY</small><h2>{organisations[index]}</h2>
-    {preview?<dl className={styles.grid}>{fields.map((name,i)=>scope.includes(name)?<div key={name}><dt>{name}</dt><dd>{["Sample 01","Unverified","Yes"][i]}</dd></div>:null)}</dl>:<p>Select fields and preview what a referral would contain.</p>}
+    {preview?<dl className={styles.grid}>{fields.map((name,i)=>scope.includes(name)?<div key={name}><dt>{name}</dt><dd>{values[i]}</dd></div>:null)}</dl>:<p>Select fields and preview what a referral would contain.</p>}
+    {preview&&<><p>For integration planning only. This unsigned example cannot be used as a credential.</p>
+    <button onClick={example}>Download synthetic JSON</button></>}
+    <details><summary>Before connecting a real partner</summary>
+     <ul><li>Confirm the organisation, lawful purpose and permitted fields.</li>
+     <li>Agree retention and deletion terms. Test consent expiry and withdrawal.</li>
+     <li>Verify partner authentication, signed responses and audit records in an authorised test environment.</li></ul>
+    </details>
     <p>No bank details, transaction history or credit score are collected or shared. These cannot establish a person's identity or permission to travel.</p>
     <p>Never enter real passport numbers, financial information or travel documents into this sandbox.</p>
     <div className="bar"><a href="/trust/app/arrival-id">ArrivalID consent settings</a><a href="/trust/app/gateway">Gateway checklist</a></div>

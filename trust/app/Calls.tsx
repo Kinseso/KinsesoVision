@@ -1,5 +1,6 @@
 "use client"
 import {useState,useRef,useEffect} from "react"
+import {linkHealth} from "../lib/link-health"
 import {stageMix} from "./stageMix"
 import {api} from "./site"
 type Friend={id:string;name:string;accepted:number}
@@ -19,6 +20,8 @@ async function gather(pc:RTCPeerConnection,s:RTCSessionDescriptionInit){
 export default function Calls({friends}:{friends:Friend[]}){
  const [inbox,receive]=useState<Invite[]>([]),[selected,pick]=useState<string[]>([]),[mode,choose]=useState("video"),[active,set]=useState(""),[note,say]=useState(""),[count,show]=useState(0)
  const local=useRef<HTMLVideoElement>(null),remote=useRef<HTMLVideoElement>(null),media=useRef<MediaStream|null>(null)
+ const waiting=useRef(new Map<string,number>())
+ const [interrupted,interrupt]=useState(false)
  const peers=useRef(new Map<string,RTCPeerConnection>()),generation=useRef(0)
  const [muted,mute]=useState(false),[off,disable]=useState(false),[blocked,block]=useState(false)
  const [seats,renderSeats]=useState<Record<string,string>>({}),[pending,wait]=useState(false)
@@ -120,12 +123,14 @@ export default function Calls({friends}:{friends:Friend[]}){
  }
  function close(id:string){
    if(id===guestId.current)releaseStage()
+   waiting.current.delete(id)
    names.current.delete(id)
    delete stage.current[id];renderSeats({...stage.current})
    const pc=peers.current.get(id);peers.current.delete(id);pc?.close()
    void signal("leave",{id}).catch(()=>{})
  }
  function end(){
+   interrupt(false)
    generation.current++
    releaseStage();watching.current="";busy.current=false;wait(false)
    if(audio.current)void audio.current.close().catch(()=>{})
@@ -146,7 +151,9 @@ export default function Calls({friends}:{friends:Friend[]}){
      if(!media.current&&!peers.current.size&&!document.hidden){
        const rows=await signal("list");if(alive){receive(rows);block(false)}
      }
+     let recovering=false
      for(const [id,pc] of [...peers.current]){
+       let expired=false
        try{
         const before=stage.current[id]
         const c=await signal("check",{id})
@@ -156,10 +163,16 @@ export default function Calls({friends}:{friends:Friend[]}){
          status(id,c.stage)
          if(!watching.current&&c.stage==="live"&&pc.connectionState==="connected")await relay(id,pc)
         }
-        if(pc.connectionState==="failed"||pc.connectionState==="closed")close(id)
+        const health=linkHealth(pc.connectionState,!!pc.remoteDescription,waiting.current.get(id),Date.now())
+        if(health.expired){expired=true;close(id)}
+        else if(health.since!==undefined){
+         waiting.current.set(id,health.since)
+         if(health.interrupted)recovering=true
+        }else waiting.current.delete(id)
        }catch{close(id)}
-       if(alive&&!peers.current.size){end();say("Call ended or connection lost.")}
+       if(alive&&!peers.current.size){end();say(expired?"Media connection failed. Try a different network and invite again.":"Call ended or connection lost.")}
      }
+     if(alive)interrupt(recovering&&peers.current.size>0)
      if(alive)show([...peers.current.values()].filter(p=>p.connectionState==="connected").length)
     }catch{if(alive)block(true)}finally{running=false}
    }
@@ -255,6 +268,7 @@ export default function Calls({friends}:{friends:Friend[]}){
   {value==="live"&&<span>Live guest</span>}
   {["requested","approved","live"].includes(value)?<button disabled={pending} onClick={()=>seatAction(id,"dismiss")}>{value==="live"?"Remove from stage":"Decline guest"}</button>:<span>Viewer</span>}
  </div>)}
+ {interrupted&&<p role="status">Connection interrupted. Waiting up to 30 seconds for media to return.</p>}
  <output>{blocked?"Invitation service unavailable":note}</output>
  </section>
 }

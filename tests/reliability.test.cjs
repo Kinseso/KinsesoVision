@@ -1,0 +1,42 @@
+const test=require("node:test"),assert=require("node:assert/strict")
+const {linkHealth}=require("../trust/lib/link-health.ts")
+const {recoveryCopy}=require("../trust/lib/recovery.ts")
+test("Media deadline starts after answer, resets on recovery and expires after a sustained interruption",()=>{
+ assert.equal(linkHealth("new",false,undefined,90000).since,undefined)
+ assert.equal(linkHealth("connecting",true,undefined,1000).since,1000)
+ assert.equal(linkHealth("disconnected",true,1000,30999).interrupted,true)
+ assert.equal(linkHealth("connected",true,1000,31000).since,undefined)
+ assert.equal(linkHealth("disconnected",true,1000,31000).expired,true)
+ assert.equal(linkHealth("failed",false,undefined,0).expired,true)
+})
+test("Pending export preserves original bytes and labels the checksum as local only",async()=>{
+ const bytes=require("node:fs").readFileSync("tests/test.webm")
+ const item={data:new Blob([bytes]),capture:1750000000000,motion:0}
+ const zip=Buffer.from(await (await recoveryCopy(item)).arrayBuffer())
+ assert.equal(zip.readUInt32LE(0),0x04034b50)
+ const offset=30+zip.readUInt16LE(26)
+ assert.deepEqual(zip.subarray(offset,offset+bytes.length),bytes)
+ const second=offset+bytes.length
+ const start=second+30+zip.readUInt16LE(second+26)
+ const info=JSON.parse(zip.subarray(start,start+zip.readUInt32LE(second+18)))
+ assert.equal(info.status,"unverified-local-copy")
+ assert.equal(info.sha256,require("node:crypto").createHash("sha256").update(bytes).digest("hex"))
+ assert.equal(info.bytes,bytes.length)
+ assert.deepEqual(Buffer.from(await item.data.arrayBuffer()),bytes)
+ await assert.rejects(recoveryCopy({...item,data:new Blob()}))
+})
+test("Integration diagnostics respect scope and only return fixed public labels",()=>{
+ const {integrationChecks}=require("../app/lib/integrations.ts")
+ const marker="only-for-this-unit-test"
+ const settings={TURN_KEY_ID:marker,OPENAI_API_KEY:marker,VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"trustcloud-development",KINSESO_BILLING_MODE:"test",STRIPE_TEST_SECRET_KEY:"sk_test_"+marker,STRIPE_TEST_WEBHOOK_SECRET:marker,CARE_QUOTES_MODE:"sandbox",CARE_AGENCIES_JSON:marker,CARE_DATA_KEY:"a".repeat(64)}
+ const preview=integrationChecks(settings)
+ assert.equal(preview[0][1],"Direct connections only")
+ assert.match(preview[2][1],/Sandbox/)
+ assert.match(preview[5][1],/Test settings/)
+ const production=integrationChecks({...settings,TURN_API_TOKEN:marker,VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main"})
+ assert.match(production[0][1],/Relay/)
+ assert.match(production[2][1],/Private file/)
+ assert.match(production[5][1],/incomplete/)
+ assert.ok(!JSON.stringify([preview,production]).includes(marker))
+ assert.ok(production.every(row=>/^\/[a-z]/.test(row[3])))
+})

@@ -204,3 +204,19 @@ html{scroll-padding-top:100px}
  .kv-art .kv-film{bottom:-61px;right:auto}
 }
 @media print{.kv-cinema,.kv-film,.kv-scene:has(.kv-film){display:none}}
+
+/* Shared keyboard and high-contrast navigation across public and member pages. */
+body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
+ outline:3px solid #fbbf24;
+ outline-offset:3px;
+ box-shadow:0 0 0 3px #0b162d;
+ scroll-margin-block:9rem 4rem;
+}
+@media(forced-colors:active){
+ body :focus-visible{outline:3px solid Highlight}
+ button[aria-pressed=true]{border:3px double Highlight}
+}
+@media(prefers-reduced-motion:reduce){
+ html:focus-within,html{scroll-behavior:auto}
+ .kv-art *,.kv-scene *,.kv-watermark *{animation:none!important;transition:none!important}
+}

@@ -21,7 +21,7 @@ function Summary({info,kind}:{info:Record<string,string>,kind:Cover}){
  const quotes=["A","B","C"].flatMap(letter=>{
   const val=(field:string)=>info[kind+letter+field]||""
   const {total}=annualCost(val)
-  return total===null?[]:[{letter,total,provider:val("Provider"),excess:val("Total excess per claim")}]
+  return total===null?[]:[{letter,total,provider:val("Provider"),excess:val("Total excess per claim"),limits:val("Limits and exclusions"),extras:val("Optional extras")}]
  })
  if(quotes.length<2)return <p>Complete two prices to see the difference in yearly cost.</p>
  const low=Math.min(...quotes.map(x=>x.total))
@@ -31,7 +31,15 @@ function Summary({info,kind}:{info:Record<string,string>,kind:Cover}){
  <strong>Quote {x.letter} · {x.provider||"Unnamed"}</strong>
  <p>{money(x.total)} · {x.total===low?"Lowest entered cost":money(x.total-low)+" above lowest"}</p>
  <p>Excess per claim · {x.excess||"Check policy"}</p>
- </div>)}</div></article>
+ </div>)}</div>
+ <p>Download the entered comparison for discussion with an authorised broker. The file is unencrypted and does not provide cover.</p>
+ <button type="button" onClick={async()=>{
+  const {downloadCSV}=await import("./lib/planning")
+  downloadCSV("kinseso-cover-comparison",[
+   ["Planning only","Reference","Provider","Annual total with fees (GBP)","Difference from lowest (GBP)","Excess","Limits and exclusions","Optional extras"],
+   ...quotes.map(x=>[kind,x.letter,x.provider,(x.total/100).toFixed(2),((x.total-low)/100).toFixed(2),x.excess,x.limits,x.extras])
+  ])
+ }}>Download comparison CSV</button></article>
 }
 export default function Insurance(){
  const [kind,pick]=useState<Cover>("Car"),[info,set]=useState<Record<string,string>>({}),[step,go]=useState("Compare")

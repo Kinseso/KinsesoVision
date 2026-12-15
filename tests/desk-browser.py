@@ -77,6 +77,7 @@ try:
         check()
         print(width,"search filters, tabs, navigation, bookmarks and address validation passed")
         go("/insurance")
+        label("Provider").first.fill("=Synthetic")
         label("Annual premium (£)").first.fill("389.99")
         label("Other fees (£)").first.fill("10.01")
         main.get_by_role("combobox",name="Payment schedule").nth(1).select_option("monthly")
@@ -85,6 +86,9 @@ try:
         label("Each payment (£)").fill("32.50")
         label("Other fees (£)").nth(1).fill("10")
         main.get_by_text("£67.50 above lowest").wait_for()
+        with page.expect_download() as sheet:button("Download comparison CSV").click()
+        with sheet.value.path().open(encoding="utf-8-sig") as handle:rows=list(csv.reader(handle))
+        assert len(rows)==3 and rows[1][2]=="'=Synthetic" and rows[2][3:5]==["467.50","67.50"]
         check()
         main.get_by_role("combobox",name="Cover type").select_option("Home")
         assert not main.get_by_text("Yearly cost comparison").count()
@@ -106,10 +110,35 @@ try:
             button("Preview selected fields").click()
             main.get_by_text("Sample 01",exact=True).wait_for()
             assert not main.get_by_text("Unverified",exact=True).count()
+            with page.expect_download() as sample:button("Download synthetic JSON").click()
+            reply=json.loads(sample.value.path().read_text())
+            assert reply["sandbox"] and reply["transmission"]=="none" and reply["fields"]=={"alias":"Sample 01"}
+            assert reply["recipient"]==["Demo airline","Demo airport","Demo seaport"][int(n)]
+            assert not any(reply[k] for k in ("identityVerified","checkIn","borderClearance"))
             button("Clear preview").click()
+            assert not button("Download synthetic JSON").count()
             assert not main.get_by_text("Sample 01",exact=True).count()
         check()
         print(width,"synthetic travel preview passed")
+        main=page.locator("#studio")
+        go("/studio/local")
+        main.get_by_text("Build a storyboard from a brief or script").click()
+        label("Project brief").fill("60 second clothing launch for YouTube")
+        main.get_by_text("16:9 · 4 scenes · 60 seconds").wait_for()
+        main.get_by_role("combobox",name="Starting point").select_option("script")
+        label("Script lines").fill("Line\n"*9)
+        assert button("Use this storyboard").count()==0
+        label("Script lines").fill("First line\nSecond line")
+        button("Use this storyboard").click()
+        assert main.get_by_role("textbox",name="Caption",exact=True).input_value()=="First line"
+        label("Shot direction").fill("Sunlit window")
+        with page.expect_download() as file:button("Save storyboard").click()
+        draft=json.loads(file.value.path().read_text())
+        assert draft["scenes"][0]["visual"]=="Sunlit window"
+        assert draft["scenes"][1]["narration"]=="Second line"
+        assert not any(x["approved"] for x in draft["scenes"])
+        check()
+        print(width,"safe CSV, scoped JSON, local template and edited script export passed")
         page.close()
     browser.close()
 finally:
