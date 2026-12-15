@@ -2,6 +2,13 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 25 • 15 December 2026
+
+- P0 token safety • [Production 02d28f4](https://github.com/Kinseso/KinsesoVision/actions/runs/49494335732) and [deployment](https://kinseso-vision-x1xu5p6k2-kingsley-iziegbe-agbeso-s-projects.vercel.app) released [incident guidance](https://www.kinsesogroups.co.uk/kinseso-token#offer-help) and [public JSON status](https://www.kinsesogroups.co.uk/api/v1/token-status). 194 tests and optimized build passed. Verified canonical revision, status 200, private control 403 and 54 public destinations. Live Chromium at 320, 390 and 1366 pixels verified four guidance choices, reset, no public address or market, payment hold and multilingual transcript export. Status is a first-party disclosure. It does not search external networks or certify third-party tokens.
+- [Development 8098fdb](https://github.com/Kinseso/KinsesoVision/actions/runs/49494062469) and [protected Preview](https://kinseso-vision-8omgkxrvg-kingsley-iziegbe-agbeso-s-projects.vercel.app) • 228 tests passed. Four protected GET checks passed. Local disposable PostgreSQL migration and three-account consent, chat privacy and revocation tests passed. AI fixtures were mocked. No hosted user login or paid generation.
+- [Isolated points lab](../labs/points/README.md) • Separate offline run passed dual review, disputes, reason binding, reversals and gross cap enforcement. [Unsigned acceptance schedule](token/ACCEPTANCE-SCHEDULE.md) records remaining independent checks. No deployed public contract, audit, paid engagement, exchange submission or issuer appointment. Confirm the legal operator from owner-supplied public registry details, counterparties and intended markets before finalising any agreement. Public name similarity is insufficient.
+- Stripe read-only check • charges enabled, payouts disabled, one pending verification, none due or past due. Hold continues. No live AI credentials or storage contracts changed. Prior P0 and P1 work remains open.
+
 ## Beta 24 • 15 December 2026
 
 - **Priority decision • token** — [Development agreement](token/DEVELOPMENT-AGREEMENT.md), [participant terms](token/POINTS-TERMS.md) and [listing review](token/LISTING-REVIEW.md) prepared as unsigned drafts. No identified legal parties or external terms. Coinbase review and CoinMarketCap tracked-listing criteria checked on their official sites. Obtain issuer name, registry, authorised signatory, counterparty, proposed rights, markets and counsel review. No public issuance, trading, application, payment or signature.

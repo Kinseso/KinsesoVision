@@ -98,3 +98,7 @@ Production verified the exact revision, health, unauthenticated control denial a
 ## Beta 24 • 15 December 2026
 
 Development 691f985 (dpl_Ck6Mz9sGdE3EHf5fmbeGUHsXFk2c) and production 5603b82 (dpl_Ari89u4Qf7yE6aMkdKGTFonWypRy) passed CI. Live [recording calculator](https://www.kinsesogroups.co.uk/pricing#recording) verified on three viewport widths. 54 public routes and security checks passed. No schema migration. Roll back to dpl_6C6QBqiUm7ruwCroYHA4z8pJLFwm at rollback/pre-recording-0c92bfb if needed. Verify the canonical revision and checkout hold after rollback.
+
+## Beta 25 • 15 December 2026
+
+Development 8098fdb (dpl_Ana64AcH93PpVDRPFERu6C3TZ8it) and production 02d28f4 (dpl_7a4apAMvqAyvLN7p5Qu4M8by45gx) passed CI. No database changes. Public status and safety guidance passed on the canonical domain at three widths. The offline contract and review paperwork remain outside production. Verified rollback tag rollback/pre-token-help-5603b82 points to 5603b82, Vercel dpl_Ari89u4Qf7yE6aMkdKGTFonWypRy. Recheck revision, menu and checkout hold if rollback is needed.
