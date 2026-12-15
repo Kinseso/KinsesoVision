@@ -40,6 +40,14 @@ function Player({start,close}:{start:number;close:()=>void}){
   document.addEventListener("visibilitychange",pause)
   return ()=>{el.pause();document.removeEventListener("visibilitychange",pause)}
  },[id])
+ function retry(){
+  const el=video.current
+  if(!el)return
+  fail(false)
+  el.load()
+  el.focus()
+  void el.play().catch(()=>{/* Leave native controls available if playback needs a gesture. */})
+ }
  function change(next:number){
   fail(false)
   select((next+films.length)%films.length)
@@ -51,7 +59,10 @@ function Player({start,close}:{start:number;close:()=>void}){
    <button type="button" onClick={close} aria-label="Close video guide"><X/></button></header>
   <video key={id} ref={video} src={"/tours/"+id+".mp4"} aria-label={title+" · silent video guide"}
    controls playsInline muted onError={()=>fail(true)} width="800" height="450"/>
-  {failed&&<p role="alert">Video unavailable. Follow the steps below.</p>}
+  {failed&&<div className="flex flex-wrap items-center gap-3 my-3">
+   <p role="alert">Video unavailable. You can still read the steps below.</p>
+   <button type="button" className="px-4" onClick={retry}>Retry video</button>
+  </div>}
   <nav aria-label="Browse video guides">
    <button type="button" aria-label="Previous guide" onClick={()=>change(index-1)}><ChevronLeft size={18}/></button>
    <select aria-label="Choose a guide" value={index} onChange={e=>change(Number(e.target.value))}>
@@ -59,7 +70,7 @@ function Player({start,close}:{start:number;close:()=>void}){
    </select>
    <button type="button" aria-label="Next guide" onClick={()=>change(index+1)}><ChevronRight size={18}/></button>
   </nav>
-  <details key={id+String(failed)} open={failed}><summary>Read the steps</summary>
+  <details key={"steps-"+id} ref={node=>{if(node&&failed)node.open=true}}><summary>Read the steps</summary>
    <ol>{steps.map(([,name,line])=><li key={name}><strong>{name}.</strong> {line}</li>)}</ol>
   </details>
  </dialog>,document.body)

@@ -7,6 +7,15 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">A new look for Dating</h2>
+   <p>Discover opens with a collection of fictional, AI-generated portraits. They appear only in the welcome banner, separate from profile cards and private rooms.</p>
+   <a className="text-teal-200 underline" href="/dating">Explore Dating · 18+</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Retry a video guide</h2>
+   <p>If a guide fails to load, its written steps open automatically. Choose Retry video to try the same clip again without closing the guide or losing the instructions.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Watch a 12-second guide</h2>
    <p>Open a floating video card to browse twelve silent guides. Follow the on-screen steps or expand the text version. Videos load only when you open a guide.</p>
    <a className="text-teal-200 underline" href="/">Explore the video guides</a>
