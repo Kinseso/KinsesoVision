@@ -1,7 +1,7 @@
 "use client";
 import {useState,useEffect} from "react";
 import {useSession} from "next-auth/react";
-import {ArrowUpRight,Search,LayoutGrid,Shield,Users,Wallet,Compass,Briefcase,Info} from "lucide-react";
+import {Star,ArrowUpRight,Search,LayoutGrid,Shield,Users,Wallet,Compass,Briefcase,Info} from "lucide-react";
 export const groups = [
   ["TrustCloud",Shield,[
     ["Dashboard","/trust/app/dashboard"],["Devices","/trust/app/devices"],["SecureStream • record & trip GPS","/trust/app/live"],["Cloud & evidence vault","/trust/app/evidence"],["KSEE • incidents","/trust/app/incidents"],["ArrivalID","/trust/app/arrival-id"],["ArrivalID • partner preview","/arrival-partners"],["Gateway","/trust/app/gateway"],["Settings & alerts","/trust/app/settings"]]],
@@ -55,6 +55,17 @@ export const aliases:Record<string,string>={
  "/marketplace":"shopping shop basket seller budget estimate crypto payments goods services",
  "/trust/app/incidents":"reports claims evidence"
 }
+const entries=groups.flatMap(([, ,items])=>items.map(([label,url])=>({label,url})))
+export function cleanPins(value:unknown):string[]{
+ if(!Array.isArray(value))return []
+ return [...new Set(value.filter(path=>entries.some(item=>item.url===path)))].slice(0,6)
+}
+export function matchesSearch(text:string,query:string){
+ const normal=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()
+ const words=normal(query)
+ const source=normal(text)
+ return !query.trim()||!!words&&words.split(" ").every(w=>source.includes(w))
+}
 export function Directory({compact=false,art}:{compact?:boolean,art?:React.ReactNode}){
  const [q,search]=useState("");
  const [current,mark]=useState("")
@@ -65,25 +76,63 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
   document.addEventListener("toggle",sync,true)
   return ()=>{window.removeEventListener("popstate",sync);document.removeEventListener("toggle",sync,true)}
  },[])
- const {data}=useSession();
- const shown=groups.map(([name,icon,items])=>({name,icon,items:items.filter(([label,path])=>q.toLowerCase().trim().split(/\s+/).every(w=>(name+" "+label+" "+path+" "+(aliases[path]||"")).toLowerCase().includes(w)))})).filter(g=>g.items.length);
+ const {data,status}=useSession()
+ const user=(data?.user as {id?:string})?.id
+ const key=status==="loading"||status==="authenticated"&&!user?"":"kv.pins.1."+(user||"guest")
+ const [category,choose]=useState<string | null>(null)
+ const [saved,update]=useState<{key:string;paths:string[];temporary:boolean}>({key:"",paths:[],temporary:false})
+ const pins=saved.key===key?saved.paths:[]
+ useEffect(()=>{
+  if(!key)return
+  try{update({key,paths:cleanPins(JSON.parse(sessionStorage.getItem(key)||"[]")),temporary:false})}
+  catch{update({key,paths:[],temporary:true})}
+  function sync(event:Event){
+   const detail=(event as CustomEvent).detail
+   if(detail?.key===key)update({key,paths:cleanPins(detail.paths),temporary:!!detail.temporary})
+  }
+  window.addEventListener("kv:pins",sync)
+  return ()=>window.removeEventListener("kv:pins",sync)
+ },[key])
+ function save(paths:string[]){
+  let temporary=false
+  try{if(paths.length)sessionStorage.setItem(key,JSON.stringify(paths));else sessionStorage.removeItem(key)}
+  catch{temporary=true}
+  window.dispatchEvent(new CustomEvent("kv:pins",{detail:{key,paths,temporary}}))
+ }
+ const shown=groups.map(([name,icon,items])=>({name,icon,items:items.filter(([label,path])=>
+   (!category||category===name)&&matchesSearch([name,label,path,aliases[path]].join(" "),q))})).filter(g=>g.items.length)
  const count=shown.reduce((n,g)=>n+g.items.length,0)
  return <section className="kv-dir">
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
  <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
  <a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
- <label><Search size={19}/><input type="search" placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
+ {!!pins.length&&<div className="kv-pinned">
+  <div><strong>Shortcuts · {pins.length}/6</strong> <button onClick={()=>save([])}>Clear shortcuts</button></div>
+  <nav aria-label="Pinned services">{pins.map(path=><a key={path} href={path}>{entries.find(x=>x.url===path)?.label}</a>)}</nav>
+ </div>}
+ <label><Search size={19}/><input type="search" maxLength={150} placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
   if(e.key==="Enter"&&!e.nativeEvent.isComposing&&shown.length===1&&shown[0].items.length===1)location.assign(shown[0].items[0][1])
  }}/>{q&&<button type="button" onClick={()=>search("")}>Clear</button>}</label>
+ <div className="kv-filter">
+  <select aria-label="Service category" value={category||""} onChange={e=>choose(e.target.value)}>
+   <option value="">All categories</option>{groups.map(([name])=><option key={name}>{name}</option>)}
+  </select>
+  <small aria-live="polite">{saved.key===key&&saved.temporary?"Shortcuts are available on this page only.":pins.length===6?"Six shortcuts saved. Unpin one to add another.":"Star up to six services for this tab."}</small>
+ </div>
  <div className="flex items-center justify-between flex-wrap"><small role="status">{count} {count===1?"service":"services"}</small>
  <button type="button" className="text-teal-200" onClick={e=>{
   const dropdown=e.currentTarget.closest("details")
   if(dropdown)dropdown.open=false
   window.dispatchEvent(new Event("kinseso:open-chat"))
  }}>Chat with Kinseso</button></div><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20}/>{name}</h2>
- {items.map(([title,path])=><a key={path} aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path}>{title}<ArrowUpRight size={15}/></a>)}</section>)}</div>
- {!shown.length&&<p>No services match. <button onClick={()=>search("")}>Clear search</button></p>}
+ {items.map(([title,path])=><div key={path} className="kv-service"><a aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path}>{title}<ArrowUpRight size={15}/></a>
+  <button type="button" aria-label={"Pin "+title} aria-pressed={pins.includes(path)}
+   disabled={!key||saved.key!==key||pins.length===6&&!pins.includes(path)}
+   onClick={()=>save(pins.includes(path)?pins.filter(p=>p!==path):[...pins,path])}>
+   <Star aria-hidden="true" size={18} fill={pins.includes(path)?"currentColor":"none"}/>
+  </button></div>)}</section>)}</div>
+ {!shown.length&&<p>No services match. <button onClick={()=>{search("");choose("")}}>Clear search</button></p>}
  </section>
 }
 export function returnTarget(path:string){

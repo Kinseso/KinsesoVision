@@ -58,6 +58,24 @@ try:
   assert post(free,'settings',{'delete':True}).status==200
   print('Free user social, evidence and privacy available. Device and admin requests denied.')
   paid=login('paid')
+  directory=paid.new_page()
+  directory.set_default_timeout(12000)
+  assert directory.goto(url+"/",wait_until="networkidle").ok
+  directory.evaluate("""() => {
+    sessionStorage.setItem('kv.pins.1.guest',JSON.stringify(['/fashion']))
+    localStorage.setItem('kv.tests.1.guest',JSON.stringify({'/fashion':'Passed'}))
+  }""")
+  directory.reload(wait_until="networkidle")
+  root=directory.locator('.kv-dir:has(.kv-intro)')
+  assert root.locator('.kv-pinned a').count()==0
+  root.get_by_role("button",name="Pin Food",exact=True).click()
+  directory.reload(wait_until="networkidle")
+  assert root.locator('.kv-pinned a').get_attribute('href')=='/food'
+  assert directory.evaluate("sessionStorage.getItem('kv.pins.1.guest')")=='["/fashion"]'
+  assert directory.goto(url+"/test-centre",wait_until="networkidle").ok
+  assert directory.get_by_label("Fashion result",exact=True).input_value()=="Untested"
+  directory.close()
+  print("Signed-in shortcuts and manual checks isolated from guest state.")
   # Use only synthetic accounts in the disposable cluster.
   assert get(paid,'arrival-id/profile').ok
   def put_profile(data):

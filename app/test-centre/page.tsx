@@ -1,5 +1,6 @@
 "use client"
-import {groups,aliases} from "../Directory"
+import {downloadCSV} from "../lib/planning"
+import {groups,aliases,matchesSearch} from "../Directory"
 import {useSession} from "next-auth/react"
 import {useEffect,useState} from "react"
 const instructions:Record<string,string>={
@@ -62,29 +63,48 @@ const total=groups.reduce((n,g)=>n+g[2].length,0)
 export default function TestCentre(){
  const {data,status}=useSession()
  const key="kv.tests.1."+((data?.user as {id?:string})?.id||"guest")
+ if(status==="loading")return <main className="suite" role="status">Loading checks…</main>
+ return <Checks key={key} storageKey={key} guest={status==="unauthenticated"}/>
+}
+function Checks({storageKey:key,guest}:{storageKey:string;guest:boolean}){
+ const [result,select]=useState("")
+ const [ready,enable]=useState(false)
  const [marks,set]=useState<Record<string,string>>({}),[only,filter]=useState(false),[note,say]=useState("")
- useEffect(()=>{try{set(JSON.parse(localStorage.getItem(key)||"{}"))}catch{set({})}},[key])
+ useEffect(()=>{
+  try{
+   const raw=JSON.parse(localStorage.getItem(key)||"{}")
+   set(Object.fromEntries(Object.keys(instructions).filter(path=>["Needs work","Passed"].includes(raw?.[path])).map(path=>[path,raw[path]])))
+  }catch{say("Saved results unavailable.")}
+  enable(true)
+ },[key])
  function save(next:Record<string,string>){
   set(next)
-  try{localStorage.setItem(key,JSON.stringify(next))}catch{say("Progress only available in this tab.")}
+  try{localStorage.setItem(key,JSON.stringify(next));say("")}catch{say("Progress only available in this tab.")}
  }
  const [term,search]=useState("")
  const visible=groups.map(([group,,items])=>({group,items:items.filter(([title,url])=>
-   (!only||marks[url]!=="Passed")&&term.trim().toLowerCase().split(/\s+/).every(word=>[title,group,url,aliases[url],instructions[url]].join(" ").toLowerCase().includes(word)))})).filter(g=>g.items.length)
+   (!only||marks[url]!=="Passed")&&(!result||(marks[url]||"Untested")===result)&&
+   matchesSearch([title,group,url,aliases[url],instructions[url]].join(" "),term))})).filter(g=>g.items.length)
+ const rows=visible.flatMap(({group,items})=>items.map(([title,url])=>[group,title,url,marks[url]||"Untested",instructions[url]]))
  const passed=Object.keys(instructions).filter(url=>marks[url]==="Passed").length
  const issues=Object.keys(instructions).filter(url=>marks[url]==="Needs work").length
  return <main className="suite"><small>KINSESO VISION · LIVE BETA</small><h1>Menu test centre</h1>
  <p>Open each link in a new tab, try the check and record the result here. Use sample content only. Progress stays in this browser for this account.</p>
- {status==="unauthenticated"&&<a href="/login">Sign in first for account tests</a>}
- <output>{passed} of {total} passed · {issues} need work · {total-passed-issues} untested. {note}</output>
+ {guest&&<a href="/login">Sign in first for account tests</a>}
+ <output aria-live="polite">{passed} of {total} passed · {issues} need work · {total-passed-issues} untested. {note}</output>
  <label>Find a test<input type="search" placeholder="Try Community chat or Reports" value={term} onChange={e=>search(e.target.value)}/></label>
  <progress aria-label="Menu checks passed" value={passed} max={total} style={{width:"100%"}}/>
- <div className="bar"><button aria-pressed={only} onClick={()=>filter(!only)}>Hide passed tests</button>
- <button onClick={()=>{if(confirm("Clear your results in this browser?"))save({})}}>Reset results</button></div>
- {!visible.length&&<p>No remaining checks match. <button onClick={()=>{search("");filter(false)}}>Show all</button></p>}
+ <div className="bar">
+ <label>Show results<select value={result} onChange={e=>{select(e.target.value);filter(false)}}>
+ <option value="">All results</option><option>Untested</option><option>Needs work</option><option>Passed</option>
+ </select></label>
+ <button disabled={!ready||!rows.length} onClick={()=>downloadCSV("kinseso-menu-checks",[["Category","Service","Path","Manual result","Check"],...rows])}>Download visible checks ({rows.length})</button>
+ <button aria-pressed={only} onClick={()=>{select("");filter(!only)}}>Hide passed tests</button>
+ <button disabled={!ready} onClick={()=>{if(confirm("Clear your results in this browser?"))save({})}}>Reset results</button></div>
+ {!visible.length&&<p>No remaining checks match. <button onClick={()=>{search("");filter(false);select("")}}>Show all</button></p>}
  {visible.map(({group:name,items})=><section key={name}><h2>{name}</h2>
  {items.map(([title,url])=> <article key={url}>
  <a target="_blank" rel="noopener" href={url}>{title} ↗</a>
  <p>{instructions[url]}</p>
- <select aria-label={title+" result"} value={marks[url]||"Untested"} onChange={e=>save({...marks,[url]:e.target.value})}><option>Untested</option><option>Passed</option><option>Needs work</option></select></article>)}</section>)}</main>
+ <select disabled={!ready} aria-label={title+" result"} value={marks[url]||"Untested"} onChange={e=>save({...marks,[url]:e.target.value})}><option>Untested</option><option>Passed</option><option>Needs work</option></select></article>)}</section>)}</main>
 }
