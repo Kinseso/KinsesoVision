@@ -53,9 +53,9 @@ try:
         page.get_by_role("link",name="Awards and fellowships",exact=True).click()
         page.wait_for_url("**/trust/about#recognition")
         awards=page.locator("#recognition")
-        assert awards.locator("li").count()==4
+        assert awards.locator("li").count()==6
         assert awards.locator("img,iframe,object").count()==0
-        for term in ("GCPA","F.AIMFIN","LIAC 2024","2026 African Debt Recovery Icon"):
+        for term in ("GCPA","F.AIMFIN","FIDR","Honorary Doctor of Technology","LIAC 2024","2026 African Debt Recovery Icon"):
             assert term in awards.inner_text()
         page.get_by_role("link",name="Media coverage",exact=True).click()
         page.wait_for_url("**/trust/about#press")
