@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Learn and test a forecast</h2>
+   <p>Explore nine beginner lessons in English and French, train a tiny fruit classifier and check your understanding. Compare a linear trend with a simple baseline using a sample or your own aggregated figures.</p>
+   <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/academy">Kinses Academy</a><a href="/business-analysis">Business Analysis</a></div>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Check your saved recording ZIP</h2>
    <p>Save the ZIP fingerprint separately when downloading pending clips. Check the file later on your device and download a report. A matching checksum cannot confirm origin or cloud upload.</p>
    <a href="/recording-check" className="underline text-teal-200">Check a backup</a>

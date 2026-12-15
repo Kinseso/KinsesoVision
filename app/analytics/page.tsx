@@ -33,6 +33,7 @@ export default function Analytics(){
  return <main className="max-w-5xl mx-auto px-5 py-10 space-y-6">
   <p className="text-teal-200 text-sm font-bold">KINSESO &nbsp; / &nbsp; LOCAL REPORTS</p>
   <h1 className="text-4xl font-bold">Business analytics</h1>
+  <a className="block text-teal-200 underline" href="/business-analysis">Forecast a time series in Business Analysis →</a>
   <p>Group a CSV and compare totals on this device. Use fictional or aggregated data only. Keep names, patient details and identifiers out of this tool.</p>
   <div className="flex flex-wrap gap-2">{Object.entries(examples).map(([label,text])=><button className="bg-slate-800 rounded-xl p-3 hover:bg-slate-700" key={label} onClick={()=>read(text,label+" · sample")}>{label} example</button>)}</div>
   <label className="block">Open CSV · comma-separated UTF-8, up to 2 MB and 10,000 rows

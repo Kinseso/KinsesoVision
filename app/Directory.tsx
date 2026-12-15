@@ -12,12 +12,14 @@ export const groups = [
   ["Explore",Compass,[
     ["Health • care requests & journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
-    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Business analytics","/analytics"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
+    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Kinses Academy","/academy"],["Business Analysis","/business-analysis"],["Business analytics","/analytics"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
   ["About Kinseso",Info,[
     ["About","/trust/about"],["Privacy","/trust/privacy"],["Demo","/trust/demo"],["Roadmap","/roadmap"],["What’s new","/releases"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
 export const aliases:Record<string,string>={
  "/studio/local":"video editor captions thumbnails storyboard PNG WebM",
+ "/academy":"Kinseso academy computer studies artificial intelligence AI data analytics lessons learning school english french programming quizzes",
+ "/business-analysis":"AI business analytics forecasts sales trends machine learning linear regression what if projections",
  "/analytics":"CSV spreadsheet revenue dashboard reports charts retail healthcare operations",
  "/report":"reports cases export print PDF",
  "/trust/app/dashboard":"device dashboard camera security",

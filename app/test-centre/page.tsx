@@ -4,6 +4,8 @@ import {groups,aliases,matchesSearch} from "../Directory"
 import {useSession} from "next-auth/react"
 import {useEffect,useState} from "react"
 const instructions:Record<string,string>={
+ "/academy":"Find the median lesson, switch languages and pass the quiz. Check progress on reload.",
+ "/business-analysis":"Compare the sample forecast errors, adjust the scenario and download your analysis.",
  "/analytics":"Open the Retail example. Check that Home totals 130, then download the grouped CSV.",
  "/studio/local":"Use a sample scene, confirm usage rights and approve the scene. Download a PNG.",
  "/pricing":"Check membership prices and checkout availability.",

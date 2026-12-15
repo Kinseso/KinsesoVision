@@ -55,7 +55,7 @@ try:
         assert home.locator(".kv-grid a").count()==1
         home.get_by_label("Service category").select_option("Explore")
         home.get_by_role("button",name="Clear search",exact=True).click()
-        assert home.locator(".kv-grid a").count()==54
+        assert home.locator(".kv-grid a").count()==56
         home.get_by_role("button",name="Pin Fashion",exact=True).press("Space")
         shortcuts=home.locator(".kv-pinned a")
         assert shortcuts.first.get_attribute("href")=="/fashion"
@@ -97,12 +97,12 @@ try:
         assert len(rows)==2 and rows[1][:4]==["Explore","Fashion","/fashion","Needs work"]
         button("Clear filters").click()
         button("Hide passed tests").click()
-        assert main.locator("article").count()==53
+        assert main.locator("article").count()==55
         button("Reset results").click()
         synced(other,"Food","Untested")
         synced(other,"Social Hub","Untested")
         other.close()
-        assert main.locator("article").count()==54
+        assert main.locator("article").count()==56
         check()
         print(width,"directory, category, shortcut persistence and filtered checks passed")
         go("/health")
