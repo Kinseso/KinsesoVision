@@ -19,10 +19,14 @@ def check_introductions(host,first,second,admin,url):
     profile=dict(age=29,identity="Woman",city="Leeds",goal="Dating",interest="Music",seeking="Any adult",min=18,max=99,desired="Art",adult=True,consent=True)
     for name,value in profile.items():
         field=form.locator('[name="'+name+'"]')
-        if isinstance(value,bool):field.check()
+        if isinstance(value,bool):continue
         elif isinstance(value,int):field.fill(str(value))
         else:field.select_option(value)
-    form.get_by_role('button').click()
+    form.get_by_text('Review request',exact=True).click()
+    form.get_by_text('Submit matchmaking request',exact=True).click()
+    assert post(host,'read')['me'] is None
+    for name in ('adult','consent'):form.locator('[name="'+name+'"]').check()
+    form.get_by_text('Submit matchmaking request',exact=True).click()
     page.get_by_text('My request · Pending',exact=True).wait_for()
     h=post(host,"read")["me"]["id"]
     post(host,"approve",403,host=h)
@@ -75,3 +79,27 @@ def check_introductions(host,first,second,admin,url):
     desk.close()
     page.close()
     print("MFA admin, consent, member requests, two guests, moderated session, private choice, reporting and withdrawal passed.")
+
+def check_guest_handoff(browser,url,email,password):
+    ctx=browser.new_context(viewport=dict(width=390,height=844))
+    page=ctx.new_page()
+    page.goto(url+"/matchmaking")
+    form=page.locator('form.request-panel')
+    for name,value in dict(identity="Man",city="Manchester",interest="Books",seeking="Woman",goal="Dating",desired="Art").items():
+        form.locator('[name="'+name+'"]').select_option(value)
+    form.locator('[name="age"]').fill("30")
+    form.get_by_text("Review request",exact=True).click()
+    with ctx.expect_page() as login:
+        form.locator('a[target="_blank"]').click()
+    tab=login.value
+    tab.locator('form input[type="email"]').fill(email)
+    tab.locator('form input[type="password"]').first.fill(password)
+    tab.locator('form button[type="submit"]').click()
+    tab.wait_for_url(url+'/')
+    page.bring_to_front()
+    form.get_by_text("Submit matchmaking request",exact=True).wait_for(timeout=12000)
+    assert form.get_by_text("Man · 30 · Manchester").is_visible()
+    assert not form.locator('[name="adult"]').is_checked()
+    assert not form.locator('[name="consent"]').is_checked()
+    print('Guest draft retained across login in new tab, without consent or automatic submission.')
+    ctx.close()

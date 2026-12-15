@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Preview your matchmaking request</h2>
+   <p>Fill out the form, review what others can see, and edit your preferences before signing in to submit. Use fictional details for this 18+ pilot.</p>
+   <a className="text-teal-200 underline" href="/matchmaking">Open the request form</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Request an introduction</h2>
    <p>Adults can try administrator-reviewed introductions from Dating or Social Hub. Use fictional details, accept interested guests and confirm a group time before joining online.</p>
    <a className="text-teal-200 underline" href="/matchmaking">Try matchmaking · 18+</a>

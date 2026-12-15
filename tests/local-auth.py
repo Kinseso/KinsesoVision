@@ -53,7 +53,8 @@ try:
   def get(ctx,route):
    return ctx.request.get(url+'/api/v1/'+route)
   if os.environ.get('MATCHMAKING_ONLY')=='yes':
-   from intro_browser import check_introductions
+   from intro_browser import check_introductions,check_guest_handoff
+   check_guest_handoff(b,url,"agencytwo"+uid+"@example.invalid",pw)
    check_introductions(login('free'),login('paid'),login('agencyone'),login('admin'),url)
    b.close()
    raise SystemExit(0)

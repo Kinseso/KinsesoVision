@@ -32,11 +32,33 @@ try:
         page.locator('a[href="/matchmaking"]').first.click()
         page.wait_for_url(origin+'/matchmaking')
         page.get_by_text("Sign in to request matchmaking",exact=True).wait_for()
-        assert not page.locator('form.kd-panel').count()
+        form=page.locator('form.request-panel')
+        form.wait_for()
+        assert not form.locator('[name="adult"],[name="consent"]').count()
+        assert not form.get_by_text('Submit matchmaking request',exact=True).count()
         for width in [320,1366]:
             page.set_viewport_size(dict(width=width,height=740))
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         print(path,"guest link, sign-in boundary and mobile/desktop layout passed")
+    page.set_viewport_size(dict(width=320,height=740))
+    for name,value in dict(identity="Woman",city="Leeds",interest="Books",seeking="Any adult",goal="Dating",desired="Art").items():
+        form.locator('[name="'+name+'"]').select_option(value)
+    form.locator('[name="age"]').fill("31")
+    form.locator('[name="min"]').fill("37")
+    form.locator('[name="max"]').fill("29")
+    assert form.get_by_text("Review request",exact=True).is_disabled()
+    assert form.get_by_role("alert").is_visible()
+    form.locator('[name="max"]').fill("45")
+    form.get_by_text("Review request",exact=True).click()
+    assert form.get_by_text("Any adult · Ages 37–45").is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    assert form.locator('a[target="_blank"]').get_attribute("href")=="/login"
+    form.get_by_text("Edit answers",exact=True).click()
+    assert form.locator('[name="age"]').input_value()=="31"
+    form.get_by_text("Clear form",exact=True).click()
+    assert form.locator('[name="age"]').input_value()==""
+    assert form.locator('[name="min"]').input_value()=="18"
+    print("Guest form, age validation, private preview, editing and clearing passed")
     page.get_by_text("Sign in to request matchmaking",exact=True).click()
     page.wait_for_url(origin+'/login')
     assert page.evaluate("JSON.parse(sessionStorage.getItem('kv.return')).path")=="/matchmaking"
