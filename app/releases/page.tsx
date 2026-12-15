@@ -1,9 +1,16 @@
+import {publicPage} from "@/app/lib/public-pages"
+export const metadata=publicPage("/releases")
 import {version,localStudioEnabled} from "../lib/release"
 export const dynamic="force-dynamic"
 export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Choose a starting point</h2>
+   <p>Preview an approximate location once or type your starting place. Check your itinerary before exporting it or opening Google Maps.</p>
+   <a href="/map" className="text-teal-200 underline">Plan a route</a>
+  </article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Clearer sign-in prompts</h2>
    <p>Private workspaces, activity, case reviews and Shopping Call now wait for sign-in before requesting account data. Sign in from Billing to return straight to that page.</p>

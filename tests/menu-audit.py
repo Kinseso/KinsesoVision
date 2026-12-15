@@ -5,6 +5,10 @@ from playwright.async_api import async_playwright
 import secrets,subprocess,time
 live="--live" in sys.argv
 host="https://www.kinsesogroups.co.uk" if live else "http://localhost:3466"
+compact="--compact" in sys.argv
+widths=(320,1024) if compact else (390,1366)
+height=568 if compact else 850
+regional={"locale":"de-DE","timezone_id":"Asia/Kolkata"} if compact else {}
 failures=[]
 paths=json.load(open('scripts/public-menu.json'))
 extra=['/','/test-centre','/login','/register','/access','/admin','/blog/first-clip','/blog/recording-check','/blog/compare-cover','/blog/first-order','/trust/arrival-id','/trust/gateway','/trust/app/billing','/trust/app','/trust']
@@ -12,7 +16,7 @@ async def run():
  async with async_playwright() as pw:
   proxy=os.getenv('HTTPS_PROXY') if live else None
   b=await pw.chromium.launch(executable_path='/usr/bin/chromium',proxy={'server':proxy} if proxy else None)
-  ctx=await b.new_context(viewport={'width':390,'height':850},service_workers='block',reduced_motion="reduce")
+  ctx=await b.new_context(viewport={'width':widths[0],'height':height},**regional,service_workers='block',reduced_motion="reduce")
   async def allow(r):
    req=r.request
    if req.method=='GET' and req.url.startswith((host+'/','blob:','data:')):await r.continue_()
@@ -38,8 +42,8 @@ async def run():
     if path.startswith('/trust/app/') or path in ['/ai','/stats','/report','/logistics']:
      await page.locator('main a[href="/login"]').first.wait_for(state="visible",timeout=5000)
     await page.wait_for_timeout(500)
-    for w in [390,1366]:
-     if w!=390: await page.set_viewport_size({'width':w,'height':850})
+    for w in widths:
+     if w!=widths[0]: await page.set_viewport_size({'width':w,'height':height})
      await page.wait_for_timeout(170)
      state=await page.evaluate('''()=>{const nodes=[...document.querySelectorAll('h1,h2,main h3')].filter(x=>x.getClientRects().length&&x.innerText.trim())
      return {overflow:document.documentElement.scrollWidth-innerWidth,title:nodes[0]?.innerText.slice(0,65),bad:/Application error|Internal Server Error|Something went wrong|Page not found|This page could not be found/i.test(document.body.innerText),links:[...new Set([...document.links].filter(a=>a.origin===location.origin&&a.getClientRects().length&&!a.pathname.startsWith('/api/')).map(a=>a.pathname))],images:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.getClientRects().length).length}}''')
