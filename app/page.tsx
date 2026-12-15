@@ -9,7 +9,7 @@ export default function Home(){return <Directory art={<HomeArt/>} intro={
    <small>WATCH · 56 SECONDS</small>
    <h2 className="text-3xl font-bold">Welcome to Kinseso</h2>
    <p>Take a short tour of learning, business tools, creative projects, Social Hub and TrustCloud.</p>
-   <div className="flex flex-wrap gap-4 text-teal-200 underline"><a href="/academy">Kinseso Academy</a><a href="/business-analysis">Business Analysis</a><a href="/trust/about#founder">Meet the founder</a><a href="/trust/about#press">In the media</a></div>
+   <div className="flex flex-wrap gap-4 text-teal-200 underline"><a href="/academy">Kinseso Academy</a><a href="/business-analysis">Business Analysis</a><a href="/founder">Meet the founder</a><a href="/founder#pilot">Try and review TrustCloud</a><a href="/trust/about#press">In the media</a></div>
   </div>
   <Film id="welcome"/>
  </section>}/> }

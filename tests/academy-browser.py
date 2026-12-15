@@ -48,6 +48,7 @@ try:
         assert page.get_by_role("link",name="In the media",exact=True).get_attribute("href")=="/trust/about#press"
         playback("welcome")
         page.get_by_role("link",name="Meet the founder",exact=True).click()
+        page.get_by_role("link",name="Full biography",exact=True).click()
         page.locator("#founder h2").get_by_text("Kingsley Agbeso",exact=True).wait_for()
         page.wait_for_function("document.querySelector('#founder img').naturalWidth>0")
         assert "17325555/officers" in page.get_by_role("link",name="Companies House",exact=True).get_attribute("href")

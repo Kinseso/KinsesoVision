@@ -62,6 +62,25 @@ try:
   assert summary(author)["authors"]==summary(viewer)["authors"]==0
   assert summary(helper)["authors"]==summary(helper)["replies"]==1
   admin=login("admin")
+  guest=b.new_context()
+  review=guest.new_page()
+  review.goto(url+"/founder",wait_until="networkidle")
+  for select in review.locator("#review select").all():
+   select.select_option(index=2)
+  review.locator("#review textarea").fill("Local test only")
+  review.locator("#review input").check()
+  with review.expect_request("**/api/v1/support") as sent:
+   review.get_by_role("button",name="Send private feedback").click()
+  review.get_by_text("Thank you. Your feedback",exact=False).wait_for(timeout=8000)
+  inbox=url+"/api/v1/support"
+  payload=sent.value.post_data_json
+  assert guest.request.post(inbox,data=payload,headers={"origin":url}).ok
+  assert len(guest.request.get(inbox).json()["tickets"][0]["messages"])==1
+  assert guest.request.post(inbox,data=payload,headers={"origin":"https://other.invalid"}).status==403
+  assert not viewer.request.get(inbox).json()["tickets"]
+  assert admin.request.get(inbox).json()["tickets"][0]["messages"][0]["text"].startswith("[TrustCloud pilot v1]")
+  guest.close()
+  print("Guest feedback, staff access, isolation, duplicate retry and origin passed")
   assert viewer.request.get(url+"/api/v1/admin/recognition").status==403
   assert viewer.request.post(url+"/api/v1/stripe-readiness",headers={"origin":url}).status==403
   dashboard=admin.new_page()

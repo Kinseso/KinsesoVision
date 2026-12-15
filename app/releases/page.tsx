@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Help test recording recovery</h2>
+   <p>Save a synthetic clip, reload and verify your export. Tell us privately where the process worked or failed. No camera or sign-in required.</p>
+   <a className="underline text-teal-200" href="/founder#pilot">Review the TrustCloud pilot</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">More coverage of Kingsley Agbeso</h2>
    <p>Explore articles on lifelong learning, healthcare and leadership from Daily Trust, The Guardian Nigeria and New Telegraph.</p>
    <a className="underline text-teal-200" href="/trust/about#press">Browse media coverage</a>

@@ -39,14 +39,14 @@ try:
             assert page.goto(origin+"/sitemap.xml").ok
             xml=page.request.get(origin+"/sitemap.xml").body()
             pages=[e.text for e in ElementTree.fromstring(xml).findall(".//{*}loc")]
-            assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases"])
+            assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases","/founder"])
             titles=set()
             for url in pages:
                 assert page.goto(origin+urlsplit(url).path).ok
                 assert page.locator('link[rel=canonical]').get_attribute('href')==url
                 assert page.locator('meta[property="og:url"]').get_attribute('content')==url
                 titles.add(page.title())
-            assert len(titles)==5
+            assert len(titles)==6
             print('Sitemap, distinct titles, canonical and social metadata passed')
         assert page.goto(origin+"/map",wait_until="networkidle").ok
         main=page.locator("main").filter(has_text="Route planner").first

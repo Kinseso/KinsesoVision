@@ -258,6 +258,7 @@ function Info({ path }: { path: string }) {
             <div style={{flex:"1 1 270px",minWidth:0}}>
               <div className="eyebrow">ABOUT THE FOUNDER</div>
               <h2>Kingsley Agbeso</h2>
+              <a href="/founder#pilot">Try the TrustCloud recovery test and share feedback</a>
               <p>Kingsley’s studies include an MSc in Applied Artificial Intelligence and Data Analytics at the University of Bradford and a PhD specialising in AI Data Analytics in Healthcare from Kennedy University in Saint Lucia.</p>
               <p><a href="/founder-archive">Founder archive and certificates</a> · <a href="#recognition">Awards and fellowships</a> · <a href="#press">Media coverage</a></p>
               <p>Kingsley founded Kinseso in Bradford after losing the footage he needed when his dashcam was stolen. That experience led to a practical question. How could a recording survive the loss of the camera?</p>
