@@ -2,7 +2,8 @@
 import {useSession} from "next-auth/react"
 import {useEffect,useState,useRef,type FormEvent} from "react"
 import type {Snapshot} from "./engine"
-import {cities,goals,identities,interests,lines,preferences} from "./options"
+import {lines} from "./options"
+import RequestForm,{type Draft} from "./RequestForm"
 import "../dating/dating.css"
 
 type Card=Snapshot["events"][number]["host"]
@@ -13,7 +14,9 @@ const date=(n:number)=>new Date(n).toLocaleString(undefined,{dateStyle:"medium",
 function field(name:string,title:string,options:readonly string[]){
  return <label>{title}<select name={name} required><option value="">Choose…</option>{options.map(x=><option key={x}>{x}</option>)}</select></label>
 }
-function Introductions(){
+function Introductions({draft}:{draft:{current:Draft|undefined}}){
+ const [initial]=useState(draft.current)
+ useEffect(()=>{draft.current=undefined},[draft])
  const [v,set]=useState<Snapshot>(),[note,say]=useState("Loading…"),[busy,lock]=useState(false)
  const waiting=useRef(false)
  async function send(op:string,args:Record<string,unknown>={},quiet=false){
@@ -43,11 +46,6 @@ function Introductions(){
  function action(text:string,op:string,args:Record<string,unknown>={},prompt?:string){
   return <button type="button" disabled={busy} onClick={()=>{if(!prompt||window.confirm(prompt))void send(op,args)}}>{text}</button>
  }
- function request(e:FormEvent<HTMLFormElement>){
-  e.preventDefault()
-  const d=Object.fromEntries(new FormData(e.currentTarget))
-  void send("request",{profile:{...d,age:Number(d.age),min:Number(d.min),max:Number(d.max),adult:d.adult==="on",consent:d.consent==="on"}})
- }
  const me=v?.me
  return <>
   <div className="kd-row">{action("Refresh requests","read")}<output role="status">{note}</output></div>
@@ -65,27 +63,10 @@ function Introductions(){
     {v.log.map((l,i)=><p key={i}>{date(l.at)} · {l.action} · {l.actor} · {l.host} {l.target}</p>)}
    </details>
   </section>}
-  {v&&!me&&!v.admin&&<form className="kd-panel" onSubmit={request}>
-   <h2>Request an introduction</h2>
-   <p>Use fictional details only. We assign a nickname. An administrator reviews your request. Once approved, compatible participants can see your nickname, age, city, gender, goal and interest. Your preferences stay with you and the review team.</p>
-   <div className="kd-grid"><div>
-    {field("identity","I am",identities)}
-    <label>Sample age<input type="number" min="18" max="99" name="age" required/></label>
-    {field("city","City",cities)}{field("interest","My interest",interests)}
-   </div><div>
-    {field("seeking","I would like to meet",preferences)}
-    <div className="kd-row"><label>Minimum age<input name="min" type="number" required min="18" max="99" defaultValue="18"/></label>
-     <label>Maximum age<input name="max" type="number" required min="18" max="99" defaultValue="99"/></label></div>
-    {field("goal","Relationship goal",goals)}
-    {field("desired","Preferred interest",[...interests,"Any"])}
-   </div></div>
-   <p>Requests expire after 14 days. Withdraw at any time. Moderation records can remain for up to 14 days. Only confirmed attendees and administrators can see the group discussion.</p>
-   <label><input required type="checkbox" name="adult"/> I confirm I am at least 18.</label>
-   <label><input required type="checkbox" name="consent"/> I agree to administrator review, compatible profile sharing and moderated online introductions.</label>
-   <button disabled={busy} className="kd-hot">Submit matchmaking request</button>
-  </form>}
+  {v&&!me&&!v.admin&&<RequestForm initial={initial} busy={busy} submit={profile=>void send("request",{profile})}/>}
   {me&&<article className="kd-panel"><h2>My request · {me.status}</h2><p>{summary(me)}</p>
    <p>Seeking {me.seeking}, {me.min}–{me.max} · Preferred interest: {me.desired} · Expires {date(me.expires)}</p>
+   {me.status==="Pending"&&<p role="status">Request submitted for administrator review. Return here to check your status.</p>}
    {me.status==="Approved"&&<p>Browse people with compatible age ranges, gender preferences and goals. Show interest to ask to join their introduction. Check back here for invitations.</p>}
    {action("Withdraw request","withdraw",{},"Withdraw your request and leave all meetings?")}
   </article>}
@@ -150,10 +131,14 @@ function Introductions(){
 }
 export default function Matching(){
  const {status,data}=useSession()
+ const draft=useRef<Draft|undefined>(undefined)
  return <main className="kd kd-intro">
-  <small>KINSESO · 18+ MATCHMAKING PILOT</small><h1>Meet by <em>request.</em></h1>
+  <small>KINSESO · 18+ MATCHMAKING PILOT</small><h1>Request a <em>match.</em></h1>
   <p>Ask an administrator to arrange an online introduction with one or more interested people. You decide who to invite and whether to meet again. This pilot uses fictional details and preset messages. No offline events or automatic contact sharing.</p>
   <div className="kd-row"><a href="/dating">Dating</a><a href="/trust/creators">Social Hub</a></div>
-  {status==="authenticated"?<Introductions key={data.user?.email}/>:status==="loading"?<p>Checking account…</p>:<a href="/login">Sign in to request matchmaking</a>}
+  {status==="authenticated"?<Introductions key={data.user?.email} draft={draft}/>:status==="loading"?<p>Checking account…</p>:<>
+   <p>Preview the form here or <a href="/login">Sign in to request matchmaking</a> before starting. Only signed-in members can submit.</p>
+   <RequestForm handoff={value=>{draft.current=value}}/>
+  </>}
  </main>
 }
