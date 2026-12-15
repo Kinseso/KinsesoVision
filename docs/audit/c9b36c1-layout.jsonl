@@ -1,0 +1,69 @@
+{"path": "/login", "status": 200, "title": "Login", "other": [], "errors": []}
+{"path": "/test-centre", "status": 200, "title": "Menu test centre", "other": [], "errors": []}
+{"path": "/", "status": 200, "title": "Explore Kinseso", "other": [], "errors": []}
+{"path": "/admin", "status": 200, "title": "Staff access required", "other": [], "errors": []}
+{"path": "/access", "status": 200, "title": "Reset password", "other": [], "errors": []}
+{"path": "/register", "status": 200, "title": "Create Account", "other": [], "errors": []}
+{"path": "/blog/compare-cover", "status": 200, "title": "Two quotes, one renewal date", "other": [], "errors": []}
+{"path": "/blog/first-clip", "status": 200, "title": "Make a short clip readable without sound", "other": [], "errors": []}
+{"path": "/blog/recording-check", "status": 200, "title": "How to check a recording reached the vault", "other": [], "errors": []}
+{"path": "/trust/gateway", "status": 200, "title": "Gateway", "other": [], "errors": []}
+{"path": "/trust/arrival-id", "status": 200, "title": "ArrivalID", "other": [], "errors": []}
+{"path": "/blog/first-order", "status": 200, "title": "From a basket to a test order", "other": [], "errors": []}
+{"path": "/trust", "status": 200, "title": "Protect what matters.\nMake trust travel.", "other": [], "errors": []}
+{"path": "/trust/app/billing", "status": 200, "title": "Billing", "other": [], "errors": []}
+{"path": "/trust/app", "status": 200, "title": "Explore Kinseso", "other": [], "errors": []}
+{"path": "/trust/app/live", "status": 200, "title": "Live capture", "other": [], "errors": []}
+{"path": "/trust/app/dashboard", "status": 200, "title": "Dashboard", "other": [], "errors": []}
+{"path": "/trust/app/devices", "status": 200, "title": "Devices", "other": [], "errors": []}
+{"path": "/trust/app/arrival-id", "status": 200, "title": "ArrivalID", "other": [], "errors": []}
+{"path": "/trust/app/incidents", "status": 200, "title": "Incidents", "other": [], "errors": []}
+{"path": "/trust/app/evidence", "status": 200, "title": "Kinseso Cloud Vault", "other": [], "errors": []}
+{"path": "/trust/app/settings", "status": 200, "title": "Settings", "other": [], "errors": []}
+{"path": "/trust/app/gateway", "status": 200, "title": "Gateway", "other": [], "errors": []}
+{"path": "/arrival-partners", "status": 200, "title": "ArrivalID partner preview", "other": [], "errors": []}
+{"path": "/trust/creators?view=friends", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/studio/local", "status": 200, "title": "AI Creative Pilot", "other": [], "errors": []}
+{"path": "/trust/creators", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/profile", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/trust/creators?view=design", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/trust/creators?view=live", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/blog", "status": 200, "title": "Stories and video guides", "other": [], "errors": []}
+{"path": "/dating", "status": 200, "title": "Find your\nspark.", "other": ["/matchmaking"], "errors": []}
+{"path": "/trust/creators?view=saved", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/kinseso-token", "status": 200, "title": "Kinseso Token", "other": [], "errors": []}
+{"path": "/crypto", "status": 200, "title": "Investing and trading", "other": [], "errors": []}
+{"path": "/match", "status": 200, "title": "Find your\nspark.", "other": ["/matchmaking"], "errors": []}
+{"path": "/trust/creators?view=advertise", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/payments", "status": 200, "title": "Payments and billing", "other": [], "errors": []}
+{"path": "/trust/creators?view=earnings", "status": 200, "title": "Share your work.\nGrow your audience.", "other": ["/matchmaking"], "errors": []}
+{"path": "/pricing", "status": 200, "title": "Kinseso TrustCloud subscriptions", "other": [], "errors": []}
+{"path": "/trust/pricing", "status": 200, "title": "Pilot plans", "other": [], "errors": []}
+{"path": "/orders", "status": 200, "title": "Orders", "other": [], "errors": []}
+{"path": "/beauty", "status": 200, "title": "Beauty", "other": [], "errors": []}
+{"path": "/food", "status": 200, "title": "Food", "other": [], "errors": []}
+{"path": "/health", "status": 200, "title": "Find care for someone you love", "other": [], "errors": []}
+{"path": "/browser", "status": 200, "title": "Search apps, articles and the web", "other": [], "errors": []}
+{"path": "/fashion", "status": 200, "title": "Fashion", "other": [], "errors": []}
+{"path": "/salon", "status": 200, "title": "Salon", "other": [], "errors": []}
+{"path": "/insurance", "status": 200, "title": "Compare your cover", "other": [], "errors": []}
+{"path": "/marketplace", "status": 200, "title": "Marketplace", "other": [], "errors": []}
+{"path": "/map", "status": 200, "title": "Route planner", "other": [], "errors": []}
+{"path": "/analytics", "status": 200, "title": "Business analytics", "other": [], "errors": []}
+{"path": "/ai", "status": 200, "title": "Motion review", "other": [], "errors": []}
+{"path": "/logistics", "status": 200, "title": "Shopping Call", "other": [], "errors": []}
+{"path": "/trust/about", "status": 200, "title": "About Kinseso Groups", "other": [], "errors": []}
+{"path": "/report", "status": 200, "title": "Incident reports", "other": [], "errors": []}
+{"path": "/stats", "status": 200, "title": "My activity", "other": [], "errors": []}
+{"path": "/roadmap", "status": 200, "title": "Project roadmap", "other": [], "errors": []}
+{"path": "/trust/demo", "status": 200, "title": "SecureStream demo", "other": [], "errors": []}
+{"path": "/trust/privacy", "status": 200, "title": "Privacy \u2022 pilot draft", "other": [], "errors": []}
+{"path": "/releases", "status": 200, "title": "What\u2019s new", "other": ["/matchmaking"], "errors": []}
+{"path": "/trust/contact", "status": 200, "title": "Contact us", "other": [], "errors": []}
+{"path": "/deck", "status": 200, "title": "Kinseso Vision", "other": [], "errors": []}
+{"path": "/trust/cookies", "status": 200, "title": "Cookies and browser storage", "other": [], "errors": []}
+{"path": "/trust/faq", "status": 200, "title": "Frequently asked questions", "other": [], "errors": []}
+{"path": "/trust/terms", "status": 200, "title": "Terms \u2022 pilot draft", "other": [], "errors": []}
+{"path": "/trust/evidence-vault", "status": 200, "title": "Evidence Vault", "other": [], "errors": []}
+{"path": "/trust/securestream", "status": 200, "title": "SecureStream", "other": [], "errors": []}
+{"path": "/trust/ksee", "status": 200, "title": "KSEE AI", "other": [], "errors": []}

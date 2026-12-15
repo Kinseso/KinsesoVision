@@ -1,0 +1,6 @@
+390 search filters, tabs, navigation, bookmarks and address validation passed
+390 quote costs, separation, clearing and planning tools passed
+390 synthetic travel preview passed
+1366 search filters, tabs, navigation, bookmarks and address validation passed
+1366 quote costs, separation, clearing and planning tools passed
+1366 synthetic travel preview passed

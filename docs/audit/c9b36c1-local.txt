@@ -1,0 +1,28 @@
+390 directory, category, shortcut persistence and filtered checks passed
+390 health and roadmap passed
+390 maps and local search passed
+390 food guest estimate passed
+390 beauty guest estimate passed
+390 salon guest estimate passed
+390 fashion guest estimate passed
+390 marketplace guest estimate passed
+1366 directory, category, shortcut persistence and filtered checks passed
+1366 health and roadmap passed
+1366 maps and local search passed
+1366 food guest estimate passed
+1366 beauty guest estimate passed
+1366 salon guest estimate passed
+1366 fashion guest estimate passed
+1366 marketplace guest estimate passed
+390 fashion design, export and goods and service simulations passed
+390 scenarios, token and synthetic travel preview passed
+1366 fashion design, export and goods and service simulations passed
+1366 scenarios, token and synthetic travel preview passed
+390 Care schedule, encrypted family and agency files, quote comparison, invalid files and clearing passed
+1366 Care schedule, encrypted family and agency files, quote comparison, invalid files and clearing passed
+390 search filters, tabs, navigation, bookmarks and address validation passed
+390 quote costs, separation, clearing and planning tools passed
+390 synthetic travel preview passed
+1366 search filters, tabs, navigation, bookmarks and address validation passed
+1366 quote costs, separation, clearing and planning tools passed
+1366 synthetic travel preview passed
