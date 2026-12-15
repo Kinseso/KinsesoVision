@@ -7,18 +7,23 @@ export default function Insights(){
  async function refresh(sync=false){
   lock(true);say("")
   try{
-   let checked=0,offset=0
+   let checked=0,skipped=0,offset=0,cursor=""
+   const seen=new Set<string>()
    if(sync)for(;;){
-    const response=await fetch("/api/v1/insights?offset="+offset,{method:"POST"})
+    const response=await fetch("/api/v1/insights?offset="+offset,{method:"POST",headers:cursor?{"x-invoice-cursor":cursor}:{}})
     if(!response.ok)throw Error()
     const data=await response.json()
-    checked+=data.checked;offset+=10
+    checked+=data.checked;skipped+=data.skipped
     if(!data.more)break
+    if(data.offset<offset||data.offset===offset&&!data.cursor||seen.has(data.cursor))throw Error()
+    offset=data.offset;cursor=data.cursor||""
+    if(cursor)seen.add(cursor)
+    say(checked+" invoices checked so far…")
    }
    const response=await fetch("/api/v1/insights?days="+days,{cache:"no-store"})
    if(!response.ok)throw Error()
    set(await response.json())
-   if(sync)say(checked+" invoices checked against Stripe.")
+   if(sync)say(checked+" invoices checked against Stripe."+(skipped?" "+skipped+" records skipped. Review before relying on totals.":""))
   }catch{set(undefined);say("Report unavailable. Check billing access or refresh later.")}
   finally{lock(false)}
  }

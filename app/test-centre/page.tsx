@@ -59,10 +59,17 @@ const instructions:Record<string,string>={
  "/trust/evidence-vault":"Open the recording checklist and vault.",
  "/trust/contact":"Use a sample enquiry. This beta saves the enquiry without sending email."
 }
+function readChecks(key:string):Record<string,string>{
+ const raw=JSON.parse(localStorage.getItem(key)||"{}")
+ return Object.fromEntries(Object.keys(instructions)
+  .filter(path=>["Needs work","Passed"].includes(raw?.[path])).map(path=>[path,raw[path]]))
+}
 const total=groups.reduce((n,g)=>n+g[2].length,0)
 export default function TestCentre(){
  const {data,status}=useSession()
- const key="kv.tests.1."+((data?.user as {id?:string})?.id||"guest")
+ const id=(data?.user as {id?:string})?.id
+ const key="kv.tests.1."+(id||"guest")
+ if(status==="authenticated"&&!id)return <main className="suite" role="alert">Account unavailable. Refresh before recording checks.</main>
  if(status==="loading")return <main className="suite" role="status">Loading checks…</main>
  return <Checks key={key} storageKey={key} guest={status==="unauthenticated"}/>
 }
@@ -70,20 +77,42 @@ function Checks({storageKey:key,guest}:{storageKey:string;guest:boolean}){
  const [result,select]=useState("")
  const [ready,enable]=useState(false)
  const [marks,set]=useState<Record<string,string>>({}),[only,filter]=useState(false),[note,say]=useState("")
+ const [category,choose]=useState("")
  useEffect(()=>{
-  try{
-   const raw=JSON.parse(localStorage.getItem(key)||"{}")
-   set(Object.fromEntries(Object.keys(instructions).filter(path=>["Needs work","Passed"].includes(raw?.[path])).map(path=>[path,raw[path]])))
-  }catch{say("Saved results unavailable.")}
-  enable(true)
+  function sync(event?:StorageEvent){
+   if(event&&event.key!==null&&event.key!==key)return
+   try{set(readChecks(key));say("")}
+   catch{say("Saved results unavailable. Changes stay on this page.")}
+   enable(true)
+  }
+  sync()
+  window.addEventListener("storage",sync)
+  return ()=>window.removeEventListener("storage",sync)
  },[key])
- function save(next:Record<string,string>){
-  set(next)
-  try{localStorage.setItem(key,JSON.stringify(next));say("")}catch{say("Progress only available in this tab.")}
+ function save(path?:string,value?:string){
+  function apply(previous:Record<string,string>){
+   if(!path)return {}
+   const next={...previous}
+   if(value==="Needs work"||value==="Passed")next[path]=value
+   else delete next[path]
+   return next
+  }
+  function commit(){
+   const next=apply(readChecks(key))
+   localStorage.setItem(key,JSON.stringify(next))
+   set(next);say("")
+  }
+  function fallback(){
+   set(apply);say("Browser storage unavailable. Changes stay on this page.")
+  }
+  try{
+   if(navigator.locks)void navigator.locks.request(key,commit).catch(fallback)
+   else commit()
+  }catch{fallback()}
  }
  const [term,search]=useState("")
  const visible=groups.map(([group,,items])=>({group,items:items.filter(([title,url])=>
-   (!only||marks[url]!=="Passed")&&(!result||(marks[url]||"Untested")===result)&&
+   (!category||category===group)&&(!only||marks[url]!=="Passed")&&(!result||(marks[url]||"Untested")===result)&&
    matchesSearch([title,group,url,aliases[url],instructions[url]].join(" "),term))})).filter(g=>g.items.length)
  const rows=visible.flatMap(({group,items})=>items.map(([title,url])=>[group,title,url,marks[url]||"Untested",instructions[url]]))
  const passed=Object.keys(instructions).filter(url=>marks[url]==="Passed").length
@@ -93,18 +122,23 @@ function Checks({storageKey:key,guest}:{storageKey:string;guest:boolean}){
  {guest&&<a href="/login">Sign in first for account tests</a>}
  <output aria-live="polite">{passed} of {total} passed · {issues} need work · {total-passed-issues} untested. {note}</output>
  <label>Find a test<input type="search" placeholder="Try Community chat or Reports" value={term} onChange={e=>search(e.target.value)}/></label>
+ <p role="status">{rows.length} visible · {rows.filter(row=>row[3]==="Needs work").length} need work · {rows.filter(row=>row[3]==="Untested").length} untested</p>
  <progress aria-label="Menu checks passed" value={passed} max={total} style={{width:"100%"}}/>
  <div className="bar">
+ <label>Service group<select value={category} onChange={e=>choose(e.target.value)}>
+ <option value="">All groups</option>{groups.map(([name])=><option key={name}>{name}</option>)}
+ </select></label>
  <label>Show results<select value={result} onChange={e=>{select(e.target.value);filter(false)}}>
  <option value="">All results</option><option>Untested</option><option>Needs work</option><option>Passed</option>
  </select></label>
  <button disabled={!ready||!rows.length} onClick={()=>downloadCSV("kinseso-menu-checks",[["Category","Service","Path","Manual result","Check"],...rows])}>Download visible checks ({rows.length})</button>
+ <button onClick={()=>{search("");filter(false);select("");choose("")}}>Clear filters</button>
  <button aria-pressed={only} onClick={()=>{select("");filter(!only)}}>Hide passed tests</button>
- <button disabled={!ready} onClick={()=>{if(confirm("Clear your results in this browser?"))save({})}}>Reset results</button></div>
- {!visible.length&&<p>No remaining checks match. <button onClick={()=>{search("");filter(false);select("")}}>Show all</button></p>}
+ <button disabled={!ready} onClick={()=>{if(confirm("Clear all results for this account or guest in this browser, including hidden results and other tabs?"))save()}}>Reset results</button></div>
+ {!visible.length&&<p>No remaining checks match. Try clearing the filters.</p>}
  {visible.map(({group:name,items})=><section key={name}><h2>{name}</h2>
  {items.map(([title,url])=> <article key={url}>
  <a target="_blank" rel="noopener" href={url}>{title} ↗</a>
  <p>{instructions[url]}</p>
- <select disabled={!ready} aria-label={title+" result"} value={marks[url]||"Untested"} onChange={e=>save({...marks,[url]:e.target.value})}><option>Untested</option><option>Passed</option><option>Needs work</option></select></article>)}</section>)}</main>
+ <select disabled={!ready} aria-label={title+" result"} value={marks[url]||"Untested"} onChange={e=>save(url,e.target.value)}><option>Untested</option><option>Passed</option><option>Needs work</option></select></article>)}</section>)}</main>
 }

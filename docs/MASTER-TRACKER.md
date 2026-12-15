@@ -1,6 +1,19 @@
 # Kinseso TrustCloud development tracker
 
-Development branch `trustcloud-development`. Production is separate. No production promotion until the release gates below are verified.
+Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
+
+## Remaining work · 15 December 2026
+
+|Priority and scope|Evidence so far|Next acceptance check|
+|---|---|---|
+|P0 · Stripe and subscriptions|Two automatic £4.99 sandbox invoices after trial, matching events and selected failure and cancellation fixtures. Live read-only account review still shows payouts disabled and one overdue requirement. Checkout remains off.|Owner completes the outstanding [Stripe account review](https://dashboard.stripe.com/settings/account). Recheck eligibility. Verify protected Preview billing portal, plan changes, abandonment, repeat trials, refunds, concurrent delivery, entitlement expiry and a signed production event without testing with real funds.|
+|P0 · Production security and costs|Local role, MFA and isolation tests. Existing evidence read access protected. No commercial capacity claim.|Exercise all direct routes, storage and device sessions on protected Preview. Verify backups, restore, deletion, export, retention, migration rollback, capacity and gross margin for the three tiers before enabling allowances.|
+|P0 · Paid AI|[Six real Preview operations](STUDIO.md#openai-development-acceptance-14-december-2026) plus separate mock job tests. Paid public access closed.|Reconcile estimated spend against provider usage. Validate durable private media, worker recovery, moderation, credits and refunds. Review credential scoping, supplier limits, production approval and video provider availability.|
+|P1 · Admin and reporting|Configuration, invoice totals and estimated recurring revenue are in development. Multi-page reconciliation has synthetic tests.|Run protected admin tests with sandbox invoices, account changes during paging and rate-limit recovery. Finish net receipts, refunds, churn cohorts, verified costs, approval workflows and notifications.|
+|P1 · Social and creative|Local editing, exports, drafts and selected social regressions passed.|Obtain Test 21B criteria, verify creator profiles across accounts, moderation, rights and publishing. Keep payouts and rewards gated by fraud and financial reviews.|
+|P1 · Recording and evidence|Synthetic interruption, consent and preservation checks only.|Test physical CCTV, dashcam and bodycam loss and reconnect, continuous playback, hash and custody verification, recovery and GPS accuracy.|
+|P2 · Partnerships and platform quality|[Travel and merchant sandbox](PARTNER-READINESS.md), limited sector pilots and selected browser workflows.|Require authorised partners for travel, real crypto, regulated services and healthcare. Validate assistive technology, translations, slow links, load and disaster recovery. See [all module decisions](PLATFORM-AUDIT.md).|
+
 
 ## Verified history
 
@@ -55,13 +68,13 @@ The current pilot shares 256 MB of clip capacity and caps each clip at 4 MB. A d
 
 These are capacity estimates only. Measure representative bitrate and event frequency, then price storage, upload, playback, backups, AI, tax, payment fees and support against each tariff. Keep commercial allowances off until costs and customer-facing retention terms are validated. Preserve stored evidence and export access throughout.
 
-## Outstanding implementation and proof
+## Earlier implementation and proof gaps
 
 1. P0. Verify authenticated protected development checkout and portal changes, paid proration, abandoned-session recovery, concurrent webhook delivery and signature rejection end to end. The automatic trial is limited per account. Cross-account abuse, repeat subscription after cancellation and recovery of reservations older than 23 hours require further work. Live portal plan updates remain disabled. Review subscription terms and Stripe catalogue compatibility before changing prices.
 2. P0. Review application-wide access including direct APIs, legacy modules, offline clients, storage and device sessions. Confirm operational backups, restore drills, erasure and evidence retention obligations. Rehearse additive migrations separately from production release. Keep production SSO and signing controls.
 3. P1. Configuration covers plan fields, trial eligibility switch, checkout, model choices, budgets, packages, Stripe coupon reference, offers via promotion codes, maintenance and basic storage alerts. Remaining work includes eligibility cohorts, coupon lifecycle, notification delivery, role-specific feature permissions and explicit migration workflows. Existing Stripe price IDs remain associated with original terms.
 4. P1. Generation is private and disabled by default. Mock adapters and reservation accounting do not establish actual OpenAI costs. Complete provider charge reconciliation, durable workers, credit purchases and refund handling, large asset storage and moderated media publication. Text can be staged for user review. Video needs separately purchased credits. No approved spending or automatic budget increases.
-5. P1. Reporting distinguishes reconciled invoice amounts, subscription run rate and manually estimated costs. Reconciliation currently checks up to 100 invoices per subscription. Add pagination, refunds, failure history, churn cohorts, net revenue, provider costs and verified margin inputs. Test clock dates can be in the future.
+5. P1. Reporting distinguishes reconciled invoice amounts, subscription run rate and manually estimated costs. The initial 100-invoice limit was addressed in development in beta 9. Verify pagination with Stripe and add refunds, failure history, churn cohorts, net revenue, provider costs and verified margin inputs. Test clock dates can be in the future.
 6. Retain the cross-module acceptance table above. Physical camera reliability, Test 21B, accessibility, healthcare privacy and capacity testing remain open. Never infer acceptance from a build.
 
 ## Final development validation
@@ -106,7 +119,7 @@ See [the Studio guide](STUDIO.md) for the test process, configuration gates and 
 
 Final local rerun for the transcription and background removal revision passed all 161 automated tests, the optimized build, TypeScript checks, authenticated synthetic browser scenarios, media export checks and mock background jobs.
 
-## Incremental production releases and current gates
+## Early incremental production releases and gates
 
 These non-chargeable releases supersede the earlier blanket production hold for the listed features only. The commercial and sensitive feature gates remain in force. See [release procedure](RELEASES.md), [commercial assessment and module backlog](PLATFORM-AUDIT.md) and [public notes](https://www.kinsesogroups.co.uk/releases).
 

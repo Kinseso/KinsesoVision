@@ -198,3 +198,48 @@ test("portal keeps billing management available while blocking unapproved plan c
  assert.equal(await send("?plan=professional"),303)
  assert.equal(calls,3)
 })
+
+function invoiceFixture(fetchPage,admin=true){
+ const writes=[]
+ const accounts=["A","B","C"].map(s=>({stripeCustomerId:"cus_"+s,stripeSubscriptionId:"sub_"+s}))
+ const route=load("app/api/v1/insights/route.ts",{
+  "next-auth":{getServerSession:async()=>({user:{id:"tester",staffVerified:true,adminVerified:admin}})},
+  "@/app/lib/auth":{reference:()=>"test"},
+  "@/lib/prisma":{prisma:{billingAccount:{findMany:async({skip})=>accounts.slice(skip)},$executeRaw:async(_,id)=>{writes.push(id);return 1}}},
+  "@/app/lib/config-store":{},
+  "@/app/lib/stripe-billing":{stripeConfig:()=>({isLive:false}),stripeRequest:path=>fetchPage(new URL(path,"https://example.invalid").searchParams)},
+  "@/app/lib/accountLimits":{allowAttempt:async()=>true}
+ })
+ return {writes,post:(offset=0,cursor="",origin="https://example.invalid")=>route.POST(new Request("https://example.invalid/api/v1/insights?offset="+offset,{
+  method:"POST",headers:{origin,...(cursor?{"x-invoice-cursor":cursor}:{})}
+ }))}
+}
+test("admin reconciliation resumes a 101-invoice subscription and clears its cursor before the next account",async()=>{
+ const calls=[]
+ const {post,writes}=invoiceFixture(q=>{
+  const sub=q.get("subscription"),after=q.get("starting_after")
+  calls.push([sub,after])
+  const row=n=>({id:"in_"+sub.slice(-1)+n,livemode:false,customer:q.get("customer"),subscription:sub,lines:{data:[{price:{id:"price_a"}}]},status:"paid",amount_paid:499,currency:"gbp",created:1})
+  if(sub==="sub_B"&&!after)return {data:Array.from({length:100},(_,i)=>row(i)),has_more:true}
+  return {data:[row(100),{...row(101),livemode:true}],has_more:false}
+ })
+ const first=await (await post()).json()
+ assert.deepEqual(first,{offset:1,cursor:"in_B99",checked:101,skipped:1,more:true})
+ const last=await (await post(first.offset,first.cursor)).json()
+ assert.deepEqual(last,{offset:3,cursor:null,checked:2,skipped:2,more:false})
+ assert.deepEqual(calls,[["sub_A",null],["sub_B",null],["sub_B","in_B99"],["sub_C",null]])
+ assert.equal(new Set(writes).size,103)
+ assert.equal(writes.length,103)
+})
+test("reconciliation rejects unverified staff, bad origins, invalid offsets and stalled Stripe pages",async()=>{
+ let count=0
+ const page=()=>{count++;return {data:[{id:"in_X"}],has_more:true}}
+ assert.equal((await invoiceFixture(page,false).post()).status,403)
+ const {post,writes}=invoiceFixture(page)
+ assert.equal((await post(0,"","https://other.invalid")).status,403)
+ for(const offset of [-1,1.5,"NaN"])assert.equal((await post(offset)).status,400)
+ assert.equal((await post(1,"not-an-invoice")).status,400)
+ assert.equal(count,0)
+ assert.equal((await post(0,"in_X")).status,503)
+ assert.deepEqual(writes,[])
+})

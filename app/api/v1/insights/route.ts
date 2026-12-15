@@ -13,25 +13,37 @@ async function insights(req:Request){
  if(req.method==="POST"){
   if(req.headers.get("origin")!==url.origin)return reply({error:"Invalid origin"},403)
   if(!await allowAttempt("configuration",reference(user.id)!,req.headers))return reply({error:"Please retry later."},429)
+  const offset=Number(url.searchParams.get("offset")??0)
+  const cursor=req.headers.get("x-invoice-cursor")
+  if(!Number.isSafeInteger(offset)||offset<0||offset>2147483647||
+     cursor!==null&&!/^in_[A-Za-z0-9]{1,120}$/.test(cursor))return reply({error:"Invalid page"},400)
   const cfg=stripeConfig()
-  const accounts=await prisma.billingAccount.findMany({where:{stripeSubscriptionId:{not:null}},orderBy:{userId:"asc"},take:11,skip:Math.max(0,Number(url.searchParams.get("offset")||0)),select:{stripeCustomerId:true,stripeSubscriptionId:true}})
-  let checked=0
+  const accounts=await prisma.billingAccount.findMany({where:{stripeSubscriptionId:{not:null}},orderBy:{userId:"asc"},take:11,skip:offset,select:{stripeCustomerId:true,stripeSubscriptionId:true}})
+  let checked=0,skipped=0,index=0
   for(const a of accounts.slice(0,10)){
-   if(!a.stripeCustomerId||!a.stripeSubscriptionId)continue
+   if(!a.stripeCustomerId||!a.stripeSubscriptionId){index++;skipped++;continue}
    const params=new URLSearchParams({customer:a.stripeCustomerId,subscription:a.stripeSubscriptionId,limit:"100"})
+   if(index===0&&cursor)params.set("starting_after",cursor)
    const result=await stripeRequest("invoices?"+params)
+   if(!Array.isArray(result.data)||typeof result.has_more!=="boolean"||result.data.length>100)throw Error("Invalid page")
+   const next=result.data.at(-1)?.id
+   if(result.has_more&&(typeof next!=="string"||!/^in_[A-Za-z0-9]{1,120}$/.test(next)||next===cursor))throw Error("Invalid cursor")
    for(const row of result.data){
     const sub=row.subscription??row.parent?.subscription_details?.subscription
     const item=row.lines?.data?.[0]
     const price=item?.price?.id??item?.pricing?.price_details?.price
-    if(row.livemode!==cfg.isLive||row.customer!==a.stripeCustomerId||sub!==a.stripeSubscriptionId||!price||row.currency!=="gbp"||!row.status)continue
-    await prisma.$executeRaw`INSERT INTO "BillingInvoices"(invoice,subscription,status,amount,currency,reason,price,issued)
+    if(row.livemode!==cfg.isLive||row.customer!==a.stripeCustomerId||sub!==a.stripeSubscriptionId||!price||row.currency!=="gbp"||!row.status||!row.id||!Number.isSafeInteger(row.amount_paid)){skipped++;continue}
+    const changed=await prisma.$executeRaw`INSERT INTO "BillingInvoices"(invoice,subscription,status,amount,currency,reason,price,issued)
       VALUES(${row.id},${sub},${row.status},${row.amount_paid},'gbp',${row.billing_reason??"unknown"},${price},to_timestamp(${row.created}))
       ON CONFLICT(invoice) DO UPDATE SET status=excluded.status,amount=excluded.amount,updated=now() WHERE "BillingInvoices".subscription=excluded.subscription`
-    checked++
+    if(changed===1)checked++
+    else skipped++
    }
+   // Resume this subscription before moving on. Bound each admin request to ten Stripe calls.
+   if(result.has_more)return reply({checked,skipped,more:true,offset:offset+index,cursor:next})
+   index++
   }
-  return reply({checked,more:accounts.length>10})
+  return reply({checked,skipped,more:accounts.length>10,offset:offset+index,cursor:null})
  }
  const days=Number(url.searchParams.get("days")||30)
  if(![7,30,90,365].includes(days))return reply({error:"Invalid period"},400)
