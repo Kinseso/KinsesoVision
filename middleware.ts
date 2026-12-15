@@ -18,7 +18,7 @@ export function middleware(req:NextRequest){
  const production=env==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"&&
    !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
  const api=path.startsWith("/api/")
- const sensitive=api||/^\/(health|insurance|arrival-partners|report|stats|ai|settings|matchmaking|login|register|access|admin|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
+ const sensitive=api||/^\/(recording-check|health|insurance|arrival-partners|report|stats|ai|settings|matchmaking|login|register|access|admin|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
  const webhook=path==="/api/billing/webhook"||path==="/api/v1/webhooks/billing"
  const site=req.headers.get("sec-fetch-site")
  const unsafe=!["GET","HEAD","OPTIONS"].includes(req.method)

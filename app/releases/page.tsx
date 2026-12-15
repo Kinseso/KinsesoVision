@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Check your saved recording ZIP</h2>
+   <p>Save the ZIP fingerprint separately when downloading pending clips. Check the file later on your device and download a report. A matching checksum cannot confirm origin or cloud upload.</p>
+   <a href="/recording-check" className="underline text-teal-200">Check a backup</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Back up pending clips together</h2>
    <p>Open Recover pending clips to save multiple recordings in a ZIP with capture times and checksums. Downloads are unencrypted. Keep these unverified copies private until uploads are confirmed.</p>
    <a href="/trust/app/live" className="underline text-teal-200">Open recording</a>
