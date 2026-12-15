@@ -8,6 +8,7 @@ export default function Releases(){
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Learn and test a forecast</h2>
+   <p>Watch the narrated homepage tour and three Academy videos with English and French captions. Meet <a className="underline" href="/trust/about#founder">the founder</a>.</p>
    <p>Explore nine beginner lessons in English and French, train a tiny fruit classifier and check your understanding. Compare a linear trend with a simple baseline using a sample or your own aggregated figures.</p>
    <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/academy">Kinses Academy</a><a href="/business-analysis">Business Analysis</a></div>
   </article>

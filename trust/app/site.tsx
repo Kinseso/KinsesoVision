@@ -248,11 +248,23 @@ function Info({ path }: { path: string }) {
       <details><summary>How can I find an older menu?</summary><p>Open All apps and search for the previous name, such as Community chat, Creator tools or Reports.</p></details>
       <details><summary>Who can see my dating profile?</summary><p>Sample discovery is fictional. Only adult testers joining your invitation room can see its test profiles. <a href="/dating">Explore Dating</a></p></details></>}
       {path === "about" && (
-        <section>
+        <section id="founder" style={{scrollMarginTop:100}}>
+          <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:24}}>
+            <figure style={{margin:0,width:216,maxWidth:"100%"}}>
+              <img src="/learn/computer.webp" alt="Kingsley Agbeso in a dark suit" style={{display:"block",width:"100%",aspectRatio:"3/4",objectFit:"cover",objectPosition:"right center",borderRadius:18}}/>
+              <figcaption style={{fontSize:13}}>AI-assisted portrait</figcaption>
+            </figure>
+            <div style={{flex:"1 1 270px",minWidth:0}}>
+              <div className="eyebrow">ABOUT THE FOUNDER</div>
+              <h2>Kingsley Agbeso</h2>
+              <p>Kingsley founded Kinseso in Bradford after losing the footage he needed when his dashcam was stolen. That experience led to a practical question. How could a recording survive the loss of the camera?</p>
+              <p>Today, his work at Kinseso also includes <a href="/academy">Kinses Academy</a>, where young people can explore computers, train a small AI model and learn to question what the numbers tell them.</p>
+              <p><a href="https://find-and-update.company-information.service.gov.uk/company/17325555/officers" rel="noreferrer">Companies House</a> records Kingsley Iziegbe Agbeso as a director of K&amp;B Groups Ltd, appointed on 7 July 2026.</p>
+            </div>
+          </div>
           <h3>Why we started in Bradford</h3>
           <p>
-            When our founder’s car was broken into, the dashcam disappeared with
-            the footage. That experience shaped our first priority. People
+            The break-in shaped our first priority. People
             should be able to retrieve a confirmed recording even after their
             camera is gone.
           </p>

@@ -31,7 +31,28 @@ try:
         def fit():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.on("pageerror",lambda e:errors.append(str(e)[:100]))
+        def playback(name,language="en"):
+            video=page.locator('video[src="/learn/'+name+'.mp4"]')
+            video.wait_for()
+            assert video.evaluate("v=>v.preload==='none'&&!v.autoplay&&v.paused")
+            video.evaluate("async v=>{v.muted=true;await v.play()}")
+            page.wait_for_function("""([id,lang])=>{
+                const v=document.querySelector('video[src="/learn/'+id+'.mp4"]')
+                return v.currentTime>0 && v.videoWidth===1280 && v.duration>40 &&
+                  Array.from(v.textTracks).some(t=>t.language===lang && t.mode==='showing' && t.cues?.length>=7)
+              }""",arg=[name,language])
+            video.evaluate("v=>{v.pause();v.currentTime=v.duration-2}")
+            page.wait_for_function("""id=>document.querySelector('video[src="/learn/'+id+'.mp4"]').readyState>=2""",arg=name)
+            fit()
+        assert page.goto(origin+"/",wait_until="networkidle").ok
+        playback("welcome")
+        page.get_by_role("link",name="Meet the founder",exact=True).click()
+        page.locator("#founder h2").get_by_text("Kingsley Agbeso",exact=True).wait_for()
+        page.wait_for_function("document.querySelector('#founder img').naturalWidth>0")
+        assert "17325555/officers" in page.locator("#founder a").last.get_attribute("href")
+        fit()
         assert page.goto(origin+"/academy",wait_until="networkidle").ok
+        playback("computer")
         main=page.locator("main:has(#lesson)").last
         def button(label):
             return main.get_by_role("button",name=label,exact=True)
@@ -51,12 +72,14 @@ try:
         lang=main.get_by_label("Language / Langue")
         lang.select_option("fr")
         main.get_by_text("Moyenne ou médiane ?",exact=True).wait_for()
+        playback("median","fr")
         button("4").click()
         main.get_by_text("2 / 9 réussies",exact=True).wait_for()
         fit()
         lang.select_option("en")
         search("classification","Teach a machine")
         main.get_by_text("Prediction · grape",exact=True).wait_for()
+        playback("machine")
         main.get_by_label("Training melon").press("Home")
         main.get_by_text("Prediction · melon",exact=True).wait_for()
         fit()
@@ -90,7 +113,7 @@ try:
         main.get_by_text("Scenario · 54.64",exact=True).wait_for()
         fit()
         assert not errors,errors
-        print(width,"tutor, progress, language, classifier, forecast, validation and download passed")
+        print(width,"portrait films, captions, founder, tutor, progress, language, classifier, forecast, validation and download passed")
         page.close()
     browser.close()
 finally:

@@ -1,4 +1,5 @@
 "use client"
+import Film from "./Film"
 import {useEffect,useState} from "react"
 import {en,fr,correct,classify,lookup} from "./course"
 import {Cpu,BrainCircuit,ChartColumn,CheckCircle2,GraduationCap} from "lucide-react"
@@ -45,6 +46,10 @@ export default function Academy(){
    <p className="text-sm">{local?(f?"Progrès partagés dans ce navigateur uniquement.":"Progress is shared on this browser only."):(f?"Progrès temporaires.":"Temporary progress.")} {passed.length>0&&<button className="underline p-2" onClick={()=>{if(confirm(f?"Effacer les progrès de ce navigateur ?":"Clear this browser’s progress?")){update([]);go(0)}}}>{f?"Effacer":"Clear progress"}</button>}</p>
   </header>
   <section className={box}>
+   <h2 className="text-xl font-bold">{f?"Leçons vidéo":"Video lessons"}</h2>
+   <div className="flex flex-wrap gap-3">{[0,3,7].map(n=><a key={n} className="bg-indigo-950 text-teal-100 p-3 rounded-xl underline" href="#lesson" onClick={()=>go(n)}>▶ {course[n][0]}</a>)}</div>
+  </section>
+  <section className={box}>
    <h2 className="text-xl font-bold">{f?"Tuteur local":"Local study tutor"}</h2>
    <p>{f?"Recherche dans les leçons à partir de mots clés. Évite les informations personnelles.":"Find an explanation by matching keywords in these lessons. Leave out personal details."}</p>
    <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();show(lookup(course,query))}}>
@@ -64,6 +69,7 @@ export default function Academy(){
     </details>)}</nav>
    <article id="lesson" tabIndex={-1} className="space-y-5 min-w-0 scroll-mt-24" key={i}>
     <p className="text-teal-200">{f?"LEÇON":"LESSON"} {i+1} / 9</p><h2 className="text-3xl font-bold">{lesson[0]}</h2>
+    {(i===0||i===3||i===7)&&<Film id={i===0?"computer":i===3?"machine":"median"} f={f}/>}
     <p className="text-lg leading-relaxed">{lesson[1]}</p>
     {[f?"Exemple":"Worked example",f?"À toi de jouer":"Try it yourself"].map((label,n)=><section key={n} className={n?"rounded-2xl p-5 bg-teal-950":"rounded-2xl p-5 bg-indigo-950"}><h3 className="font-bold mb-2">{label}</h3>{lesson[2+n]}</section>)}
     {i===3&&<Lab f={f}/>}

@@ -2,4 +2,14 @@ import {publicPage} from "@/app/lib/public-pages"
 export const metadata=publicPage("/")
 import {HomeArt} from "./VisionMotion"
 import {Directory} from "./Directory"
-export default function Home(){return <Directory art={<HomeArt/>}/>}
+import Film from "./academy/Film"
+export default function Home(){return <Directory art={<HomeArt/>} intro={
+ <section className="rounded-3xl p-5 mb-6 bg-slate-900 border border-slate-700 grid md:grid-cols-2 gap-6 items-center">
+  <div className="space-y-3">
+   <small>WATCH · 56 SECONDS</small>
+   <h2 className="text-3xl font-bold">Welcome to Kinseso</h2>
+   <p>Take a short tour of learning, business tools, creative projects, Social Hub and TrustCloud.</p>
+   <div className="flex flex-wrap gap-4 text-teal-200 underline"><a href="/academy">Kinses Academy</a><a href="/business-analysis">Business Analysis</a><a href="/trust/about#founder">Meet the founder</a></div>
+  </div>
+  <Film id="welcome"/>
+ </section>}/> }
