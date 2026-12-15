@@ -1,5 +1,6 @@
 "use client"
 import {useEffect,useState} from "react"
+import Recording from "../pricing/Recording"
 import type {Settings} from "@/app/lib/business-settings"
 
 type State={revision:number,settings:Settings,live:boolean,history:{revision:number,created:string,actor:string,reason:string}[]}
@@ -49,7 +50,7 @@ export default function Configuration(){
   }catch(e){say((e as Error).message)}finally{lock(false)}
  }
  function fields(obj:object,path:string[]=[]){
-  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(obj).filter(([key])=>key!=="approvedRevision"&&key!=="packages"&&key!=="plans"&&key!=="ai").map(([key,value])=>{
+  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(obj).filter(([key])=>key!=="mediaRates"&&key!=="approvedRevision"&&key!=="packages"&&key!=="plans"&&key!=="ai").map(([key,value])=>{
    function update(v:string|number|boolean|null){
     const data=structuredClone(form!)
     const section=path.reduce<unknown>((o,k)=>(o as Record<string,unknown>)[k],data) as Record<string,unknown>
@@ -69,6 +70,11 @@ export default function Configuration(){
    <fieldset disabled={busy||!!review} className="space-y-4">
     <details><summary>Billing, access and notifications</summary>{fields(form)}</details>
     {Object.entries(form.plans).map(([k,plan])=><details key={k}><summary>{plan.name} · £{(plan.pence/100).toFixed(2)} / {plan.period}</summary>{fields(plan,["plans",k])}</details>)}
+    <details><summary>Recording package costs</summary>
+     <p>Enter USD millionths per GB-month for storage and per GB for egress. Use US cents per million requests, pence per dollar and monthly overhead in pence. Include monitoring, processing and payment fees in overhead. Event minutes are planning targets. This calculation never publishes a price.</p>
+     {fields(form.mediaRates,["mediaRates"])}
+     <Recording plans={Object.values(form.plans)} rates={form.mediaRates} alert={form.storageAlert}/>
+    </details>
     <details><summary>AI providers and budget ceilings</summary><p>Amounts in pence. No automatic increases. Video requires separate credits. OpenAI moderates inputs. Each additional provider needs independent approval and a verified rate for its model.</p>{fields(form.ai,["ai"])}</details>
     <details><summary>Credit packages</summary>
      {form.packages.map((p,i)=><div key={i}>{fields(p,["packages",String(i)])}<button onClick={()=>edit({...form,packages:form.packages.filter((_,j)=>i!==j)})}>Remove package</button></div>)}

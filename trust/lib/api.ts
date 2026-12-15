@@ -1,3 +1,4 @@
+import {playback} from "./playback.ts"
 import type {allowance} from "../../app/lib/business-settings.ts"
 import {localJobs} from "./local.ts"
 import {compareFees} from "../../app/lib/crypto-demo.ts"
@@ -1410,18 +1411,13 @@ export async function handle(r: Request, e: Env) {
       const record=await clip(i);
       const obj =
         (await e.BUCKET.get("clips/" + i)) || fail(404, "Clip unavailable");
-      if(obj.size!==record.bytes || await hash(await obj.arrayBuffer())!==record.sha256){
+      const bytes=await obj.arrayBuffer()
+      if(obj.size!==record.bytes || bytes.byteLength!==record.bytes || await hash(bytes)!==record.sha256){
         await audit("integrity-failed",i).run()
         return json("Integrity check failed. Playback blocked. Keep the original recording.",409)
       }
       await audit("playback", i).run();
-      return new Response(obj.body, {
-        headers: {
-          "Content-Type": "video/webm",
-          "Cache-Control": "private,no-store",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
+      return playback(bytes,r.headers.get("range"));
     };
     if (k === "shares") {
       const code = await hash(id || "");

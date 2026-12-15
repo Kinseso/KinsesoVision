@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Plan your camera storage</h2>
+   <p>Compare event clips and continuous capture, adjust video quality and see how much space to allow for recordings and playback. Existing plans and evidence stay unchanged.</p>
+   <a href="/pricing#recording" className="underline text-teal-200">Estimate recording storage</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Review captions before export</h2>
    <p>Check scene timings and missing text, jump to the scene you want to edit and download an approved transcript. The transcript uses your written captions or script.</p>
    <a href="/studio/local" className="underline text-teal-200">Review a storyboard</a>

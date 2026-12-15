@@ -98,9 +98,16 @@ try:
     assert get(paid,"account").json()["data"]["limits"]["cameras"]==cameras
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
    verify_plan(3)
+   admin_page=admin.new_page()
+   admin_page.goto(url+"/admin")
+   admin_page.get_by_text("Business configuration",exact=False).first.click()
+   admin_page.get_by_text("Recording package costs",exact=True).click()
+   admin_page.locator("#recording").get_by_text("Estimated monthly cost",exact=False).wait_for()
+   assert admin_page.evaluate("document.documentElement.scrollWidth<=innerWidth")
    base=get(admin,"configuration").json()
    revision=base["revision"]
    base["settings"]["plans"]["professional"]["cameras"]=2
+   base["settings"]["mediaRates"]["reservePercent"]=22
    for i,change in enumerate([{"settings":base["settings"]},{"restore":revision}]):
     data=dict(change,revision=revision+i,reason="Plan comparison QA")
     assert post(admin,"configuration",dict(data,activate=True)).status==403
@@ -112,6 +119,7 @@ try:
     data["confirm"]="APPLY "+str(revision+i+1)
     assert post(admin,"configuration",data).status==200
     verify_plan(2 if i==0 else 3)
+    page.locator("#recording").get_by_text(("22%" if i==0 else "15%")+" headroom",exact=False).wait_for()
    print("Plan comparison, account limits, admin confirmation and rollback passed")
    b.close()
    raise SystemExit(0)

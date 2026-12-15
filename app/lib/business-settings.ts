@@ -1,3 +1,4 @@
+import {rateDefaults} from "./recording-cost.ts"
 import {z} from "zod"
 import {tiers,type Tier} from "./entitlements.ts"
 import {monthlyPence} from "./subscription-summary.ts"
@@ -6,13 +7,19 @@ const count=z.number().int().min(0)
 const label=z.string().trim().min(1).max(64).regex(/^[\p{L}\p{N} .&'()-]+$/u)
 const tier=z.object({
  name:label,pence:count.min(50).max(100000),period:z.enum(["month","year"]),
- storageGB:count.min(1).max(1000),cameras:count.min(1).max(50),days:count.min(1).max(365),
+ eventMinutes:count.min(1).max(1440).default(5),storageGB:count.min(1).max(1000),cameras:count.min(1).max(50),days:count.min(1).max(365),
  images:count.max(1000),team:count.max(50),advanced:z.boolean(),analytics:z.enum(["none","basic","advanced"]),
  premiumModels:z.boolean().default(false),priority:z.boolean(),available:z.boolean(),recording:z.boolean(),arrival:z.boolean(),creative:z.boolean(),
  voice:count.max(5000),text:count.max(5000)
 }).strict()
 export const schema=z.object({
  plans:z.object({essential:tier,professional:tier,premium:tier}).strict(),
+ mediaRates:z.object({
+  storageMicrosUSD:count.min(1).max(1000000),egressMicrosUSD:count.max(1000000),
+  writeCentsPerMillion:count.max(100000),readCentsPerMillion:count.max(100000),
+  segmentSeconds:count.min(1).max(600),usdToPence:count.min(1).max(500),
+  reservePercent:count.max(100),targetMarginPercent:count.max(95),monthlyOverheadPence:count.max(1000000)
+ }).strict().default(rateDefaults),
  approvedRevision:count.default(0),
  trialDays:count.max(90),trialEligible:z.boolean(),maintenance:z.boolean(),checkout:z.boolean(),
  upgrades:z.boolean(),downgrades:z.boolean(),promotionCodes:z.boolean(),coupon:z.string().regex(/^[a-zA-Z0-9_-]{0,80}$/),
@@ -26,9 +33,9 @@ export const schema=z.object({
 export type Settings=z.infer<typeof schema>
 export const tierKeys=Object.keys(tiers) as Tier[]
 export function defaults(live=false):Settings{
- const plan=(key:Tier)=>({...tiers[key],pence:monthlyPence[key],period:"month" as const,available:true,premiumModels:false,recording:true,arrival:true,creative:true,voice:0,text:0})
+ const plan=(key:Tier)=>({...tiers[key],eventMinutes:key==="essential"?10:5,pence:monthlyPence[key],period:"month" as const,available:true,premiumModels:false,recording:true,arrival:true,creative:true,voice:0,text:0})
  return {plans:{essential:plan("essential"),professional:plan("professional"),premium:plan("premium")},
-  approvedRevision:0,trialDays:14,trialEligible:true,maintenance:false,checkout:true,upgrades:true,downgrades:true,
+  mediaRates:{...rateDefaults},approvedRevision:0,trialDays:14,trialEligible:true,maintenance:false,checkout:true,upgrades:true,downgrades:true,
   promotionCodes:false,coupon:"",alerts:true,storageAlert:80,creativeEnabled:false,
   ai:{provider:"openai",textModel:"gpt-4.1-mini",transcriptionModel:"disabled",imageModel:"gpt-image-2",voiceModel:"gpt-4o-mini-tts",videoModel:"disabled",perMinute:3,
    dailyPence:live?5000:200,monthlyPence:live?5000:2000},packages:[],monthlyCostPence:null}

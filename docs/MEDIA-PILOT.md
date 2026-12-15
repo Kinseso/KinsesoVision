@@ -1,0 +1,35 @@
+# Recording pilot and onboarding • 15 December 2026
+
+## Start with one Cloudflare account
+
+1. [Register](https://dash.cloudflare.com/sign-up) or [sign in](https://dash.cloudflare.com/). Use a company-managed account, enable MFA, store recovery codes offline and invite staff by named role. No domain transfer is necessary. Stop if a service requires payment, billing acceptance or a card until costs are approved.
+2. For the first cross-network test choose **Realtime → TURN → Create key**. Label it kinseso-preview. Use the TURN key ID and its associated credential-generation API token. Never use the global account key. In Vercel → KinsesoVision → Settings → Environment Variables, add TURN_KEY_ID and TURN_API_TOKEN as server secrets. Select Preview and restrict to trustcloud-development. Redeploy Preview. Do not send values through chat. No production credentials yet.
+3. Sign in to two authorised test accounts on separate networks. Verify that /api/v1/rtc returns temporary credentials to authenticated same-origin clients only. Inspect WebRTC statistics locally for a selected relay pair, without sharing IPs or SDP. Test blocked UDP, TCP/TLS on 443, cellular handover, host and guest consent, device release, reconnect and a session beyond the 2,100-second credential lifetime. Revoke the test key after the pilot. Key issuance limits and network failover need verification before production.
+4. After storage approval choose **R2 → Object Storage → Create bucket**. Use separate private test buckets for evidence originals, creative assets and broadcast derivatives. Decide jurisdiction and transfer safeguards before uploading personal data. Disable public bucket URLs. Enable billing notifications and agree a server-side write ceiling first. In R2 → Manage API Tokens, create a separate Object Read & Write token per disposable bucket and a separate Object Read Only playback token. Record the account ID, dashboard-provided S3 endpoint, bucket name, access key ID and secret access key in a secrets manager. No global token. Read/write can include deletion, so require a mediated writer and tested retention and restore controls before admitting evidence. Do not enable irreversible retention on customer data during a pilot. R2 integration still requires an adapter. These credentials alone do not switch storage providers.
+5. For larger one-way broadcasts evaluate **Stream → Live Inputs** only after financial approval. Use a dedicated test account with account-scoped Stream Edit permission for provisioning, Stream Read for status and separate signing keys for private playback. Isolate ingest secrets per broadcaster. Never put raw evidence in a transcoding pipeline. For interactive multi-party rooms compare Realtime SFU with [LiveKit](https://cloud.livekit.io/). TURN relays traffic and does not reduce a host's per-viewer fan-out. Self-hosted coturn trades managed fees for network, patching, monitoring and abuse-management costs.
+
+## Pricing and proposed packages
+
+[Published R2 prices](https://developers.cloudflare.com/r2/pricing/) show $0.015 moving to $0.0185/GB-month for Standard storage from 1 January 2027 for new customers and 15 March for existing customers. Model the higher rate. Assume $4.50 per million writes, $0.36 per million reads and no direct R2 egress charge. [TURN](https://developers.cloudflare.com/realtime/pricing/) costs $0.05 per outbound GB before allowances. Two outbound 1 Mbps streams for an hour total about $0.045. [Stream](https://developers.cloudflare.com/stream/pricing/) storage is sold in $5 blocks of 1,000 minutes. Delivering 60 minutes to 100 viewers adds $6. Reconfirm rates and billing minimums at purchase.
+
+Planning only. Use 1 Mbps per camera, decimal GB, 15% headroom, 30 billing days, 10-second segments, five total playback hours monthly, 80p per USD, £1 overhead and a 35% target gross margin. Ignore free tiers. A preset only suggests bitrate. Measure aggregate compressed output including audio. Daily GB = cameras × Mbps × minutes × 0.0075. Multiply by retention days for rolling capacity. Playback GB = total hours × Mbps × 0.45. Assume one object write per segment and one read per playback segment. Partial seeks, retries and replication can increase requests. A 10-second segment at 8 Mbps exceeds the current 4 MB pilot clip limit. Shorten segments or adapt ingestion before testing high bitrates.
+
+|Base plan unchanged|Event minutes per camera/day|Reserved GB for clips|Continuous GB with reserve|Estimated continuous monthly cost|Standalone add-on model before VAT|
+|---|---:|---:|---:|---:|---:|
+|Personal £4.99|10|0.60|86.94|£3.23|£4.97|
+|Professional £9.99|5|3.88|1,117.80|£20.35|£31.31|
+|Business £24.99|5|38.81|11,178|£175.77|£270.42|
+
+Model covers the full continuous workload separately. No plan credits applied. Prices are neither offers nor validated margins. Measure actual segment size, event frequency, replicas, bandwidth, database load, support, fees, tax and backup cost before selling. Development administrators can review rates, reserve and plan event targets, then confirm or roll back a revision. Targets do not grant extra storage or impose deletion. Require explicit opt-in and a separate approved Stripe price before an add-on can be sold.
+
+## Hardware acceptance
+
+No device model is certified. Use owned devices, a private test scene without bystanders, isolated LAN, updated firmware, unique passwords and UTC clocks. Record model, firmware, codec, measured bitrate, timestamps and test results without credentials.
+
+|Candidate|Connection and first check|Limit|
+|---|---|---|
+|USB UVC camera or phone|HTTPS browser camera permission, register a test device, choose capture source and record 60 seconds.|Browser must remain active. Check sleep and background behaviour.|
+|ONVIF Profile S/T CCTV with documented RTSP|Confirm the exact model on the [ONVIF register](https://www.onvif.org/conformant-products/). Test a read-only substream locally using the manufacturer's supported player.|Needs an isolated outbound gateway for segmented uploads. Never port-forward the camera.|
+|Dashcam or bodycam|Use a supported USB webcam mode, manufacturer export or authorised SDK. Preserve original file and checksum before deriving playback copies.|SD-only and locked proprietary cameras may support only manual import. Verify GPS separately.|
+
+Register a disposable device under its test account. Verify denial for other accounts and revoked credentials. Use a test scene with a visible clock and audio tick. Run 30 minutes then 8 hours, with a timed 60-second network loss, a browser restart and a device power interruption. Compare clip sequences, server hash and decoded duration to the source. Record lost intervals, retry counts, storage alerts, playback seeks, GPS drift and recovery latency. Test both an invalid and expired playback grant. Check that holds, export and previously stored footage survive downgrade. Stop on checksum mismatch or missing acknowledgement. Local recovery is limited by available storage and the current 40-clip queue. A destroyed or disconnected camera cannot recover footage it never uploaded.

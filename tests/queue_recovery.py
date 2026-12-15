@@ -11,7 +11,7 @@ def check_queue(ctx,url):
     tenant=ctx.request.get(url+"/api/v1/account").json()["data"]["tenant"]
     original=Path("tests/test.webm").read_bytes()
     clips=[original]+[subprocess.check_output(["ffmpeg","-v","error","-i","tests/test.webm",
-        "-c","copy","-metadata",f"title=segment-{i}","-f","webm","pipe:1"]) for i in range(1,6)]
+        "-c","copy","-metadata",f"title=segment-{i}","-f","webm","pipe:1"]) for i in range(1,24)]
     checksums={hashlib.sha256(clip).hexdigest() for clip in clips}
     assert len(checksums)==len(clips)
     key="kinseso-pending-"+tenant+"-"+device
@@ -44,12 +44,27 @@ def check_queue(ctx,url):
     finally:
         ctx.set_offline(False)
     page.get_by_role("button",name="Retry uploads").click()
-    page.get_by_text("Recover pending clips",exact=True).wait_for(state="detached",timeout=60000)
+    page.get_by_text("Recover pending clips",exact=True).wait_for(state="detached",timeout=120000)
     page.get_by_text("Cloud verified",exact=False).first.wait_for()
     page.reload(wait_until="networkidle")
     page.get_by_text("Record test scene",exact=True).wait_for()
     assert not page.get_by_text("Recover pending clips",exact=True).count()
     evidence=ctx.request.get(url+"/api/v1/evidence")
     assert evidence.ok and all(digest in evidence.text() for digest in checksums)
+    records=[rec for rec in evidence.json()["data"] if rec["sha256"] in checksums]
+    assert len(records)==len(checksums)==24
+    for rec in records:
+        base=url+"/api/v1/evidence/"+rec["id"]
+        playback=ctx.request.post(base+"/playback",headers={"origin":url},data={})
+        assert playback.ok,playback.status
+        path=playback.json()["data"]["url"]
+        assert path.startswith("/api/v1/evidence/"+rec["id"]+"/media?token=")
+        clip=ctx.request.get(url+path)
+        assert clip.ok and hashlib.sha256(clip.body()).hexdigest()==rec["sha256"]
+        if rec==records[0]:
+            assert ctx.request.get(base+"/media?token=invalid").status in (403,404)
+            partial=ctx.request.get(url+path,headers={"Range":"bytes=0-99"})
+            assert partial.status==206 and partial.body()==clip.body()[:100]
+    print("24 authenticated playback downloads, rejected invalid token and ranged seek passed")
     page.close()
-    print("Offline backup, unchanged bytes, retained queue, six verified uploads and vault checksums passed")
+    print("Offline backup, unchanged bytes, retained queue, 24 verified uploads and vault checksums passed")

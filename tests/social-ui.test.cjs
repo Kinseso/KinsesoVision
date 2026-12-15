@@ -247,10 +247,10 @@ test("Plan finder respects administrative feature switches, amounts and unavaila
  const Compare=load("app/pricing/Compare.tsx",{
   react:{...React,useState:()=>[entries,()=>{}]},"./compare.module.css":{}
  }).default
- const plan={name:"Sample",period:"year",pence:12500,images:20,storageGB:20,days:30,cameras:3,team:2,advanced:false,analytics:"none",priority:false,arrival:false,creative:false,recording:false}
- const settings={plans:{essential:plan,professional:{...plan,name:"Hidden",available:false}},maintenance:true,checkout:true,trialEligible:false}
+ const plan={name:"Sample",eventMinutes:10,period:"year",pence:12500,images:20,storageGB:20,days:30,cameras:3,team:2,advanced:false,analytics:"none",priority:false,arrival:false,creative:false,recording:false}
+ const settings={mediaRates:{reservePercent:15},plans:{essential:plan,professional:{...plan,name:"Hidden",available:false}},maintenance:true,checkout:true,trialEligible:false}
  const page=load("app/pricing/page.tsx",{
-  "./Compare":Compare,"@/app/lib/business-settings":{tierKeys:["essential","professional"]},
+  "./Recording":load("app/pricing/Recording.tsx",{react:React,"./compare.module.css":{},"../lib/recording-cost":require("../app/lib/recording-cost.ts")}).default,"./Compare":Compare,"@/app/lib/business-settings":{tierKeys:["essential","professional"]},
   "@/app/lib/config-store":{current:async()=>({settings})},"@/app/lib/auth":{},
   "@/app/lib/billing-access":{billingAccess:async()=>({limits:{name:"Free"},status:"inactive"})},
   "next-auth":{getServerSession:async()=>({user:{id:"fixture"}})},

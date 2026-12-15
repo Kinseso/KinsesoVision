@@ -1,3 +1,4 @@
+import Recording from "./Recording"
 import Compare from "./Compare"
 import {checkoutConfig} from "@/app/lib/stripe-billing"
 import {current} from "@/app/lib/config-store"
@@ -30,6 +31,7 @@ export default async function PricingPage(){
  <p className="my-3">{!enabled&&"These proposed allowances are not active. "}Plans include Evidence Vault and Social Hub. Video credits are separate. Paid AI generation is closed. ArrivalID is a simulation.</p>
  <p>Basic social features, account security, privacy controls and access to existing evidence remain available without a subscription.</p>
  <a href="/trust/pricing" className="inline-block my-4 underline">Check free pilot limits</a>
+ {plans.some(p=>p.recording)&&<a href="#recording" className="block underline">Estimate camera storage</a>}
  <Compare plans={plans.map(plan=>({...plan,actions:<>
  <p>{trial&&(!account||account.status==="inactive")?trial+" days free for eligible new subscribers. Cancel before the trial ends to avoid the first charge. ":""}Renews automatically each {plan.period}.</p>
  {!user?.id?<a href="/login">Sign in</a>:enabled&&account?.status==="inactive"?<form method="POST" action="/api/billing/checkout"><input type="hidden" name="plan" value={plan.id}/><button className="mt-4 underline" type="submit">{(enabled.isLive?"":"Test · ")+(trial?"Start "+trial+"-day trial":"Subscribe")}</button></form>:null}
@@ -38,5 +40,6 @@ export default async function PricingPage(){
  <form method="POST" action={"/api/v1/billing-portal?plan="+plan.id}><button className="underline">Review change to {plan.name} in Stripe</button></form>}
  </>}))}/>
  {account&&account.status!=="inactive"&&<form method="POST" action="/api/v1/billing-portal"><button type="submit" className="mt-6 underline">Manage subscription and payment method</button></form>}
+ <Recording plans={plans.filter(p=>p.recording).map(({name,storageGB,cameras,days,eventMinutes})=>({name,storageGB,cameras,days,eventMinutes}))} alert={settings.storageAlert} reserve={settings.mediaRates.reservePercent}/>
  </main>
 }
