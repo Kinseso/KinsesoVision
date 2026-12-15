@@ -1331,3 +1331,40 @@ test("trial quote checks ownership, rejects supplied totals and leaves the order
  await call("shop/cancel",{id:token},buyer)
  await call("shop/quote",{id:token},buyer,409)
 })
+
+test("recognition is account-bound, counts distinct authors, and respects time and revocation",async()=>{
+ const users=["origin26","second26","helper26","other26"]
+ const [author,second,member,other]=users
+ for(const name of users)await call("creators/profile",{name},name)
+ const summary=(user,days=30)=>call("creators/recognition?days="+days,undefined,user)
+ const expectCounts=async(user,days,counts)=>{
+  const data=await summary(user,days)
+  assert.deepEqual(Object.keys(data).sort(),["asOf","authors","days","posts","replies"])
+  assert.deepEqual([data.days,data.authors,data.posts,data.replies],[days,...counts])
+ }
+ const add=async(name,caption)=>{
+  const {id}=await call("creators/posts",{caption,topic:"Arts",original:true},name)
+  const path="creators/posts/"+id
+  await call(path+"/comments",{body:"Personal reply for "+caption},member)
+  const [reply]=await call(path+"/comments",undefined,name)
+  for(let n=0;n<2;n++)await call(path+"/helpful",{reply:reply.id},name)
+  return [path,reply.id]
+ }
+ const [path,id]=await add(author,"First garden watercolour project")
+ await add(author,"Another chapter about my painting")
+ const [last]=await add(second,"Capturing a sunrise with new brushes")
+ await expectCounts(member,30,[2,3,3])
+ await expectCounts(other,30,[0,0,0])
+ assert.equal((await call("creators/recognition?owner="+member,undefined,other)).authors,0)
+ for(const value of ["0","-1","365","30&days=7","7.0"])
+  await call("creators/recognition?days="+value,undefined,member,400)
+ await call("creators/recognition",{points:5},member,405)
+ db.prepare("UPDATE helpful_replies SET marked=? WHERE reply=?").run(Date.now()-40*86400000,id)
+ await expectCounts(member,7,[2,2,2])
+ await expectCounts(member,90,[2,3,3])
+ await call(last,undefined,second,200,"DELETE")
+ await expectCounts(member,30,[1,1,1])
+ await call(path+"/helpful?reply="+id,undefined,author,200,"DELETE")
+ await expectCounts(member,90,[1,1,1])
+ assert.deepEqual((await call("creators",undefined,member)).studio.totals,[])
+})

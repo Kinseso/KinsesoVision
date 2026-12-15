@@ -32,6 +32,76 @@ const labels = {
   tip: "Tips",
   request: "Test payout requests", reserve:"Reserved for adverts",release:"Unused ad funds returned",
 };
+type RecognitionSummary = {days:number; asOf:number; replies:number; posts:number; authors:number};
+
+function Recognition(){
+  const [days,choose]=useState(30);
+  const [request,refresh]=useState(0);
+  const [result,show]=useState<RecognitionSummary>();
+  const [failed,report]=useState(false);
+  useEffect(()=>{
+    let current=true;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),15000);
+    async function read(){
+      try{
+        const response=await fetch("/api/v1/creators/recognition?days="+days,{
+          cache:"no-store",signal:controller.signal
+        });
+        if(!response.ok)throw Error();
+        const {data}=await response.json();
+        if(data?.days!==days||![data.asOf,data.authors,data.posts,data.replies].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error();
+        if(current)show(data);
+      }catch{if(current)report(true)}
+      finally{clearTimeout(timer)}
+    }
+    void read();
+    return ()=>{current=false;clearTimeout(timer);controller.abort()};
+  },[days,request]);
+  function reload(n:number){
+    show(undefined);report(false);choose(n);refresh(v=>v+1);
+  }
+  function save(data:RecognitionSummary){
+    const text=[
+      "Social Hub · My helpful replies",
+      "Snapshot ending "+new Date(data.asOf).toISOString(),
+      "Last "+data.days+" days",
+      "Recognition points (distinct authors): "+data.authors,
+      "Posts: "+data.posts,
+      "Helpful replies: "+data.replies,
+      "Activity summary only. No cash, token or redemption value."
+    ].join("\n");
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
+    link.download="my-recognition-"+data.days+"-days.txt";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }
+  return <section className="panel" aria-labelledby="recognition-title">
+    <h3 id="recognition-title">My helpful replies</h3>
+    <p>One recognition point per distinct author who marked a reply helpful in the selected period. Removing a mark or deleting the post can reduce your score.</p>
+    <p>Only you can see this summary. Points have no cash or token value and do not change test earnings.</p>
+    <label>Recognition period
+      <select value={days} onChange={e=>reload(Number(e.target.value))}>
+        {[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}
+      </select>
+    </label>
+    <div role="status" aria-live="polite">
+      {failed?<p>Could not load your summary. Check your connection and try again.</p>:!result?<p>Loading recognition…</p>:<>
+        <div className="metric"><span>Recognition points</span><strong>{result.authors}</strong></div>
+        <div className="metric"><span>Posts recognised</span><strong>{result.posts}</strong></div>
+        <div className="metric"><span>Replies marked helpful</span><strong>{result.replies}</strong></div>
+        {!result.replies&&<p>No current marks for this period. Try a longer period or join a discussion.</p>}
+        <small>Snapshot taken {new Date(result.asOf).toLocaleString()}</small>
+      </>}
+    </div>
+    <div className="row">
+      <button type="button" disabled={!result&&!failed} onClick={()=>reload(days)}>Refresh recognition</button>
+      {result&&<button type="button" onClick={()=>save(result)}>Download summary</button>}
+    </div>
+  </section>;
+}
+
 export function Studio({
   s,
   run,
@@ -163,6 +233,7 @@ export function Studio({
       )}
       {view === "Earnings" && (
         <div className="economy">
+          <Recognition />
           <section className="panel">
             <h3>
               <Wallet />
