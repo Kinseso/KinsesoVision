@@ -106,3 +106,7 @@ Development 8098fdb (dpl_Ana64AcH93PpVDRPFERu6C3TZ8it) and production 02d28f4 (d
 ## Beta 26 • 15 December 2026
 
 Development 260e2ba (dpl_4ukdwxxV6Mwri8mucpggLaJuZEMk) and production 4e85c16 (dpl_14nnbh5vDDQKdAbXQcenjzkCBmAq) passed CI. Recognition reads existing Social Hub data. No migration, payment or asset issuance. Use tests/recognition-browser.py with the disposable local PostgreSQL harness and tests/recognition-live.py for read-only canonical guest checks. Verified rollback tag rollback/pre-recognition-02d28f4 references 02d28f4, deployment dpl_7a4apAMvqAyvLN7p5Qu4M8by45gx. Check the release identity, security boundaries and payment hold after any rollback.
+
+## Beta 27 • 15 December 2026
+
+Development f56f61d (dpl_FYQwtrjZcbRxCv5zsQMsXxzHKiHW) and production 4fa94ff (dpl_3EZsrKSvSizPoWHynY4t7BxQFnTK) passed CI. Grouped backups, protected range playback, rate-limited relay setup and read-only administrator checks released. The filing package, token experiment and Preview-only provider cost review remain outside production. No schema migration. Disposable PostgreSQL and Chromium tests used TEST_CLIPS=yes with tests/recognition-browser.py. Use tests/safeguards-live.py to recheck public boundaries. Rollback tag rollback/pre-safeguards-4e85c16 maps to 4e85c16, Vercel dpl_14nnbh5vDDQKdAbXQcenjzkCBmAq. Verify canonical revision, protected routes and checkout lock after rollback.
