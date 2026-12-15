@@ -284,7 +284,11 @@ function Info({ path }: { path: string }) {
               <li><strong>Fellow of the Artificial Intelligence Management &amp; Finance Institute (F.AIMFIN)</strong><br/>
                 On 4 June 2026, AIMFIN recognised his leadership in applying artificial intelligence to business, finance and management.</li>
               <li><strong>Peace and humanitarian service</strong><br/>
-                The Global Council for Peace Ambassadors (GCPA), USA, recognised Kingsley for his commitment to peace, diplomacy and humanitarian service. The council’s membership certificate, dated 4 June 2026, uses the title “United Nations Ambassador of Peace” of the GCPA.</li>
+                The Global Council for Peace Ambassadors (GCPA), USA, recognised Kingsley for his commitment to peace, diplomacy and humanitarian service. The council’s membership certificate, dated 4 June 2026, describes the honour as “United Nations Ambassador of Peace” of the GCPA. The accompanying plaque uses the wording “United Nations Peace Ambassador”.</li>
+              <li><strong>Fellow of the Institute of Debt Recovery Practitioners of Nigeria (FIDR)</strong><br/>
+                The institute’s certificate records Kingsley’s election as a fellow on 28 March 2025.</li>
+              <li><strong>Honorary Doctor of Technology (D. Tech.)</strong><br/>
+                Crown University International conferred this honorary distinction on Kingsley on 15 October 2024.</li>
               <li><strong>LIAC 2024 · London School of Digital Business</strong><br/>
                 Kingsley received the Award for Valuable Social Contribution to the Industry.</li>
             </ul>
