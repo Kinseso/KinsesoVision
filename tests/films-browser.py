@@ -61,6 +61,7 @@ try:
           return v && v.src.endsWith('/'+id+'.mp4')&&v.currentTime>0&&v.videoWidth===800&&v.duration===12&&v.muted
         }""",arg=name)
         assert page.locator('#kv-film-title').inner_text()==title
+        assert page.locator(".kv-cinema video").count()==1
         assert page.locator('.kv-cinema li').count()==3
         print(name,"playback and text passed")
     page.keyboard.press("Escape")
@@ -79,6 +80,23 @@ try:
     assert page.locator('.kv-cinema li').first.is_visible()
     assert page.locator('.kv-cinema').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     page.get_by_role("button",name="Close video guide").click()
+    # Interrupt just one media request inside this browser. No deployment change.
+    page.route("**/tours/travel.mp4",lambda request:request.abort(),times=1)
+    button.click()
+    retry=page.get_by_role("button",name="Retry video",exact=True)
+    retry.wait_for()
+    assert page.locator('.kv-cinema li').first.is_visible()
+    assert page.locator('.kv-cinema').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    retry.click()
+    page.wait_for_function("""()=>{
+      const v=document.querySelector('.kv-cinema video')
+      return v && v.src.endsWith('/travel.mp4') && v.currentTime>0 && !v.error
+    }""")
+    assert not retry.count() and page.locator('.kv-cinema li').first.is_visible()
+    page.get_by_role("button",name="Next guide").click()
+    assert not page.locator('.kv-cinema details').evaluate("el=>el.open")
+    page.keyboard.press("Escape")
+    print("Interrupted guide, readable steps, same-video retry and guide change passed")
     visit('/login')
     assert not button.count() and not errors,errors
     print("Responsive layout, deferred media, focus, reduced motion, menu selections and form exclusion passed")

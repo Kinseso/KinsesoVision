@@ -90,8 +90,13 @@ export default function Dating(){
  <p>{idea} {day&&" · "+day}</p>
  {current&&room?<button disabled={!day||busy} onClick={()=>void send({op:"message",target:current.id,text:"How about "+idea.toLowerCase()+" on "+day+"?"})}>Suggest in chat</button>:<small>Private draft. Select a mutual room match to send a suggestion.</small>}</div>
  return <main className="kd">
- <header><div><small> KINSESO DATING　 /　 18+ BETA</small><h1>Find your <em>spark.</em></h1></div>
- <span><ShieldCheck size={17}/>{room?"Private test room":"Fictional profiles"}</span></header>
+ <header className={!room&&tab==="Discover"?"kd-cover":undefined}><div><small> KINSESO DATING　 /　 18+ BETA</small><h1>Find your <em>spark.</em></h1>
+ <span><ShieldCheck size={17}/>{room?"Private test room":"Fictional profiles"}</span></div>
+ {!room&&tab==="Discover"&&<figure>
+  <img src="/dating-editorial.webp" width="1536" height="1024" alt="Three fictional adult women smiling in outdoor portraits" />
+  <figcaption>AI-generated portraits · Fictional people</figcaption>
+ </figure>}
+ </header>
  <nav>{["Discover","Connections","My profile","Date ideas","Plus"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>switchTab(t)}>{t}{t==="Connections"&&matches.length?" · "+matches.length:""}</button>)}</nav>
  {room?<details><summary>Private invitation · room expires 24 hours after creation</summary><p>Keep this code to rejoin with the same account. Anyone signed in with this code who confirms they are an adult can join.</p><code>{code}</code><div className="kd-row"><button onClick={async()=>{try{await navigator.clipboard.writeText(code);say("Invitation copied.")}catch{say("Select and copy the code manually.")}}}>Copy invitation</button><button onClick={()=>{if(confirm("Delete your room profile and chats?"))void send({op:"leave"})}}>Leave & delete</button></div></details>:<p>Explore examples or <button className="kd-link" onClick={()=>switchTab("My profile")}>start a private test room</button> with another adult.</p>}
  <div role="status">{note}</div>
