@@ -13,6 +13,7 @@ export default function Archive(){
     <a className="bg-teal-200 text-slate-950 font-semibold rounded-xl p-3" download href={base+"Kingsley-Agbeso-certificates.zip"}>Download four certificates · ZIP, 1.4 MB</a>
     <a className="underline py-3" download href={base+"catalogue.json"}>Download catalogue · JSON</a>
    </div>
+   <a className="block text-teal-200 underline" href="/trust/about#press">Read media coverage of Kingsley Agbeso →</a>
    <a className="inline-block text-teal-200 underline" href="#photographs">Browse the photo index ↓</a>
   </header>
   <section className="space-y-4">

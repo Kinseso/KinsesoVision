@@ -1,4 +1,5 @@
 "use client";
+import coverage from "./coverage.json";
 import { useSession } from "next-auth/react";
 import SocialLink from "./social-link";
 import { Hub } from "./hub";
@@ -298,13 +299,7 @@ function Info({ path }: { path: string }) {
             <h3>In the media</h3>
             <p>Read about Kingsley’s work in technology, education and community service on the publishers’ websites.</p>
             <ul style={{listStyle:"none",padding:0}}>
-              {[
-                ["BusinessDay","11 October 2026","Kingsley Agbeso builds professional legacy through service and leadership","https://businessday.ng/life/article/kingsley-agbeso-builds-professional-legacy-through-service-and-leadership/"],
-                ["The Nation","18 June 2026","Don: AI should be deployed to tackle societal challenges","https://thenationonlineng.net/don-ai-should-be-deployed-to-tackle-societal-challenges/"],
-                ["THISDAY","17 June 2026","The Humanitarian Spirit of Amb. Dr. Kingsley Agbeso","https://www.thisdaylive.com/2026/06/17/the-humanitarian-spirit-of-amb-dr-kingsley-agbeso/"],
-                ["Vanguard","17 June 2026","Kingsley Agbeso calls for servant leadership to strengthen communities","https://www.vanguardngr.com/2026/06/kingsley-agbeso-calls-for-servant-leadership-to-strengthen-communities/"],
-                ["Independent Nigeria","17 June 2026","Why Amb. Dr. Kingsley Agbeso Represents The Modern African Professional","https://independent.ng/why-amb-dr-kingsley-agbeso-represents-the-modern-african-professional/"]
-              ].map(([publisher,date,title,url])=><li key={publisher} style={{borderTop:"1px solid currentColor",padding:"14px 0"}}>
+              {coverage.map(([publisher,date,title,url])=><li key={publisher} style={{borderTop:"1px solid currentColor",padding:"14px 0"}}>
                 <strong>{publisher}</strong> · {date}
                 <a style={{display:"block",padding:"10px 0",textDecoration:"underline"}} href={url} rel="noreferrer">{title}</a>
               </li>)}
