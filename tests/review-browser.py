@@ -47,7 +47,19 @@ try:
         main.get_by_text("Do not sign a wallet request",exact=False).wait_for()
         assert not main.locator('form,a[href^="http"],input').count()
         check()
-        print(width,"token safety disclosure passed")
+        for action,message in [("Someone sent me an address","There is no official contract"),("I connected my wallet","Disconnecting alone"),("I sent money","Contact your bank"),("I shared a recovery phrase","Treat that wallet")]:
+            button(action).click()
+            main.locator("#offer-advice").get_by_text(message,exact=False).wait_for()
+            assert button(action).get_attribute("aria-pressed")=="true"
+            check()
+        button("Clear selection").click()
+        assert not main.locator("#offer-advice").inner_text()
+        status=page.request.get(origin+"/api/v1/token-status")
+        assert status.status==200 and "no-store" in status.headers["cache-control"]
+        data=status.json()
+        assert data["contractAddress"] is None and data["network"] is None and data["listings"]==[]
+        assert all(data[key] is False for key in ("saleEnabled","tradingEnabled","walletConnection"))
+        print(width,"token guidance, reset and official status passed")
         for path in ("/payments","/pricing"):
             go(path)
             assert not main.locator('form[action*="checkout"],a[href*="buy.stripe.com"],a[href*="checkout.stripe.com"]').count()

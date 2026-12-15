@@ -1,4 +1,5 @@
 "use client"
+import OfferHelp from "./OfferHelp"
 import {useState} from "react"
 import {points,tasks} from "../lib/scenarios"
 import styles from "../Showcase.module.css"
@@ -55,6 +56,7 @@ export default function Token(){
     <p>Do not sign a wallet request or share a recovery phrase. If you already sent money, contact your payment provider immediately and keep the transaction reference and messages.</p>
    </details>
   </section>
+  <OfferHelp/>
   <div className={styles.split}>
    <figure className={styles.plate}><Emblem active={used}/><figcaption>{used?"Gold edition unlocked":"Teal edition"} · sample loyalty badge</figcaption></figure>
    <div>
