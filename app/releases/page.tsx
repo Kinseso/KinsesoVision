@@ -6,6 +6,11 @@ export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Compare subscription limits</h2>
+   <p>Check which plans meet your storage, camera, retention, team and image needs. Comparing plans does not start a trial.</p>
+   <a className="text-teal-200 underline" href="/pricing">Compare plans</a> · <a className="text-teal-200 underline" href="/trust/pricing">Free pilot limits</a>
+  </article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Kinseso Browser</h2><p>Keep searches in separate tabs, bookmark favourites on this device and open HTTPS websites in your browser.</p><a className="text-teal-200 underline" href="/browser">Open Kinseso Browser</a></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Invite a guest on air</h2>
