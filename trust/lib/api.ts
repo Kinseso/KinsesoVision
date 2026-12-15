@@ -1054,6 +1054,21 @@ export async function handle(r: Request, e: Env) {
       );
     if (k === "admin") {
       if (!e.ADMIN_ID || t !== e.ADMIN_ID) fail(403, "Administrator only");
+      if(id==="recognition"){
+        if(!get||a)fail(405,"Read-only review")
+        const counts=await q(`WITH pairs AS (
+          SELECT p.creator AS giver,m.creator AS recipient,count(*) AS n
+          FROM helpful_replies h JOIN comments m ON m.id=h.reply JOIN posts p ON p.id=m.post
+          JOIN creators c ON c.id=p.creator JOIN creators r ON r.id=m.creator
+          WHERE p.creator<>m.creator AND h.marked>? AND h.marked<=?
+          GROUP BY p.creator,m.creator
+        ) SELECT coalesce(sum(x.n),0) AS marks,count(*) AS pairs,
+          count(CASE WHEN x.n>=5 THEN 1 END) AS clustered,
+          count(CASE WHEN x.giver<x.recipient AND y.n IS NOT NULL THEN 1 END) AS mutual
+          FROM pairs x LEFT JOIN pairs y ON x.giver=y.recipient AND y.recipient=x.giver`,
+          now-30*86400000,now).first<Row>()
+        return json({...counts,asOf:now})
+      }
       if(id==="operations"&&(get||post)){
         const review=await localJobs(q,e,t,"review",post?data:{},url.origin)
         const counts=(await q("SELECT kind,count(*) AS total FROM records WHERE kind IN ('devices','uploads','enquiries','audit','billing_events','shop_orders','incidents') GROUP BY kind").all<Row>()).results

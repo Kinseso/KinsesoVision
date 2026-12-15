@@ -14,4 +14,5 @@ test("offline project spending check rejects missing, mixed, overlapping and par
  assert.throws(()=>reconcile(report,"proj_another",end,0))
  assert.throws(()=>reconcile(report,project,end+1,0))
  assert.throws(()=>reconcile(report,project,end))
+ for(const v of [[],[0],"0",null,-1])assert.throws(()=>reconcile(report,project,end,v))
 })

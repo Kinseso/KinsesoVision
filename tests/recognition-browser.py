@@ -2,7 +2,7 @@
 Needs a loopback-only qa role with CREATEDB on port 55437 and Playwright.
 Each run creates a new randomly named fixture DB. Dispose of the cluster after QA.
 """
-import os,secrets,subprocess,time
+import os,secrets,subprocess,time,hashlib,hmac,base64,struct,json
 from playwright.sync_api import sync_playwright
 url="http://localhost:3456"
 env=dict(PATH=os.environ["PATH"],HOME=os.environ["HOME"],VERCEL_ENV='preview',VERCEL_GIT_COMMIT_REF='trustcloud-development',KINSESO_BILLING_MODE='test',KINSESO_BILLING_SANDBOX='true',KINSESO_BILLING_ORIGIN=url,NEXTAUTH_URL=url,TRUST_PREVIEW_SECRET=secrets.token_hex(36),DATABASE_URL="postgresql://"+"qa"+"@127.0.0.1:55437/qa_"+secrets.token_hex(12))
@@ -15,11 +15,14 @@ for migration in ["configuration","creative-storage","studio","care"]:
  prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
 
 uid=secrets.token_hex(12)
+ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
+key=secrets.token_bytes(20)
+env.update(SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
 pw=secrets.token_hex(16)
 env.update(QA_PASSWORD=pw,QA_ID=uid)
 seed='''const db=new (require("@prisma/client").PrismaClient)()
 const id=process.env.QA_ID
-;(async()=>{for(let prefix of ['free','paid','agencyone'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
+;(async()=>{for(let prefix of ['admin','free','paid','agencyone'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
 await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',status:'active',stripeSubscriptionId:'sub_'+id,accessUntil:new Date(Date.now()+86400000)}})})().finally(()=>db.$disconnect())'''
 subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 del env['QA_PASSWORD']
@@ -32,7 +35,10 @@ try:
    ctx=b.new_context(viewport={'width':390,'height':844})
    req=ctx.request
    csrf=req.get(url+'/api/auth/csrf').json()['csrfToken']
-   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,otp='',csrfToken=csrf,json='true'))
+   mac=hmac.digest(key,struct.pack('>Q',int(time.time()/30)),'sha1')
+   k=mac[-1]&15
+   otp=str((int.from_bytes(mac[k:k+4],'big')&0x7fffffff)%1000000).zfill(6)
+   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,otp=otp if who=='admin' else '',csrfToken=csrf,json='true'))
    assert req.get(url+'/api/auth/session').json().get('user',{}).get('email')==who+uid+'@example.invalid',who
    return ctx
   author,helper,viewer=login('free'),login('paid'),login('agencyone')
@@ -55,6 +61,34 @@ try:
    send(author,path+"/helpful",dict(reply=reply))
   assert summary(author)["authors"]==summary(viewer)["authors"]==0
   assert summary(helper)["authors"]==summary(helper)["replies"]==1
+  admin=login("admin")
+  assert viewer.request.get(url+"/api/v1/admin/recognition").status==403
+  assert viewer.request.post(url+"/api/v1/stripe-readiness",headers={"origin":url}).status==403
+  dashboard=admin.new_page()
+  dashboard.set_default_timeout(12000)
+  dashboard.goto(url+"/admin")
+  dashboard.get_by_text("Rewards and payment checks",exact=True).click()
+  dashboard.get_by_role("button",name="Review recognition").click()
+  dashboard.get_by_text("Helpful marks 1",exact=False).wait_for()
+  dashboard.get_by_role("button",name="Check Stripe status").click()
+  dashboard.get_by_text("Status unavailable. Check Stripe directly.",exact=True).wait_for()
+  assert dashboard.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  print("MFA review, aggregate counts, non-admin denial and closed Stripe fallback passed")
+
+  dashboard.get_by_text("Creative Pilot cost check",exact=True).click()
+  panel=dashboard.locator("details").filter(has=dashboard.get_by_text("Creative Pilot cost check",exact=True)).last
+  inputs=panel.locator("input[type=file]")
+  start=1797206400
+  fixture=dict(project="proj_sample",pendingUSD=0.01,through=start+86400,report=dict(has_more=False,data=[dict(start_time=start,end_time=start+86400,results=[dict(project_id="proj_sample",amount=dict(currency="usd",value=0.03))])]))
+  inputs.set_input_files(dict(name="fixture.json",mimeType="application/json",buffer=json.dumps(fixture).encode()))
+  panel.get_by_text("Posted $0.030000",exact=False).wait_for()
+  assert "$0.960000" in panel.inner_text()
+  fixture["report"]["has_more"]=True
+  inputs.set_input_files(dict(name="fixture.json",mimeType="application/json",buffer=json.dumps(fixture).encode()))
+  panel.get_by_text("Incomplete cost evidence",exact=False).wait_for()
+  print("Admin cost review with synthetic complete and partial bills passed")
+
+  dashboard.close()
   page=helper.new_page()
   page.set_default_timeout(16000)
   errors=[]
@@ -77,6 +111,11 @@ try:
   panel.get_by_text("No current marks",exact=False).wait_for()
   assert summary(helper)["authors"]==0 and not errors,errors
   print("Guest denial, member privacy, deduplication and revocation passed")
+  if os.environ.get("TEST_CLIPS")=="yes":
+   from queue_recovery import check_queue
+   send_device=helper.request.post(url+"/api/v1/devices",headers={"origin":url},data={"label":"Offline test"})
+   assert send_device.ok
+   check_queue(helper,url)
   b.close()
 finally:
  server.terminate()

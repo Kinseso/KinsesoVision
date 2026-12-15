@@ -33,6 +33,17 @@ def check_queue(ctx,url):
     try:
         page.wait_for_function("!navigator.onLine")
         assert page.get_by_role("button",name="Retry uploads").is_disabled()
+        with page.expect_download() as group:
+            page.get_by_role("button",name="Save group 1 of 1").click()
+        with zipfile.ZipFile(group.value.path()) as archive:
+            rows=json.loads(archive.read("manifest.json"))
+            assert rows["status"]=="unverified-local-copy"
+            assert len(rows["clips"])==len(clips)
+            for record,expected in zip(rows["clips"],clips):
+                assert archive.read(record["file"])==expected
+                assert record["bytes"]==len(expected)
+                assert record["sha256"]==hashlib.sha256(expected).hexdigest()
+        print("Offline 24-clip ZIP, manifest, order and all hashes passed")
         with page.expect_download() as backup:
             page.get_by_role("button",name="Save local copy").first.click()
         with zipfile.ZipFile(backup.value.path()) as archive:

@@ -1368,3 +1368,34 @@ test("recognition is account-bound, counts distinct authors, and respects time a
  await expectCounts(member,90,[1,1,1])
  assert.deepEqual((await call("creators",undefined,member)).studio.totals,[])
 })
+
+test("administrator reviews repeat marks and mutual recognition without identities",async()=>{
+ const users=["artist27","writer27","staff27"]
+ for(const name of users)await call("creators/profile",{name},name)
+ const [artist,writer,staff]=users
+ const path="admin/recognition"
+ await call(path,undefined,staff,403)
+ env.ADMIN_ID=staff
+ try{
+  await call(path,undefined,writer,403)
+  await call(path,{},staff,405)
+  const read=()=>call(path,undefined,staff)
+  const before=await read()
+  const submit=async(name,helper,caption,n)=>{
+   const {id}=await call("creators/posts",{caption,topic:"Arts",original:true},name)
+   const p="creators/posts/"+id
+   for(let i=0;i<n;i++)await call(p+"/comments",{body:"Suggestion number "+i},helper)
+   for(const c of await call(p+"/comments",undefined,name))await call(p+"/helpful",{reply:c.id},name)
+   return p
+  }
+  const p=await submit(artist,writer,"Charcoal landscape supplies and sketch practice",5)
+  await submit(writer,artist,"Textile patterns and woodblock printing",1)
+  const result=await read()
+  assert.deepEqual(Object.keys(result).sort(),["asOf","clustered","marks","mutual","pairs"])
+  for(const [k,n] of Object.entries({pairs:2,marks:6,mutual:1,clustered:1}))assert.equal(result[k]-before[k],n)
+  await call(p,undefined,artist,200,"DELETE")
+  const after=await read()
+  assert.equal(after.clustered,before.clustered)
+  assert.equal(after.mutual,before.mutual)
+ }finally{delete env.ADMIN_ID}
+})

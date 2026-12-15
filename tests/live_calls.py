@@ -26,7 +26,11 @@ def check_calls(url,host,guest,viewer):
               const desc=super.localDescription;
               return window.noCandidates && desc ? {type:desc.type,sdp:desc.sdp.replace(/^a=candidate:.*$/gm,'')} : desc
             }
-            constructor(config){super(config);window.pcs.push(this)}
+            constructor(config){
+              super(config?.iceServers?.some(s=>s.urls?.toString().includes('127.0.0.1:34871'))?
+                {...config,iceTransportPolicy:'relay'}:config)
+              window.pcs.push(this)
+            }
           };
         """)
     for i in (1,2):
@@ -62,6 +66,22 @@ def check_calls(url,host,guest,viewer):
         click(g,'Watch');click(v,'Watch')
         label(h,'Connected · 2')
         media(g);media(v)
+        if relay:
+            for endpoint in [g,v]:
+                assert endpoint.evaluate("""async()=>{
+                    for(const pc of pcs){
+                        if(pc.connectionState!=='connected')continue
+                        const stats=await pc.getStats()
+                        for(const row of stats.values()){
+                            if(row.type!=='transport'||!row.selectedCandidatePairId)continue
+                            const pair=stats.get(row.selectedCandidatePairId)
+                            const candidate=stats.get(pair.localCandidateId)
+                            if(candidate?.candidateType==='relay'&&candidate.relayProtocol==='tcp')return true
+                        }
+                    }
+                    return false
+                }""")
+            print("Both viewers negotiated a verified loopback TURN relay over TCP")
         assert all(p.evaluate("captures.length===0") for p in [g,v])
         click(g,'Request to join live')
         click(h,'Approve guest')

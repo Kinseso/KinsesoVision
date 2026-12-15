@@ -1,0 +1,17 @@
+const {test}=require("node:test")
+const assert=require("node:assert/strict")
+const {recoveryBundle,recoveryGroups,maxBundleBytes}=require("../trust/lib/recovery.ts")
+test("offline groups cap memory, preserve capture order and leave queue intact",async()=>{
+ const clips=[3,1,2].map(capture=>({capture,data:new Blob(["synthetic "+capture])}))
+ const zip=await recoveryBundle(clips)
+ assert.equal(zip.type,"application/zip")
+ const body=await zip.text()
+ assert.ok(body.indexOf("pending-1.webm")<body.indexOf("pending-3.webm"))
+ assert.match(body,/unverified-local-copy/)
+ assert.deepEqual(clips.map(c=>c.capture),[3,1,2])
+ const large={capture:4,data:{size:maxBundleBytes}}
+ assert.equal(recoveryGroups([large,...clips]).length,2)
+ await assert.rejects(recoveryBundle([large,...clips]))
+ await assert.rejects(recoveryBundle([clips[0],clips[0]]))
+ await assert.rejects(recoveryBundle([]))
+})
