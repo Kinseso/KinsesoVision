@@ -118,3 +118,7 @@ Development 25206ec (dpl_6di8Fq1mSdDrKWjCd7VP4Ysmv1re) and production d0a84ab (d
 ## Beta 29 • 15 December 2026
 
 [Public notes](https://www.kinsesogroups.co.uk/releases). Development 241e1b3 and 12dbdd2 (final Preview dpl_6HC4vRMYzJRnVUCskUT1xJuVikQn), production 6f0924f (dpl_62iDxmdAyd4aKH2MASDsaDhqFLpN). CI and protected Preview checks passed. Verified 56 live destinations, homepage and Academy playback, founder link, lessons and Business Analysis on three Chromium widths. No migration. Remote rollback tag rollback/pre-academy-d0a84ab points to d0a84ab7fc098ebc24cda523cebb3fe6b1d13db0, prior deployment dpl_GuX7VPdGWHM2Ps1yT2vBGdhGBKnb.
+
+## Beta 30 • 15 December 2026
+
+[Public notes](https://www.kinsesogroups.co.uk/releases). Development 3e774ef and 1611309, production cb57463 (dpl_AEgBHgqKxBUeTbnHrbgejF6dJ94c). Founder recognition summaries and five article links verified on the live site. CI, protected Preview and public checks passed. No database or credentials changes. Rollback tag rollback/pre-founder-6f0924f points to 6f0924fa669f3a2832ef189659499926cb9cc28e, prior deployment dpl_62iDxmdAyd4aKH2MASDsaDhqFLpN.

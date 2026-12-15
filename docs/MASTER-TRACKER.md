@@ -2,6 +2,12 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 30 • 15 December 2026
+
+- [Production cb57463](https://github.com/Kinseso/KinsesoVision/actions/runs/49557772690) • [Deployment](https://kinseso-vision-ys7znobsn-kingsley-iziegbe-agbeso-s-projects.vercel.app) • [Recognition](https://www.kinsesogroups.co.uk/trust/about#recognition) and [coverage](https://www.kinsesogroups.co.uk/trust/about#press). Six distinctions summarised from founder-supplied documents, including the honorary designation and attribution of the peace title to GCPA. Five publisher articles checked directly. No independent certification or UN appointment inferred.
+- [Development 1611309](https://github.com/Kinseso/KinsesoVision/actions/runs/49557366928) • [Protected Preview](https://kinseso-vision-47f9hndnm-kingsley-iziegbe-agbeso-s-projects.vercel.app). Development 247 and production 214 tests, both builds, local signed-in regression, CI and public browser checks passed. Verified 56 live routes and the new anchors, issuer labels and publisher links on Chromium at 320, 390 and 1366 pixels. No new services, migrations or paid API usage.
+- Pending founder archive • Wait for the founder’s final upload signal. No certificate images published or backed up. Require byte-accessible source files for a lossless ZIP, individual catalogue entries and checksums. Preserve unedited originals separately from display crops. Verify extraction and download before declaring archival success.
+
 ## Beta 29 • 15 December 2026
 
 - [Production 6f0924f](https://github.com/Kinseso/KinsesoVision/actions/runs/49554472550) • [Deployment](https://kinseso-vision-24rws8xic-kingsley-iziegbe-agbeso-s-projects.vercel.app) • CI passed. Canonical release and health checks, privileged denial, all 56 directory links and the Academy browser suite passed live at 320, 390 and 1366 pixels. Chromium played and sought all four films with captions, including French on the median lesson. Signed-in tests used local accounts only. Route checks establish reachability only.
