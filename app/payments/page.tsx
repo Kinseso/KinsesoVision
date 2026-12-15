@@ -9,7 +9,8 @@ export default async function Payments(){
   <h1 className="text-3xl font-bold">Payments and billing</h1>
   <section className="rounded-2xl bg-slate-900 text-white p-6 space-y-4">
    <h2 className="text-xl font-semibold">Stripe checkout</h2>
-   {!checkout?<p>Card payments are currently unavailable.</p>:!signed?<a href="/login">Sign in to review payment options</a>:<>
+   {!checkout?<div><p>Card payments are currently unavailable. No trial starts when you compare plans.</p>
+    <a className="inline-block mt-3 underline text-teal-200" href="/pricing">Compare subscription plans</a></div>:!signed?<a href="/login">Sign in to review payment options</a>:<>
     <p>Real payment for <strong>{checkout.name}</strong>. Review the amount, currency and any recurring charges on Stripe before paying. This purchase does not fund your wallet or change test orders or storage limits.</p>
     <a className="inline-block rounded-lg bg-teal-300 text-slate-950 p-3" href={checkout.link} rel="noreferrer">Review on Stripe ↗</a>
    </>}

@@ -3,7 +3,7 @@ import {tierKeys} from "@/app/lib/business-settings"
 import {getServerSession} from "next-auth"
 import {authOptions} from "@/app/lib/auth"
 import {prisma} from "@/lib/prisma"
-import {checkoutConfig,stripeConfig,stripeRequest} from "@/app/lib/stripe-billing"
+import {approvedForCheckout,checkoutConfig,stripeConfig,stripeRequest} from "@/app/lib/stripe-billing"
 import {NextResponse} from "next/server"
 
 export async function POST(req:Request){
@@ -20,7 +20,8 @@ export async function POST(req:Request){
   const fields=new URLSearchParams({customer,return_url:origin+"/pricing"})
   const target=new URL(req.url).searchParams.get("plan")
   if(target){
-   const {settings,prices}=await current()
+   const {settings,prices,revision}=await current()
+   if(cfg.isLive&&!await approvedForCheckout(revision,settings))return new Response("Plan change unavailable",{status:403})
    const from=tierKeys.findIndex(k=>k===account.plan),to=tierKeys.findIndex(k=>k===target)
    if(!checkoutConfig()||!settings.checkout||!account.stripeSubscriptionId||account.status!=="active"||from<0||to<0||to===from||settings.maintenance||
       !settings.plans[tierKeys[to]].available||!(to>from?settings.upgrades:settings.downgrades))return new Response("Plan change unavailable",{status:403})

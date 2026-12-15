@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {Clapperboard,Download,ImagePlus,Plus,Check,Music} from "lucide-react"
 import {references,blank,scene,looks,ratios,duration,projectSchema,subtitles,type Project,type Scene} from "../../lib/creative/project"
 import {download,loadVisual,movie,paint,seek,type Asset} from "../render"
+import CaptionReview from "../CaptionReview"
 import Draft from "./Draft"
 import Backup from "./Backup"
 import type {LocalMedia} from "../../lib/creative/backup"
@@ -141,6 +142,7 @@ export default function Editor(){
     </section>
     <section>
      <h2>Export</h2>
+     <CaptionReview project={p} select={choose} busy={busy} allowed={approved&&rights}/>
      <p>Approve each scene before rendering. Use 540p on slower devices.</p>
      <div className={styles.bar}>
       <button disabled={!rights||!s.approved||busy||preview!==s} onClick={()=>canvas.current?.toBlob(b=>{if(b)download(b,"scene.png")})}>Save PNG</button>
@@ -157,7 +159,7 @@ export default function Editor(){
     <h2>02 &nbsp; Edit scene</h2>
     <label>Headline<input maxLength={85} value={s.title} onChange={e=>edit({title:e.target.value})}/></label>
     <label>Shot direction<textarea rows={2} maxLength={400} value={s.visual} onChange={e=>edit({visual:e.target.value})}/></label>
-    <label>Caption<textarea rows={3} maxLength={220} value={s.caption} onChange={e=>edit({caption:e.target.value})}/></label>
+    <label>Caption<textarea id="scene-caption" rows={3} maxLength={220} value={s.caption} onChange={e=>edit({caption:e.target.value})}/></label>
     <label>Narration script<textarea rows={3} maxLength={500} value={s.narration} onChange={e=>edit({narration:e.target.value})}/></label>
     <p>When the caption is empty, subtitle files use this script. Attach a recording for spoken audio.</p>
     <label className={styles.drop}>Scene narration<input disabled={!rights} type="file" accept="audio/mpeg,audio/wav" onChange={e=>{select(e.target.files?.[0],"voice");e.target.value=""}}/></label>

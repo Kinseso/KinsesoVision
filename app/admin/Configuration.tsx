@@ -22,7 +22,7 @@ export default function Configuration(){
  const [form,edit]=useState<Settings>()
  const [reason,explain]=useState("")
  const [note,say]=useState("")
- const [review,stage]=useState<{settings:Settings,token:string,expires:number,restore:number|null}>()
+ const [review,stage]=useState<{settings:Settings,token:string,expires:number,restore:number|null,activate:boolean}>()
  const [confirm,type]=useState("")
  const [busy,lock]=useState(false)
  async function refresh(){
@@ -34,22 +34,22 @@ export default function Configuration(){
   config().then(next=>{if(active){set(next);edit(next.settings)}}).catch(()=>{if(active)say("Configuration unavailable.")})
   return ()=>{active=false}
  },[])
- async function submit(restore:number|null=null){
+ async function submit(restore:number|null=null,activate=false){
   if(!state||!form)return
   lock(true);say("")
   try{
-   const body={revision:state.revision,settings:form,reason,restore}
+   const body={revision:state.revision,settings:form,reason,restore,activate}
    if(review){
     await config({...body,...review,confirm})
     await refresh();say("New revision saved.")
    }else{
     const next=await config(body)
-    stage({...next,restore})
+    stage({...next,restore,activate})
    }
   }catch(e){say((e as Error).message)}finally{lock(false)}
  }
  function fields(obj:object,path:string[]=[]){
-  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(obj).filter(([key])=>key!=="packages"&&key!=="plans"&&key!=="ai").map(([key,value])=>{
+  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(obj).filter(([key])=>key!=="approvedRevision"&&key!=="packages"&&key!=="plans"&&key!=="ai").map(([key,value])=>{
    function update(v:string|number|boolean|null){
     const data=structuredClone(form!)
     const section=path.reduce<unknown>((o,k)=>(o as Record<string,unknown>)[k],data) as Record<string,unknown>
@@ -76,6 +76,8 @@ export default function Configuration(){
     </details>
     <label className="block">Reason for change or rollback<input className={input} value={reason} onChange={e=>explain(e.target.value)} maxLength={200}/></label>
     <button className={btn} disabled={reason.trim().length<5} onClick={()=>submit()}>Review changes</button>
+    <p>Live subscriptions require an independent release sign-off, a verified Stripe account with active payouts and separate administrator confirmation. Saving or restoring settings revokes approval. Existing subscriptions are preserved.</p>
+    {state.live&&<button className={btn} disabled={busy||reason.trim().length<5} onClick={()=>submit(null,true)}>Review subscription activation</button>}
     <details><summary>Audit history and rollback</summary>
      {state.history.map(h=><div key={h.revision} className="border-b border-slate-700 py-2">v{h.revision} · {new Date(h.created).toLocaleString()} · {h.actor} · {h.reason} {h.revision<state.revision&&<button className={btn} onClick={()=>submit(h.revision)}>Review restore</button>}</div>)}
      {state.revision>0&&<button onClick={()=>submit(0)}>Review original defaults</button>}
@@ -85,8 +87,8 @@ export default function Configuration(){
     <h3>Confirm revision {state.revision+1}</h3>
     <p>Check billing, access, retention and budget effects. Existing Stripe contracts are preserved. Review expires after two minutes.</p>
     <pre className="max-h-80 overflow-auto bg-slate-950 p-3">{JSON.stringify(review.settings,null,2)}</pre>
-    <label>Type APPLY {state.revision+1}<input className={input} autoComplete="off" value={confirm} onChange={e=>type(e.target.value)}/></label>
-    <button className={btn} disabled={busy||confirm!=="APPLY "+(state.revision+1)} onClick={()=>submit()}>Confirm and apply</button>
+    <label>Type {review.activate?"ACTIVATE SUBSCRIPTIONS":"APPLY"} {state.revision+1}<input className={input} autoComplete="off" value={confirm} onChange={e=>type(e.target.value)}/></label>
+    <button className={btn} disabled={busy||confirm!==(review.activate?"ACTIVATE SUBSCRIPTIONS ":"APPLY ")+(state.revision+1)} onClick={()=>submit()}>Confirm and apply</button>
     <button className="ml-4" disabled={busy} onClick={()=>{stage(undefined);type("")}}>Cancel</button>
    </div>}
   </>}

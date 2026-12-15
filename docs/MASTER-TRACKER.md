@@ -2,11 +2,19 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 23 • release candidate
+
+- **P0 payment security** • [Release gates](PHASE-2.md). Stripe live charges enabled, payouts disabled, one pending item. Zero live payment links. One enabled www endpoint for subscription create/update/delete and Checkout expiration. A configured destination does not establish successful signed delivery. No invoice or refund subscriptions observed. New payment access remains closed. Administrator activation is development-only, fail-closed and requires independent sign-off.
+- **Sandbox** • Read-only invoice recheck confirmed automatic £0 on 14 December 2026, £4.99 on 28 December and £4.99 on 28 January 2027, all paid with zero due balance. Development Neon shows the corresponding active Personal plan (internal essential). Prior cancellation and failure fixtures are historical. No live payments tested.
+- **P0 Creative Pilot** • Six previous provider successes in the development acceptance record. Estimated USD 0.020833 is not actual spend. Zero reconciled studio charges observed. Additional paid tests held pending provider cost totals. Local authenticated tests passed project isolation, media exports, approval reset, Social draft, mock deductions and recovery. No chargeable service enabled.
+- **P1 Social and recording** • Three disposable local users exercised guest approval, removal, mute and call hangup. No internet relay, physical hardware or formal Test 21B completion claim. [Media setup and cost assumptions](PHASE-2.md) show continuous retention across all cameras exceeds every plan quota at 1 Mbps.
+- **P0 Token** • [Listing decision and dependencies](TOKEN-READINESS.md). No issued asset, trading, sale, sold-out status or listing. Keep demo separate from payments. Public safety guidance included in this candidate. [Module-by-module decisions](MENU-REVIEW.md) remain in force.
+
 ## Remaining work · 15 December 2026
 
 |Priority and scope|Evidence so far|Next acceptance check|
 |---|---|---|
-|P0 · Stripe and subscriptions|Two automatic £4.99 sandbox invoices after trial, matching events and selected failure and cancellation fixtures. Live read-only account review still shows payouts disabled and one overdue requirement. Checkout remains off.|Owner completes the outstanding [Stripe account review](https://dashboard.stripe.com/settings/account). Recheck eligibility. Verify protected Preview billing portal, plan changes, abandonment, repeat trials, refunds, concurrent delivery, entitlement expiry and a signed production event without testing with real funds.|
+|P0 · Stripe and subscriptions|Two automatic £4.99 sandbox invoices after trial, matching events and selected failure and cancellation fixtures. Questionnaire submitted per owner. Live read-only review confirms payouts disabled, one pending verification, zero due or overdue. Checkout remains off.|Await [Stripe review](https://dashboard.stripe.com/settings/account) and restored payouts. Recheck eligibility. Verify protected Preview billing portal, plan changes, abandonment, repeat trials, refunds, concurrent delivery, entitlement expiry and a signed production event without testing with real funds.|
 |P0 · Production security and costs|Local role, MFA and isolation tests. Existing evidence read access protected. No commercial capacity claim.|Exercise all direct routes, storage and device sessions on protected Preview. Verify backups, restore, deletion, export, retention, migration rollback, capacity and gross margin for the three tiers before enabling allowances.|
 |P0 · Paid AI|[Six real Preview operations](STUDIO.md#openai-development-acceptance-14-december-2026) plus separate mock job tests. Paid public access closed.|Reconcile estimated spend against provider usage. Validate durable private media, worker recovery, moderation, credits and refunds. Review credential scoping, supplier limits, production approval and video provider availability.|
 |P1 · Admin and reporting|Configuration, invoice totals and estimated recurring revenue are in development. Multi-page reconciliation has synthetic tests.|Run protected admin tests with sandbox invoices, account changes during paging and rate-limit recovery. Finish net receipts, refunds, churn cohorts, verified costs, approval workflows and notifications.|
@@ -20,7 +28,7 @@ Development branch `trustcloud-development`. Production uses reviewed increments
 - `6282b52` added item-level period support. `34f142e` added the isolated receiver. `ed645c6` added draft storage and estimated subscription revenue. Prior deployment https://kinseso-vision-22paoar8o-kingsley-iziegbe-agbeso-s-projects.vercel.app
 - Stripe test clock ended at 21:00 UTC on 28 January 2027. A zero-value 14-day trial was followed by two paid GBP 499p automatic cycle invoices, December 28 and January 28. No remaining balance. Three subscription events were matched by ID to the development database. Access ends 28 February 2027 at 18:52:50 UTC. Separate fixtures confirmed failed collection, past due and cancellation, plus duplicate replay.
 - Production `e4357f9` redeployed as `dpl_2axHaSRDk3XRTpPc2YtGGJXwNgaF`. Stripe now targets https://www.kinsesogroups.co.uk/api/billing/webhook directly. Invalid requests returned 400. No positive live delivery or real payment attempted.
-- Production checkout remains disabled. Stripe charges enabled, payouts disabled and industry diligence past due. The account owner must complete Stripe review.
+- The earlier overdue industry questionnaire was submitted. Checkout stays disabled during review.
 
 ## Release gates and acceptance
 

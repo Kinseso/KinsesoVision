@@ -13,6 +13,7 @@ const tier=z.object({
 }).strict()
 export const schema=z.object({
  plans:z.object({essential:tier,professional:tier,premium:tier}).strict(),
+ approvedRevision:count.default(0),
  trialDays:count.max(90),trialEligible:z.boolean(),maintenance:z.boolean(),checkout:z.boolean(),
  upgrades:z.boolean(),downgrades:z.boolean(),promotionCodes:z.boolean(),coupon:z.string().regex(/^[a-zA-Z0-9_-]{0,80}$/),
  alerts:z.boolean(),storageAlert:count.min(1).max(100),creativeEnabled:z.boolean(),
@@ -27,7 +28,7 @@ export const tierKeys=Object.keys(tiers) as Tier[]
 export function defaults(live=false):Settings{
  const plan=(key:Tier)=>({...tiers[key],pence:monthlyPence[key],period:"month" as const,available:true,premiumModels:false,recording:true,arrival:true,creative:true,voice:0,text:0})
  return {plans:{essential:plan("essential"),professional:plan("professional"),premium:plan("premium")},
-  trialDays:14,trialEligible:true,maintenance:false,checkout:true,upgrades:true,downgrades:true,
+  approvedRevision:0,trialDays:14,trialEligible:true,maintenance:false,checkout:true,upgrades:true,downgrades:true,
   promotionCodes:false,coupon:"",alerts:true,storageAlert:80,creativeEnabled:false,
   ai:{provider:"openai",textModel:"gpt-4.1-mini",transcriptionModel:"disabled",imageModel:"gpt-image-2",voiceModel:"gpt-4o-mini-tts",videoModel:"disabled",perMinute:3,
    dailyPence:live?5000:200,monthlyPence:live?5000:2000},packages:[],monthlyCostPence:null}

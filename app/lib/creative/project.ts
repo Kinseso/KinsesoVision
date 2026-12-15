@@ -31,6 +31,20 @@ export function dimensions(p:Project){
 export function references(p:Project){
  return [...new Set([p.music,...p.scenes.flatMap(s=>[s.media,s.voice])].filter((id):id is string=>!!id))]
 }
+export function scriptTimeline(p:Project){
+ let elapsed=0
+ return p.scenes.map((s,index)=>{
+  const start=elapsed
+  elapsed+=s.duration
+  const caption=s.caption.trim()
+  const text=(caption||s.narration.trim()).replace(/\s+/gu," ")
+  const stamp=(seconds:number)=>new Date(seconds*1000).toISOString().slice(14,19)
+  return {index,text,range:stamp(start)+" – "+stamp(elapsed),source:caption?"Caption":text?"Script":"No text"}
+ })
+}
+export function transcript(p:Project){
+ return scriptTimeline(p).filter(c=>c.text).map(c=>c.range+"\n"+c.text).join("\n\n")
+}
 export function subtitles(p:Project,format:"vtt"|"srt"="vtt"){
  let cue=0
  const srt=format==="srt"
@@ -39,7 +53,7 @@ export function subtitles(p:Project,format:"vtt"|"srt"="vtt"){
  return (srt?"":"WEBVTT\n\n")+p.scenes.map(s=>{
   const start=time
   time+=s.duration
-  const line=(s.caption||s.narration).replace(/\s+/g," ").trim().replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+  const line=(s.caption.trim()||s.narration).replace(/\s+/g," ").trim().replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
   return line?(srt?String(++cue)+"\n":"")+stamp(start)+" --> "+stamp(time)+"\n"+line+"\n\n":""
  }).join("")
 }

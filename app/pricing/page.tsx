@@ -19,7 +19,8 @@ export default async function PricingPage(){
  const {settings}=config
  const plans=tierKeys.filter(id=>settings.plans[id].available).map(id=>({id,...settings.plans[id]}))
  const trial=settings.trialEligible?settings.trialDays:0
- const enabled=settings.checkout&&!settings.maintenance?checkoutConfig():null
+ const candidate=settings.checkout&&!settings.maintenance?checkoutConfig():null
+ const enabled=candidate?.isLive&&(!config.revision||settings.approvedRevision!==config.revision)?null:candidate
  return <main className="mx-auto max-w-5xl p-6">
  <h1 className="text-3xl font-bold">Kinseso TrustCloud subscriptions</h1>
  <p className="my-4">{enabled?.isLive?"Subscriptions billed in GBP.":enabled?"Sandbox preview: no real payments.":"Subscription checkout is not yet available."}</p>

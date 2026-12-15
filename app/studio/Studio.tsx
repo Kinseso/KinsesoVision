@@ -1,4 +1,5 @@
 "use client"
+import CaptionReview from "./CaptionReview"
 import Link from "next/link"
 import Publishing from "./Publishing"
 import Credits from "./Credits"
@@ -213,10 +214,12 @@ export default function Studio(){
      </fieldset>
     </section>
     <section><h2>03 &nbsp; Review & export</h2>
+     <CaptionReview project={p} busy={busy} allowed={approved} select={i=>{if(i!==index){focus(i);ready(false)}}}/>
      <p>{p.scenes.filter(x=>x.approved).length} of {p.scenes.length} scenes approved · Video uses the selected narration and music. Source clips are muted. Long narration is trimmed.</p>
      <div className={styles.bar}>
       <button disabled={busy||!s.approved||!preview} onClick={()=>canvas.current?.toBlob(b=>{if(b)download(b,"creative.png")})}>Save PNG</button>
       <button disabled={busy||!approved} onClick={()=>download(new Blob([subtitles(p)],{type:"text/vtt"}),"captions.vtt")}>Captions</button>
+      <button disabled={busy||!approved||!subtitles(p,"srt")} onClick={()=>download(new Blob([subtitles(p,"srt")],{type:"application/x-subrip"}),"captions.srt")}>Save SRT</button>
       <button disabled={busy||!approved||!preview} className={styles.primary} onClick={render}>Render WebM</button>
      </div>
      {clip&&<><video controls src={clip}/><a download="creative.webm" href={clip}>Download video</a></>}
@@ -238,7 +241,7 @@ export default function Studio(){
     <label>Shot description<textarea rows={3} maxLength={400} value={s.visual} onChange={e=>change({visual:e.target.value})}/></label>
     <label>Narration script<textarea rows={3} maxLength={500} value={s.narration} onChange={e=>change({narration:e.target.value})}/></label>
     <button disabled={!s.narration} onClick={()=>change({caption:s.narration.slice(0,220)})}>Caption from script</button>
-    <label>On-screen caption<textarea maxLength={220} value={s.caption} onChange={e=>change({caption:e.target.value})}/></label>
+    <label>On-screen caption<textarea id="scene-caption" maxLength={220} value={s.caption} onChange={e=>change({caption:e.target.value})}/></label>
     <label>Palette<select value={s.look} onChange={e=>change({look:e.target.value as Scene["look"]})}>{looks.map(x=><option key={x}>{x}</option>)}</select></label>
     {s.media&&<>
      <label>Effect<select value={s.effect} onChange={e=>change({effect:e.target.value as Scene["effect"]})}>{["Natural","Mono","Enhance","Green screen"].map(e=><option key={e}>{e}</option>)}</select></label>

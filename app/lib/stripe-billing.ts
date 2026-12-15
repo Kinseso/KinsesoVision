@@ -1,3 +1,6 @@
+import {liveCheckoutAllowed} from "../payments/config"
+import {eligible} from "./commercial"
+import type {Settings} from "./business-settings"
 import {resourcesEnabled} from "./entitlements"
 const sandbox={essential:"price_1UmXIfJQmRqVm2CuQOaTNboP",professional:"price_1UmXIhJQmRqVm2CuiAbbVRKX",premium:"price_1UmXIjJQmRqVm2CuwlA9hAvL"}
 const live={essential:"price_1UmWrCJQmRqVm2CuLlg6zKF1",professional:"price_1UmWroJQmRqVm2CuqifRv3QE",premium:"price_1UmWsFJQmRqVm2CuxadalpY6"}
@@ -27,10 +30,15 @@ export function checkoutConfig(){
   const origin=process.env.KINSESO_BILLING_ORIGIN
   if(!cfg.secret||!origin||new URL(origin).origin!==origin)return null
   if(cfg.isLive){
-   if(!resourcesEnabled()||process.env.VERCEL_GIT_COMMIT_REF!=="main"||origin!=="https://www.kinsesogroups.co.uk"||
+   if(!liveCheckoutAllowed()||!resourcesEnabled()||process.env.VERCEL_GIT_COMMIT_REF!=="main"||origin!=="https://www.kinsesogroups.co.uk"||
       process.env.KINSESO_LIVE_CHECKOUT!=="true"||process.env.KINSESO_BILLING_SANDBOX==="true")return null
   }else if(process.env.KINSESO_BILLING_SANDBOX!=="true"||
      (process.env.VERCEL && (process.env.VERCEL_ENV!=="preview"||process.env.VERCEL_GIT_COMMIT_REF!=="trustcloud-development"||!origin.startsWith("https://"))))return null
   return {isLive:cfg.isLive,prices:cfg.prices,origin}
  }catch{return null}
+}
+
+export async function approvedForCheckout(revision:number,settings:Settings){
+ return settings.approvedRevision===revision&&checkoutConfig()?.isLive===true&&
+  await eligible(process.env,revision,settings,stripeRequest)
 }

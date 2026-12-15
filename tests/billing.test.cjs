@@ -107,14 +107,14 @@ test("checkout locks duplicate attempts, recovers expiry and preserves trial his
    update:async({data})=>Object.assign(account,data)
   }}},
   "@/app/lib/stripe-billing":{
-   checkoutConfig:()=>({origin,isLive:false,prices:{essential:"price1"}}),
+   checkoutConfig:()=>({origin,isLive:false,prices:{essential:"price1",professional:"price2"}}),
    stripeRequest:async(path,body)=>{
     if(path==="customers")return {id:"cus_1"}
     if(path==="checkout/sessions"){
      assert.equal(body.get("subscription_data[trial_period_days]"),"14")
      assert.equal(body.get("line_items[0][price]"),"price1")
      const id="cs_"+(++calls)
-     const session={id,url:"https://checkout.stripe.com/test/"+id,customer:"cus_1",mode:"subscription",livemode:false,status:"open"}
+     const session={id,metadata:{terms:body.get("metadata[terms]")},url:"https://checkout.stripe.com/test/"+id,customer:"cus_1",mode:"subscription",livemode:false,status:"open"}
      checkoutSessions.set(id,session)
      return session
     }
@@ -128,6 +128,8 @@ test("checkout locks duplicate attempts, recovers expiry and preserves trial his
  const replies=await Promise.all([start(),start()])
  assert.deepEqual(replies.map(r=>r.status).sort(),[303,409])
  assert.equal((await start()).status,303)
+ assert.equal(calls,1)
+ assert.equal((await start(origin,"professional")).status,409)
  assert.equal(calls,1)
  checkoutSessions.get("cs_1").status="expired"
  assert.equal((await start()).status,303)
@@ -172,7 +174,7 @@ test("portal keeps billing management available while blocking unapproved plan c
   })}}},
   "@/app/lib/stripe-billing":{
    stripeConfig:()=>({isLive:true,prices:{professional:"price_pro"}}),
-   checkoutConfig:()=>approved?{origin}:null,
+   checkoutConfig:()=>approved?{origin}:null,approvedForCheckout:async()=>approved,
    stripeRequest:async(path,body)=>{
     calls++
     if(path==="subscriptions/sub_test")return {id:"sub_test",customer:"cus_test",livemode:true,status:"active",items:{data:[{id:"si_test"}]}}
@@ -242,4 +244,25 @@ test("reconciliation rejects unverified staff, bad origins, invalid offsets and 
  assert.equal(count,0)
  assert.equal((await post(0,"in_X")).status,503)
  assert.deepEqual(writes,[])
+})
+
+test("Live subscription checkout stays locked even with launch flags and valid-looking credentials",t=>{
+ t.mock.property(process,"env",{...process.env,VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",KINSESO_BILLING_MODE:"live",KINSESO_LIVE_CHECKOUT:"true",KINSESO_RESOURCE_COSTS_APPROVED:"true",KINSESO_BILLING_SANDBOX:"false",KINSESO_BILLING_ORIGIN:"https://www.kinsesogroups.co.uk",STRIPE_LIVE_SECRET_KEY:"sk_live_"+randomUUID(),STRIPE_LIVE_WEBHOOK_SECRET:randomUUID()})
+ const cfg=load("app/lib/stripe-billing.ts",{"./commercial":require("../app/lib/commercial.ts"),"./entitlements":require("../app/lib/entitlements.ts"),"../payments/config":require("../app/payments/config.ts")})
+ assert.equal(cfg.stripeConfig().isLive,true)
+ assert.equal(cfg.checkoutConfig(),null)
+})
+test("Subscription approval is bound to account, release and revision and fails closed",async()=>{
+ const {eligible}=require("../app/lib/commercial.ts")
+ const settings=require("../app/lib/business-settings.ts").defaults(true)
+ const sha="a".repeat(40)
+ const env={VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",VERCEL_GIT_COMMIT_SHA:sha,STRIPE_APPROVED_ACCOUNT:"acct_fixture",KINSESO_BILLING_MODE:"live",KINSESO_RESOURCE_COSTS_APPROVED:"true",KINSESO_SUBSCRIPTION_APPROVAL:"acct_fixture:"+sha+":5"}
+ const requirements={disabled_reason:null,currently_due:[],past_due:[],pending_verification:[],errors:[]}
+ const account={id:"acct_fixture",details_submitted:true,charges_enabled:true,payouts_enabled:true,capabilities:{card_payments:"active"},requirements}
+ const read=async()=>account
+ assert.equal(await eligible(env,5,settings,read),true)
+ assert.equal(await eligible(env,6,settings,read),false)
+ for(const patch of [{VERCEL_ENV:"preview"},{VERCEL_GIT_COMMIT_SHA:"b".repeat(40)},{KINSESO_SUBSCRIPTION_APPROVAL:""},{KINSESO_RESOURCE_COSTS_APPROVED:"false"}])assert.equal(await eligible({...env,...patch},5,settings,read),false)
+ for(const patch of [{id:"acct_other"},{payouts_enabled:false},{charges_enabled:false},{requirements:{}},{requirements:{...requirements,pending_verification:["fixture"]}}])assert.equal(await eligible(env,5,settings,async()=>({...account,...patch})),false)
+ assert.equal(await eligible(env,5,settings,async()=>{throw Error()}),false)
 })

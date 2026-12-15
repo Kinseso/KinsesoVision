@@ -54,6 +54,37 @@ try:
    return ctx.request.post(url+'/api/v1/'+route,headers={'origin':origin},data=data)
   def get(ctx,route):
    return ctx.request.get(url+'/api/v1/'+route)
+  if os.environ.get("FRIENDS_ONLY")=="yes":
+   import uuid
+   sender,recipient,other=[login(w) for w in ("free","paid","agencyone")]
+   def profile(ctx,name):
+    assert post(ctx,"creators/profile",{"name":name}).ok
+    return get(ctx,"creators").json()["data"]["profile"]["id"]
+   a,bid,c=[profile(ctx,name) for ctx,name in zip((sender,recipient,other),("SenderQA","RecipientQA","ThirdQA"))]
+   assert len({a,bid,c})==3
+   def friend(ctx,peer,action):
+    return post(ctx,"creators/friends",dict(peer=peer,action=action)).status
+   def thread(ctx,peer,**kw):
+    return post(ctx,"creators/chat",dict(peer=peer,**kw))
+   assert friend(sender,a,"send")==400
+   assert friend(sender,bid,"send")==200
+   assert friend(sender,bid,"accept")==409
+   assert thread(sender,bid).status==403
+   assert friend(recipient,a,"decline")==200
+   assert friend(recipient,a,"accept")==409
+   assert friend(sender,bid,"send")==200
+   assert friend(recipient,a,"accept")==200
+   message=dict(body="Private fixture "+uid,token=str(uuid.uuid4()))
+   for _ in range(2):
+    assert thread(sender,bid,**message).ok
+   rows=thread(recipient,a).json()["data"]
+   assert len(rows)==1 and rows[0]["body"]==message["body"] and rows[0]["sender"]==a
+   assert thread(other,a).status==403 and message["body"] not in get(other,"creators").text()
+   assert friend(recipient,a,"remove")==200
+   assert thread(sender,bid,**message).status==403 and thread(recipient,a).status==403
+   print("Three accounts, profile isolation, friend consent, private chat deduplication and revoked access passed")
+   b.close()
+   raise SystemExit(0)
   if os.environ.get("PLANS_ONLY")=="yes":
    free,paid,admin=login("free"),login("paid"),login("admin")
    assert get(free,"configuration").status==403
@@ -72,8 +103,10 @@ try:
    base["settings"]["plans"]["professional"]["cameras"]=2
    for i,change in enumerate([{"settings":base["settings"]},{"restore":revision}]):
     data=dict(change,revision=revision+i,reason="Plan comparison QA")
+    assert post(admin,"configuration",dict(data,activate=True)).status==403
     review=post(admin,"configuration",data)
     assert review.status==200,review.status
+    assert review.json()["settings"]["approvedRevision"]==0
     data.update(review.json())
     assert post(admin,"configuration",data).status==403
     data["confirm"]="APPLY "+str(revision+i+1)

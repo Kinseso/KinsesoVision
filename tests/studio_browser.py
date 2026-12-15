@@ -46,6 +46,12 @@ def check_studio(paid, free, url):
     assert stored()["body"]["scenes"][0]["voice"]
     page.reload()
     assert page.get_by_label("Project name").input_value()=="QA reel"
+    page.get_by_text("Review caption timing",exact=True).click()
+    assert button("Save timed transcript").is_disabled()
+    page.get_by_role("button",name="Edit scene 2 · ",exact=False).click()
+    page.wait_for_function("document.activeElement.id==='scene-caption'")
+    page.locator("#scene-caption").fill("Fresh look · 你好")
+    page.get_by_role("button",name="Edit scene 1 · ",exact=False).click()
     for i in range(4):
         if i:
             page.get_by_role("button",name=str(i+1)+" · 1s",exact=False).first.click()
@@ -56,6 +62,12 @@ def check_studio(paid, free, url):
     with page.expect_download() as captions:
         button("Captions").click()
     assert "00:00:04.000" in captions.value.path().read_text()
+    for action,stamp in [("Save SRT","00:00:01,000"),("Save timed transcript","00:01 – 00:02")]:
+        with page.expect_download() as saved:
+            button(action).click()
+        result=saved.value.path().read_text()
+        assert stamp in result and "Fresh look · 你好" in result
+    print("Authenticated timeline navigation, multilingual transcript and SRT approval gates passed.")
     button("Render WebM").click()
     with page.expect_download(timeout=25000) as video:
         page.get_by_text("Download video",exact=True).click(timeout=22000)
