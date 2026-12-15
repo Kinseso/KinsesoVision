@@ -1,10 +1,10 @@
 const {test}=require("node:test")
 const assert=require("node:assert/strict")
-const {classify,en,fr,lookup,correct}=require("../app/academy/course.ts")
+const {calculate,classify,en,fr,lookup,correct}=require("../app/academy/course.ts")
 const {series,forecast}=require("../app/business-analysis/model.ts")
 test("Both languages cover every lesson with aligned assessment keys",()=>{
  for(const course of [en,fr]){
-  assert.equal(course.length,9)
+  assert.equal(course.length,12)
   course.forEach((row,i)=>{
    assert.equal(row.length,8)
    assert.equal(new Set(row[5]).size,3)
@@ -42,4 +42,40 @@ test("Require consecutive periods and valid, complete numeric data",()=>{
  const s="Week,Sales\n1,0\n2,1\n3,2\n4,3\n5,4\n6,-2.20"
  assert.equal(series(s).values[5],-2.2)
  for(const v of ["6,","5,1","7,1","6,=2","6,1.999","6,Infinity","6,1,2",""])assert.throws(()=>series(s.replace("6,-2.20",v)))
+})
+
+test("Project calculations handle empty groups and impossible counts",()=>{
+ assert.deepEqual(calculate(9,[12,60,15,100]),[20,15])
+ assert.deepEqual(calculate(9,[0,0,0,1]),[null,0])
+ assert.equal(calculate(9,[2,1,1,2]),null)
+ assert.deepEqual(calculate(10,[12,10,18,22]),[3])
+ assert.deepEqual(calculate(11,[8,2,0]),[80,100])
+ assert.deepEqual(calculate(11,[0,0,0]),[null,null])
+ for(const v of [-1,0.5,NaN,10001])assert.equal(calculate(11,[v,0,0]),null)
+})
+
+test("Every lesson requires both quiz and practical credit to issue a self-study certificate",()=>{
+ const {completed,steps,learnerName}=require("../app/academy/challenges.ts")
+ const all=en.map((_,i)=>i)
+ assert.equal(steps.length,en.length)
+ for(const i of all){
+  const less=all.filter(n=>n!==i)
+  assert.equal(completed(all,less),false)
+  assert.equal(completed(less,all),false)
+  for(const exercise of steps[i])assert.equal(new Set(exercise).size,4)
+ }
+ assert.equal(completed(all,all),true)
+ assert.equal(learnerName("  Léo  \u202e "),"Léo")
+})
+test("Academy branding is consistent across the directory, lessons, captions and certificates",()=>{
+ const fs=require("node:fs")
+ for(const path of ["app/Directory.tsx","app/academy/page.tsx","app/academy/films.json","app/business-analysis/page.tsx","app/page.tsx","app/releases/page.tsx","public/learn/welcome.en.vtt","public/learn/welcome.fr.vtt","trust/app/site.tsx"]){
+  const copy=fs.readFileSync(path,"utf8")
+  assert.match(copy,/Kinseso Academy/,path)
+  assert.doesNotMatch(copy,/\bKinses Academy\b/i,path)
+ }
+ const certificate=fs.readFileSync("app/academy/Practice.tsx","utf8")
+ assert.ok(certificate.includes("K I N S E S O    A C A D E M Y"))
+ assert.ok(certificate.includes("Kinseso-Academy.png"))
+ assert.ok(fs.readFileSync("scripts/academy-films.cjs","utf8").includes("KINSESO ACADEMY"))
 })

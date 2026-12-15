@@ -1,0 +1,116 @@
+{
+  "holder": "Kingsley Iziegbe Agbeso",
+  "certificates": [
+    {
+      "file": "kennedy-phd.pdf",
+      "title": "Doctor of Philosophy",
+      "issuer": "Kennedy University in Saint Lucia",
+      "date": "8 August 2026",
+      "description": "Specialisation in AI Data Analytics in Healthcare.",
+      "bytes": 814623,
+      "sha256": "c84f1c2f6223143db299ba4f22642e506bc22454a03219757cd7ad6795814af7"
+    },
+    {
+      "file": "health-social-care-level-5.pdf",
+      "title": "Health and Social Care Level 5 Diploma",
+      "issuer": "Academy for Health & Fitness",
+      "date": "29 July 2026",
+      "description": "Certificate of achievement awarded with distinction.",
+      "bytes": 271816,
+      "sha256": "0d5e3a4e0ab3ea8ff6223ce169c89067d69b8ef3b83cc37238684b31bd718ba6"
+    },
+    {
+      "file": "health-social-care-management-level-7.png",
+      "title": "Level 7 Diploma in Health and Social Care Management",
+      "issuer": "Academy for Health & Fitness",
+      "date": "29 April 2026",
+      "description": "Certificate of achievement awarded with distinction.",
+      "bytes": 208010,
+      "sha256": "07707ef34f18d6e101472ed6d6730a4f1d7225e21f6aeff262f1432962585b25"
+    },
+    {
+      "file": "infection-prevention.pdf",
+      "title": "Infection Prevention & Control",
+      "issuer": "HC-One Learning and Development",
+      "date": "23 November 2026",
+      "description": "Certificate of course completion.",
+      "bytes": 303355,
+      "sha256": "faf9e5488f1b7583641a173ff0f9ded10b4111a428091d4afcbd3a4aaf6c48c4"
+    }
+  ],
+  "photoIndex": [
+    {
+      "reference": "P01",
+      "recognition": "AIMFIN fellowship",
+      "date": "4 June 2026",
+      "description": "Framed certificate"
+    },
+    {
+      "reference": "P02",
+      "recognition": "Global Council for Peace Ambassadors, USA",
+      "date": "4 June 2026",
+      "description": "Membership certificate"
+    },
+    {
+      "reference": "P03",
+      "recognition": "AIMFIN fellowship",
+      "date": "4 June 2026",
+      "description": "Fellowship plaque"
+    },
+    {
+      "reference": "P04",
+      "recognition": "AIMFIN fellowship",
+      "date": "4 June 2026",
+      "description": "Certificate in sleeve, second view"
+    },
+    {
+      "reference": "P05",
+      "recognition": "London School of Digital Business",
+      "date": "LIAC 2024",
+      "description": "Award for Valuable Social Contribution to the Industry"
+    },
+    {
+      "reference": "P06",
+      "recognition": "African Debt Recovery Icon",
+      "date": "November 2026",
+      "description": "Certificate of recognition"
+    },
+    {
+      "reference": "P07",
+      "recognition": "African Debt Recovery Icon",
+      "date": "2026",
+      "description": "Winner’s trophy"
+    },
+    {
+      "reference": "P08",
+      "recognition": "Global Council for Peace Ambassadors, USA",
+      "date": "June 2026",
+      "description": "Peace ambassador plaque"
+    },
+    {
+      "reference": "P09",
+      "recognition": "Institute of Debt Recovery Practitioners of Nigeria",
+      "date": "28 March 2025",
+      "description": "Fellow membership certificate"
+    },
+    {
+      "reference": "P10",
+      "recognition": "Crown University International",
+      "date": "15 October 2024",
+      "description": "Honorary Doctor of Technology certificate"
+    },
+    {
+      "reference": "P11",
+      "recognition": "Crown University International",
+      "date": "15 October 2024",
+      "description": "Honorary Doctor of Technology plaque"
+    },
+    {
+      "reference": "P12",
+      "recognition": "Institute of Debt Recovery Practitioners of Nigeria",
+      "date": "28 March 2025",
+      "description": "Framed fellowship plaque"
+    }
+  ],
+  "photoStatus": "Descriptions only. Original photographs are not included."
+}

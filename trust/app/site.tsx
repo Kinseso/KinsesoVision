@@ -257,9 +257,10 @@ function Info({ path }: { path: string }) {
             <div style={{flex:"1 1 270px",minWidth:0}}>
               <div className="eyebrow">ABOUT THE FOUNDER</div>
               <h2>Kingsley Agbeso</h2>
-              <p><a href="#recognition">Awards and fellowships</a> · <a href="#press">Media coverage</a></p>
+              <p>Kingsley’s studies include an MSc in Applied Artificial Intelligence and Data Analytics at the University of Bradford and a PhD specialising in AI Data Analytics in Healthcare from Kennedy University in Saint Lucia.</p>
+              <p><a href="/founder-archive">Founder archive and certificates</a> · <a href="#recognition">Awards and fellowships</a> · <a href="#press">Media coverage</a></p>
               <p>Kingsley founded Kinseso in Bradford after losing the footage he needed when his dashcam was stolen. That experience led to a practical question. How could a recording survive the loss of the camera?</p>
-              <p>Today, his work at Kinseso also includes <a href="/academy">Kinses Academy</a>, where young people can explore computers, train a small AI model and learn to question what the numbers tell them.</p>
+              <p>Today, his work at Kinseso also includes <a href="/academy">Kinseso Academy</a>, where young people can explore computers, train a small AI model and learn to question what the numbers tell them.</p>
               <p><a href="https://find-and-update.company-information.service.gov.uk/company/17325555/officers" rel="noreferrer">Companies House</a> records Kingsley Iziegbe Agbeso as a director of K&amp;B Groups Ltd, appointed on 7 July 2026.</p>
             </div>
           </div>

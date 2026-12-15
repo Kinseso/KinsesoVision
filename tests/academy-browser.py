@@ -69,6 +69,33 @@ try:
             hosts.add(target.hostname)
         assert hosts=={"businessday.ng","www.thisdaylive.com","thenationonlineng.net","www.vanguardngr.com","independent.ng"}
         fit()
+        page.get_by_role("link",name="Founder archive and certificates").click()
+        page.wait_for_url("**/founder-archive")
+        page.wait_for_load_state("networkidle")
+        assert page.locator("main article").count()==4
+        assert page.locator("#photographs ol li").count()==12
+        import hashlib,zipfile,json
+        with page.expect_download() as downloaded:
+            page.get_by_text("Download four certificates",exact=False).click()
+        with zipfile.ZipFile(downloaded.value.path()) as z:
+            cat=json.loads(z.read("catalogue.json"))
+            assert len(z.namelist())==6 and len(cat["certificates"])==4
+            for record in cat["certificates"]:
+                assert hashlib.sha256(z.read("certificates/"+record["file"])).hexdigest()==record["sha256"]
+        page.get_by_text("Create a photo ZIP on your phone",exact=True).click()
+        page.context.set_offline(True)
+        fixture=open("public/learn/computer.webp","rb").read()
+        page.get_by_label("Choose original photos").set_input_files([dict(name="test.webp",mimeType="image/webp",buffer=fixture)]*2)
+        with page.expect_download() as download:
+            page.get_by_text("Save photo ZIP",exact=True).click()
+        with zipfile.ZipFile(download.value.path()) as z:
+            assert len(z.namelist())==3
+            for item in json.loads(z.read("index.json")):
+                assert z.read(item["path"])==fixture and hashlib.sha256(fixture).hexdigest()==item["sha256"]
+        page.get_by_text("Clear selection",exact=True).click()
+        page.context.set_offline(False)
+        fit()
+        print(width,"founder archive, four file hashes and offline duplicate-name photo ZIP passed")
         assert page.goto(origin+"/academy",wait_until="networkidle").ok
         playback("computer")
         main=page.locator("main:has(#lesson)").last
@@ -80,19 +107,30 @@ try:
             main.get_by_role("link",name=title+" →",exact=True).click()
             main.locator("#lesson h2").get_by_text(title,exact=True).wait_for()
         fit()
+        def challenge():
+            exercise=page.locator("#lesson section").filter(has=page.get_by_role("heading",name="Practice challenge",exact=False))
+            for step in range(3):
+                for candidate in exercise.get_by_role("button").all():
+                    if candidate.inner_text()=="Practise again": continue
+                    candidate.click()
+                    if exercise.locator("li").count()==step+1: break
+                assert exercise.locator("li").count()==step+1
+        assert main.locator("#completion").count()==0
+        challenge()
         button("RAM").click()
         main.get_by_text("Review the example",exact=False).wait_for()
         button("A drive").click()
-        main.get_by_text("1 / 9 passed",exact=True).wait_for()
+        main.get_by_text("1 / 12 passed",exact=True).wait_for()
         page.reload(wait_until="networkidle")
-        main.get_by_text("1 / 9 passed",exact=True).wait_for()
+        main.get_by_text("1 / 12 passed",exact=True).wait_for()
         search("What is the median?","Mean or median?")
+        challenge()
         lang=main.get_by_label("Language / Langue")
         lang.select_option("fr")
         main.get_by_text("Moyenne ou médiane ?",exact=True).wait_for()
         playback("median","fr")
         button("4").click()
-        main.get_by_text("2 / 9 réussies",exact=True).wait_for()
+        main.get_by_text("2 / 12 réussies",exact=True).wait_for()
         fit()
         lang.select_option("en")
         search("classification","Teach a machine")
@@ -100,6 +138,18 @@ try:
         playback("machine")
         main.get_by_label("Training melon").press("Home")
         main.get_by_text("Prediction · melon",exact=True).wait_for()
+        fit()
+        search("conversion","Compare conversion rates")
+        main.get_by_label("Visits A").fill("24")
+        main.get_by_text("Club A · 50%",exact=True).wait_for()
+        main.get_by_label("Visits A").fill("1")
+        main.get_by_text("Sign-ups cannot exceed",exact=False).wait_for()
+        search("mae","Measure prediction errors")
+        main.get_by_label("Prediction A").fill("10")
+        main.get_by_text("Mean absolute error · 2",exact=True).wait_for()
+        search("recall","Check a classifier")
+        main.get_by_label("Spam missed").fill("0")
+        main.get_by_text("Recall · 100%",exact=True).wait_for()
         fit()
         if width==1366:
             for term,title,answer in [
@@ -109,10 +159,32 @@ try:
               ("fairness","Fair tests for AI","Try unseen bikes of both colours"),
               ("hallucination","Check a generated answer","Consult a reliable independent source"),
               ("spreadsheet","Clean a spreadsheet","Unknown"),
-              ("forecasts","From charts to forecasts","An estimate")]:
+              ("forecasts","From charts to forecasts","An estimate"),
+              ("conversion","Compare conversion rates","30%"),
+              ("mae","Measure prediction errors","3"),
+              ("recall","Check a classifier","Recall")]:
                 search(term,title)
+                assert main.locator("#completion").count()==0
+                challenge()
                 button(answer).click()
-            main.get_by_text("You completed all three paths!",exact=True).wait_for()
+            main.get_by_text("You completed all four paths!",exact=True).wait_for()
+            button("Download certificate · PNG").wait_for()
+            assert button("Download certificate · PNG").is_disabled()
+            main.get_by_label("Certificate name").fill("Léo Test")
+            with page.expect_download() as cert:
+                button("Download certificate · PNG").click()
+            content=cert.value.path().read_bytes()
+            assert content.startswith(b"\x89PNG") and int.from_bytes(content[16:20],"big")==1800
+            assert not page.evaluate("JSON.stringify(localStorage).includes('Léo Test')")
+            if not live:
+                open("/tmp/academy-preview31.png","wb").write(content)
+            page.reload(wait_until="networkidle")
+            main.get_by_label("Certificate name").wait_for()
+            assert main.get_by_label("Certificate name").input_value()==""
+            page.once("dialog",lambda dialog:dialog.accept())
+            button("Clear progress").click()
+            assert main.locator("#completion").count()==0
+            print("Certificate unlocked after 12 challenges and 12 quizzes, downloaded and reset")
         assert page.goto(origin+"/business-analysis",wait_until="networkidle").ok
         main=page.locator("main:has(textarea)").last
         main.get_by_text("54.64",exact=True).wait_for()
