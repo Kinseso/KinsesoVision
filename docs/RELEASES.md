@@ -94,3 +94,7 @@ Production verified the exact revision, health, unauthenticated control denial a
 ## Beta 23 • 15 December 2026
 
 [Development 8ad72b0](https://github.com/Kinseso/KinsesoVision/actions/runs/49486299068) and [production 0c92bfb](https://github.com/Kinseso/KinsesoVision/actions/runs/49486625597) passed CI. Vercel production dpl_6C6QBqiUm7ruwCroYHA4z8pJLFwm. Verified [www](https://www.kinsesogroups.co.uk/releases), [all public links](audit/0c92bfb.jsonl), token warnings, captions and plan comparison at three widths. New customer payments remain closed. No migration. Previous production dpl_9sEF68SmeT7fRUMdGNB92CEydp6c corresponds to rollback/pre-hold-a7801b8. If rollback is needed keep hosted payment settings off, recheck Stripe links and verify the canonical SHA and payment hold immediately.
+
+## Beta 24 • 15 December 2026
+
+Development 691f985 (dpl_Ck6Mz9sGdE3EHf5fmbeGUHsXFk2c) and production 5603b82 (dpl_Ari89u4Qf7yE6aMkdKGTFonWypRy) passed CI. Live [recording calculator](https://www.kinsesogroups.co.uk/pricing#recording) verified on three viewport widths. 54 public routes and security checks passed. No schema migration. Roll back to dpl_6C6QBqiUm7ruwCroYHA4z8pJLFwm at rollback/pre-recording-0c92bfb if needed. Verify the canonical revision and checkout hold after rollback.
