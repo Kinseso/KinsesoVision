@@ -242,3 +242,31 @@ test("Retired insurance report fails closed even without middleware",async()=>{
  assert.equal(response.status,403)
  assert.equal(response.headers.get("Cache-Control"),"no-store")
 })
+test("Plan finder respects administrative feature switches, amounts and unavailable offers",async()=>{
+ let entries={images:"1"}
+ const Compare=load("app/pricing/Compare.tsx",{
+  react:{...React,useState:()=>[entries,()=>{}]},"./compare.module.css":{}
+ }).default
+ const plan={name:"Sample",period:"year",pence:12500,images:20,storageGB:20,days:30,cameras:3,team:2,advanced:false,analytics:"none",priority:false,arrival:false,creative:false,recording:false}
+ const settings={plans:{essential:plan,professional:{...plan,name:"Hidden",available:false}},maintenance:true,checkout:true,trialEligible:false}
+ const page=load("app/pricing/page.tsx",{
+  "./Compare":Compare,"@/app/lib/business-settings":{tierKeys:["essential","professional"]},
+  "@/app/lib/config-store":{current:async()=>({settings})},"@/app/lib/auth":{},
+  "@/app/lib/billing-access":{billingAccess:async()=>({limits:{name:"Free"},status:"inactive"})},
+  "next-auth":{getServerSession:async()=>({user:{id:"fixture"}})},
+  "@/app/lib/stripe-billing":{checkoutConfig:()=>assert.fail("Maintenance must keep checkout off")}
+ }).default
+ const html=async()=>renderToStaticMarkup(await page())
+ assert.match(await html(),/No subscriptions are currently listed/)
+ plan.available=true
+ const first=await html()
+ assert.match(first,/£125.00/)
+ assert.match(first,/No listed plan meets/)
+ assert.doesNotMatch(first,/Hidden|<form|days free/)
+ plan.creative=true
+ assert.match(await html(),/Matching plans · Sample/)
+ entries={cameras:"1"}
+ assert.match(await html(),/No listed plan meets/)
+ plan.recording=true
+ assert.match(await html(),/Matching plans · Sample/)
+})

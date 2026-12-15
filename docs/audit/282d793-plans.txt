@@ -1,0 +1,3 @@
+320 plan values, minimums, invalid input, no match, reset, pilot limits and closed checkout passed
+390 plan values, minimums, invalid input, no match, reset, pilot limits and closed checkout passed
+1366 plan values, minimums, invalid input, no match, reset, pilot limits and closed checkout passed

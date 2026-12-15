@@ -54,6 +54,34 @@ try:
    return ctx.request.post(url+'/api/v1/'+route,headers={'origin':origin},data=data)
   def get(ctx,route):
    return ctx.request.get(url+'/api/v1/'+route)
+  if os.environ.get("PLANS_ONLY")=="yes":
+   free,paid,admin=login("free"),login("paid"),login("admin")
+   assert get(free,"configuration").status==403
+   page=paid.new_page()
+   def verify_plan(cameras):
+    assert page.goto(url+"/pricing",wait_until="networkidle").status==200
+    page.get_by_text("Current plan: Professional",exact=False).wait_for(timeout=7500)
+    page.get_by_label("Cameras",exact=True).fill("3")
+    names=page.locator('section[data-match="true"] h2').all_inner_texts()
+    assert names==(["Professional","Business"] if cameras==3 else ["Business"])
+    assert get(paid,"account").json()["data"]["limits"]["cameras"]==cameras
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+   verify_plan(3)
+   base=get(admin,"configuration").json()
+   revision=base["revision"]
+   base["settings"]["plans"]["professional"]["cameras"]=2
+   for i,change in enumerate([{"settings":base["settings"]},{"restore":revision}]):
+    data=dict(change,revision=revision+i,reason="Plan comparison QA")
+    review=post(admin,"configuration",data)
+    assert review.status==200,review.status
+    data.update(review.json())
+    assert post(admin,"configuration",data).status==403
+    data["confirm"]="APPLY "+str(revision+i+1)
+    assert post(admin,"configuration",data).status==200
+    verify_plan(2 if i==0 else 3)
+   print("Plan comparison, account limits, admin confirmation and rollback passed")
+   b.close()
+   raise SystemExit(0)
   if calls:
    from live_calls import check_calls
    check_calls(url,login('free'),login('paid'),login('agencyone'))
