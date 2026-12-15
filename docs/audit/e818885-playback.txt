@@ -1,0 +1,16 @@
+/dating banner, disclosure, seven widths and tab separation passed
+/match banner, disclosure, seven widths and tab separation passed
+pilot playback and text passed
+fashion playback and text passed
+travel playback and text passed
+care playback and text passed
+shop playback and text passed
+vault playback and text passed
+social playback and text passed
+analytics playback and text passed
+cover playback and text passed
+practice playback and text passed
+arrival playback and text passed
+explore playback and text passed
+Interrupted guide, readable steps, same-video retry and guide change passed
+Responsive layout, deferred media, focus, reduced motion, menu selections and form exclusion passed
