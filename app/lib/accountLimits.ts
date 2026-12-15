@@ -1,9 +1,9 @@
 import {createHmac} from "node:crypto"
 import {prisma} from "@/lib/prisma"
 
-type Scope="studio"|"configuration"|"login"|"signup"|"mail"|"link"
+type Scope="care"|"studio"|"configuration"|"login"|"signup"|"mail"|"link"
 const limits:Record<Scope,[number,number]>={
- studio:[300,900],configuration:[20,60],login:[10,90],signup:[5,25],mail:[5,30],link:[8,35]
+ care:[24,90],studio:[300,900],configuration:[20,60],login:[10,90],signup:[5,25],mail:[5,30],link:[8,35]
 }
 type HeadersLike=Headers|Record<string,string|string[]|undefined>|undefined
 // Retry only a connection failure. Never replay a completed write or a timeout with an unknown outcome.

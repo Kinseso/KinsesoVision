@@ -11,18 +11,20 @@ if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
 def prisma(*args):
  subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 prisma("push","--skip-generate")
-for migration in ["configuration","creative-storage","studio"]:
+for migration in ["configuration","creative-storage","studio","care"]:
  prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
 prisma("execute","--schema","prisma/schema.prisma","--file","tests/acceptance-fixture.sql")
 uid=secrets.token_hex(12)
 ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
+agencies=[dict(name="Agency "+name.title(),areas=["SW"],ref=hmac.new(env["TRUST_PREVIEW_SECRET"].encode(),("support:user:agency"+name+uid).encode(),hashlib.sha256).hexdigest()[:32]) for name in ["one","two","three"]]
+env.update(CARE_QUOTES_MODE="sandbox",CARE_DATA_KEY=secrets.token_hex(32),CARE_AGENCIES_JSON=json.dumps(agencies))
 key=secrets.token_bytes(20)
 env.update(SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
 pw=secrets.token_hex(16)
 env.update(QA_PASSWORD=pw,QA_ID=uid)
 seed='''const db=new (require("@prisma/client").PrismaClient)()
 const id=process.env.QA_ID
-;(async()=>{for(let prefix of ['admin','free','paid'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
+;(async()=>{for(let prefix of ['admin','free','paid','agencyone','agencytwo','agencythree'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
 await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',status:'active',stripeSubscriptionId:'sub_'+id,accessUntil:new Date(Date.now()+86400000)}})})().finally(()=>db.$disconnect())'''
 subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 del env['QA_PASSWORD']
@@ -53,6 +55,56 @@ try:
   free=login('free')
   assert get(free,'configuration').status==403
   assert post(free,'devices',{'label':'one'}).status==409
+  import uuid
+  a=login('agencyone')
+  b2=login('agencytwo')
+  uninvited=login('agencythree')
+  home=free.new_page()
+  home.set_default_timeout(18000)
+  assert home.goto(url+'/health',wait_until='networkidle').ok
+  home.get_by_label("First day",exact=True).fill("2035-03-01")
+  home.get_by_label("Companionship",exact=True).check()
+  home.get_by_role("button",name="Review care request").click()
+  home.get_by_role("combobox",name="Sample postcode area").select_option("SW")
+  for agency in ("Agency One","Agency Two"):home.get_by_label(agency,exact=True).check()
+  home.get_by_label("I have permission to share",exact=False).check()
+  home.get_by_role("button",name="Request test quotes").click()
+  home.get_by_role("button",name="Withdraw request").wait_for()
+  saved=get(free,"care").json()
+  record=saved["requests"][0]
+  payload=dict(action="request",plan=record["plan"],area="SW",agencies=[e["id"] for e in saved["agencies"][:2]],id=record["id"],consent=True)
+  assert post(free,"care",payload).status==409
+  assert post(free,"care",dict(payload,address="forbidden")).status==400
+  assert post(free,"care",dict(payload,consent=False)).status==400
+  assert post(free,"care",dict(payload,area="NW")).status==403
+  assert post(free,"care",payload,origin='https://example.invalid').status==403
+  q=dict(action="quote",id=record["id"],total=65000,available=True)
+  assert post(free,"care",q).status==403
+  assert get(uninvited,"care").json()["requests"]==[]
+  assert post(uninvited,"care",q).status==404
+  agency=a.new_page()
+  agency.set_default_timeout(18000)
+  assert agency.goto(url+"/health",wait_until="networkidle").ok
+  agency.get_by_label("Whole period including fees (£)").fill("650")
+  agency.get_by_label("We can cover this schedule.").check()
+  agency.get_by_role("button",name="Submit test quote").click()
+  agency.get_by_text("Agency One · £650.00 total",exact=True).wait_for()
+  assert "Agency Two" not in json.dumps(get(a,"care").json()["requests"])
+  assert "65000" not in json.dumps(get(b2,"care").json()["requests"])
+  assert post(b2,"care",dict(q,total=70000)).ok
+  assert post(a,"care",dict(action="withdraw",id=q["id"])).status==404
+  home.get_by_role("button",name="Refresh requests").click()
+  home.get_by_text("Agency Two · £700.00 total",exact=True).wait_for()
+  home.get_by_text("Agency One · £650.00 total",exact=True).wait_for()
+  home.on("dialog",lambda dialog:dialog.accept())
+  home.get_by_role("button",name="Withdraw request").click()
+  home.get_by_role("button",name="Withdraw request").wait_for(state="detached")
+  assert get(a,"care").json()["requests"]==[]
+  assert post(b2,"care",q).status==404
+  home.close()
+  agency.close()
+  for ctx in (a,b2,uninvited):ctx.close()
+  print("Care request, two independent quotes, recipient isolation, consent, replay and withdrawal passed.")
   assert get(free,'creators').status==200
   assert post(free,'creators/profile',{'name':'Example'+uid[:8]}).ok
   for width in (390,1366):

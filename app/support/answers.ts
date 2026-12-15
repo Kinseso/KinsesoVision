@@ -30,6 +30,7 @@ const topics:[RegExp,string,string][]=[
  [/post|social|creator|community/,"Sign in, create your Social Hub profile, then publish original sample content. Use the post controls to share to your wall.","/trust/creators"],
  [/shop|market|fashion|salon|beauty|food/,"Choose a category, set a maximum price and compare up to three options. Sign in to try the basket.","/marketplace"],
  [/privacy|cookies/,"Review the beta privacy information, including browser storage and account settings.","/trust/privacy"],
+ [/home care|live.in care|care agency|care quote|respite/,"Open Health to choose dates and support, then compare quotes. Agency files must be sent privately by you. No emergency service or booking.","/health"],
  [/health|journal|wellbeing/,"The wellbeing journal is temporary. Use sample entries, then print or clear them before leaving.","/health"],
  [/guide|blog|article/,"Open the blog to search topics and view video guides with transcripts.","/blog"],
  [/route|map|directions/,"Enter two public landmarks and select a travel mode. Open directions sends both places to Google Maps.","/map"],
