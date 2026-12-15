@@ -83,8 +83,8 @@ const other = [
   ],
   [
     "pricing",
-    "Pilot plans",
-    "Prices are pending approval. Each pilot workspace supports five paired devices, up to 96 MB of recordings per account within a shared 256 MB pilot limit with up to 4 MB per clip and seven days of standard clip access (30 days for saved clips). No payment is required.",
+    "Free pilot limits",
+    "The standard recording pilot supports five paired devices, up to 96 MB of recordings per account within a shared 256 MB pilot limit with up to 4 MB per clip and seven days of standard clip access (30 days for saved clips). No payment is required.",
   ],
   [
     "contact",
@@ -237,7 +237,7 @@ function Info({ path }: { path: string }) {
       {path==="privacy"&&<p><a href="/trust/app/settings">Open account settings</a> · <a href="/trust/cookies">Browser storage</a></p>}
       {path==="terms"&&<p><a href="/trust/privacy">Review privacy information</a> · <a href="/trust/contact">Test enquiries</a></p>}
       {path==="cookies"&&<p>To remove local preferences, use the site data controls in your browser. Clearing site data can remove unsynced footage. Confirm uploads in the <a href="/trust/app/evidence">vault</a> first.</p>}
-      {path==="pricing"&&<p><a href="/trust/app/billing">Compare test billing options</a></p>}
+      {path==="pricing"&&<p><a href="/trust/app/billing">Try simulated billing</a> · <a href="/pricing">Compare subscription plans</a></p>}
       {path==="ksee"&&<p><a href="/ai">Review motion flags</a> · <a href="/report">Browse reports</a></p>}
       {path==="evidence-vault"&&<p><a href="/trust/app/evidence">Open the vault</a> · <a href="/blog/recording-check">Recording checklist</a></p>}
       {path==="securestream"&&<p><a href="/trust/app/live">Open recording</a> · <a href="/trust/app/devices">Manage cameras</a></p>}
@@ -271,13 +271,11 @@ function Info({ path }: { path: string }) {
             <PilotLink className="link" />
           </section>
         ))}
-      {path === "pricing" &&
-        segments.map((s, i) => (
-          <section key={s}>
-            <h3>{s}</h3>
-            {segmentText[i]}
-          </section>
-        ))}
+      {path==="pricing"&&<section>
+        <h2>Using the pilot</h2>
+        <p>Test billing choices do not start a subscription or increase your limits. Keep independent copies of important recordings.</p>
+        <a href="/trust/app/evidence">Review your recordings</a> · <a href="/trust/app/devices">Check paired devices</a>
+      </section>}
       {path === "faq" &&
         features.map((x) => (
           <details key={x.name}>
