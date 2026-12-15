@@ -5,6 +5,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">A little inspiration in Social Hub</h2>
+   <p>When browsing the community feed, you may see a weekly invitation to try the free Creative Pilot editor. Dismiss it, or choose “Don’t show again” to turn off tips for this creator in this browser. You can resume them by the feed heading.</p>
+   <a className="text-teal-200 underline" href="/trust/creators">Visit Social Hub</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Account and privacy protections</h2>
    <p>Ordinary sessions now require a fresh sign-in after 30 days, even with regular use. Existing sessions count from their last renewal before this update. Staff sessions keep their shorter limit. Private pages use stricter browser storage and sharing controls.</p>
   </article>
