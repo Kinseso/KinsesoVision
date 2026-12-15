@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.333
+Un ordinateur peut-il deviner un fruit à partir de son poids ? Entraînons un petit modèle.
+
+00:00:06.333 --> 00:00:12.333
+Notre grain de raisin pèse cinq grammes. Notre melon pèse neuf cents grammes.
+
+00:00:12.333 --> 00:00:18.250
+Le poids est la caractéristique mesurée. Le type de fruit est l’étiquette à prédire.
+
+00:00:18.250 --> 00:00:24.000
+Un nouveau fruit pèse quatre cents grammes. Quel exemple est le plus proche ?
+
+00:00:24.000 --> 00:00:31.417
+Les écarts sont de 395 et 500 grammes. Le raisin est le plus proche.
+
+00:00:31.417 --> 00:00:38.917
+Un raisin aussi lourd semble improbable. Avec deux exemples seulement, le modèle peut se tromper.
+
+00:00:38.917 --> 00:00:46.583
+Dans le laboratoire, règle le melon sur 600 grammes. Comment et pourquoi la prédiction change-t-elle ?

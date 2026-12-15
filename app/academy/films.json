@@ -1,0 +1,39 @@
+{
+ "welcome":[
+  ["Welcome to Kinseso","Explore • Learn • Create","Welcome to Kinseso. Start with one thing you want to do today.","Bienvenue sur Kinseso. Commence par choisir une activité pour aujourd’hui."],
+  ["Find your tools","Search   →   Star   →   Return","Search the menu for a service. Tap the star to keep a shortcut in this tab.","Cherche un service dans le menu. Utilise l’étoile pour garder un raccourci dans cet onglet."],
+  ["Kinses Academy","Computing • AI • Data","At Kinses Academy, try a short lesson in English or French, then test yourself.","À Kinses Academy, essaie une leçon en anglais ou en français, puis fais le quiz."],
+  ["Business Analysis","Past results   →   Estimate","Explore sample sales in Business Analysis. See how a forecast compares with past results.","Explore des ventes fictives dans Business Analysis. Compare les prévisions aux résultats passés."],
+  ["Creative Pilot","Storyboard   →   Preview","Plan a story in Creative Pilot. Preview the scenes before exporting your work.","Prépare une histoire dans Creative Pilot. Vérifie les scènes avant l’exportation."],
+  ["Social Hub","Connect • Share","Use Social Hub to connect with people. Check what you share and who can see it.","Utilise Social Hub pour rencontrer des gens. Vérifie ce que tu partages et avec qui."],
+  ["TrustCloud","Recording • Evidence Vault","In Trust Cloud, review recordings and check saved backups. Only record with permission.","Dans TrustCloud, consulte les enregistrements et vérifie tes sauvegardes. Demande la permission avant de filmer."],
+  ["Your first step","Search for Academy","Some tools are still in testing. For a first step, search for Academy and try the computer lesson.","Certains outils sont encore en test. Pour commencer, cherche Academy et essaie le cours d’informatique."]
+ ],
+ "computer":[
+  ["Inside a computer","01   /   Computer studies","Imagine drawing a cat on a computer. What happens when you move the mouse?","Imagine que tu dessines un chat sur un ordinateur. Que se passe-t-il quand tu bouges la souris ?"],
+  ["Input","Mouse   →   Movement","The mouse sends information about your movement. We call that input.","La souris envoie des informations sur ton mouvement. C’est une entrée."],
+  ["Processing","Movement   →   Line","The processor follows instructions to turn the movement into a line.","Le processeur suit des instructions pour transformer le mouvement en trait."],
+  ["Output","Line   →   Screen","The screen shows the line. That is output. Working memory holds the drawing while you edit.","L’écran montre le trait. C’est une sortie. La mémoire vive garde le dessin pendant les modifications."],
+  ["Save your work","Memory   →   Storage","Save the drawing to a drive. That keeps the file available even after the power goes off.","Enregistre le dessin sur un disque. Le fichier reste disponible après l’arrêt."],
+  ["Try it yourself","Microphone   •   Speaker","Now think about a phone. Which takes input, the microphone or the speaker? Pause and decide.","Pense au téléphone. Lequel reçoit une entrée, le micro ou le haut-parleur ? Fais une pause."],
+  ["Check your answer","Sound   →   Microphone","The microphone takes in sound. The speaker plays sound back. Try the quiz below.","Le micro reçoit le son. Le haut-parleur le reproduit. Essaie le quiz."]
+ ],
+ "machine":[
+  ["Teach a machine","02   /   AI studies","Can a computer guess a fruit from its weight? Let us train a small classifier.","Un ordinateur peut-il deviner un fruit à partir de son poids ? Entraînons un petit modèle."],
+  ["Training examples","Grape   5 g     •     Melon   900 g","Our grape weighs five grams. Our melon weighs nine hundred grams.","Notre grain de raisin pèse cinq grammes. Notre melon pèse neuf cents grammes."],
+  ["Feature and label","Weight   →   Fruit type","Weight is the feature we measure. Fruit type is the label we want to predict.","Le poids est la caractéristique mesurée. Le type de fruit est l’étiquette à prédire."],
+  ["A mystery fruit","400 g","A new fruit weighs four hundred grams. Which training weight is closer?","Un nouveau fruit pèse quatre cents grammes. Quel exemple est le plus proche ?"],
+  ["Compare distances","395 g   <   500 g","The gaps are three hundred and ninety five grams, and five hundred grams. The grape wins.","Les écarts sont de 395 et 500 grammes. Le raisin est le plus proche."],
+  ["A surprising guess","Nearest   ≠   Correct","A grape that heavy sounds unlikely. With only two examples, our model can get it wrong.","Un raisin aussi lourd semble improbable. Avec deux exemples seulement, le modèle peut se tromper."],
+  ["Your experiment","Set the melon to 600 g","In the lab, change the melon to six hundred grams. What happens to the prediction, and why?","Dans le laboratoire, règle le melon sur 600 grammes. Comment et pourquoi la prédiction change-t-elle ?"]
+ ],
+ "median":[
+  ["Mean or median?","03   /   Data analytics","Three friends read two, three, and twenty five pages. What is a typical reading session?","Trois amis lisent deux, trois et vingt-cinq pages. Que représente une séance typique ?"],
+  ["Find the total","2   +   3   +   25   =   30","Add the pages. Two plus three plus twenty five makes thirty pages.","Additionne les pages. Deux plus trois plus vingt-cinq font trente pages."],
+  ["Calculate the mean","30   ÷   3   =   10","Divide by three readers. The mean is ten pages. But two readers read much less.","Divise par trois lecteurs. La moyenne est de dix pages. Deux lecteurs ont lu bien moins."],
+  ["Sort the numbers","2        3        25","Put the numbers in order. The middle value is three. That is the median.","Classe les nombres. La valeur centrale est trois. C’est la médiane."],
+  ["Change one value","2        3        55","What if the last reader read fifty five pages instead? Pause and work out both answers.","Et si le dernier ami avait lu cinquante-cinq pages ? Fais une pause et calcule les deux résultats."],
+  ["Compare","Mean   20     •     Median   3","The new mean is twenty. The median stays at three. One large value moved the mean.","La nouvelle moyenne vaut vingt. La médiane reste à trois. Une grande valeur a modifié la moyenne."],
+  ["Choose your measure","Typical   •   Total","The median describes the middle reader. To find the total, multiply the mean by the number of readers.","La médiane décrit le lecteur du milieu. Pour trouver le total, multiplie la moyenne par le nombre de lecteurs."]
+ ]
+}

@@ -12,12 +12,14 @@ export const groups = [
   ["Explore",Compass,[
     ["Health • care requests & journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
-    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Business analytics","/analytics"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
+    ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Kinses Academy","/academy"],["Business Analysis","/business-analysis"],["Business analytics","/analytics"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
   ["About Kinseso",Info,[
     ["About","/trust/about"],["Privacy","/trust/privacy"],["Demo","/trust/demo"],["Roadmap","/roadmap"],["What’s new","/releases"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
 export const aliases:Record<string,string>={
  "/studio/local":"video editor captions thumbnails storyboard PNG WebM",
+ "/academy":"Kinseso academy computer studies artificial intelligence AI data analytics lessons learning school english french programming quizzes",
+ "/business-analysis":"AI business analytics forecasts sales trends machine learning linear regression what if projections",
  "/analytics":"CSV spreadsheet revenue dashboard reports charts retail healthcare operations",
  "/report":"reports cases export print PDF",
  "/trust/app/dashboard":"device dashboard camera security",
@@ -66,7 +68,7 @@ export function matchesSearch(text:string,query:string){
  const source=normal(text)
  return !query.trim()||!!words&&words.split(" ").every(w=>source.includes(w))
 }
-export function Directory({compact=false,art}:{compact?:boolean,art?:React.ReactNode}){
+export function Directory({compact=false,art,intro}:{compact?:boolean,intro?:React.ReactNode,art?:React.ReactNode}){
  const [q,search]=useState("");
  const [current,mark]=useState("")
  useEffect(()=>{
@@ -107,6 +109,7 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
  <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
  <a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
+ {!compact&&!q&&!category&&intro}
  {!!pins.length&&<div className="kv-pinned">
   <div><strong>Shortcuts · {pins.length}/6</strong> <button onClick={()=>save([])}>Clear shortcuts</button></div>
   <nav aria-label="Pinned services">{pins.map(path=><a key={path} href={path}>{entries.find(x=>x.url===path)?.label}</a>)}</nav>
