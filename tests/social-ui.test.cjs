@@ -66,7 +66,7 @@ test("Quotes keep cover categories separate and total instalments including fees
 test("Local web search returns directory aliases and article content",()=>{
  let query="renewal"
  const directory=load("app/Directory.tsx",{})
- const Search=load("app/Tools.tsx",{react:{useState:x=>[x===""?query:x,()=>{}]},"./Directory":directory,"./articles":load("app/articles.ts",{})}).Search
+ const Search=load("app/SearchDesk.tsx",{react:{...React,useState:x=>[Array.isArray(x)&&x[0]?.entries?[{...x[0],term:query}]:x,()=>{}]},"./SearchDesk.module.css":{},"./Directory":directory,"./articles":load("app/articles.ts",{})}).default
  const html=()=>renderToStaticMarkup(React.createElement(Search))
  assert.match(html(),/href="\/insurance"/)
  assert.match(html(),/href="\/blog\/compare-cover"/)
@@ -227,4 +227,18 @@ test("Shared navigation and floating chat are available without signing in",()=>
  assert.match(fs.readFileSync("app/layout.tsx","utf8"),/<Support\s*\/>/)
  assert.match(renderToStaticMarkup(React.createElement(Support)),/Chat with customer support/)
  for(const compact of [true,false])assert.match(renderToStaticMarkup(React.createElement(directory.Directory,{compact})),/Chat with Kinseso/)
+})
+test("Insurance compares entered annual and instalment costs in pence and rejects incomplete figures",()=>{
+ const {annualCost}=load("app/Insurance.tsx",{})
+ const total=info=>annualCost(n=>info[n]||"").total
+ assert.equal(total({"Annual premium (£)":"389.99","Other fees (£)":"10.01"}),40000)
+ const split={mode:"monthly","Initial payment (£)":"100","Payments left":"11","Each payment (£)":"32.50","Other fees (£)":"10"}
+ assert.equal(total(split),46750)
+ for(const n of ["","13","-1","1.5"])assert.equal(total({...split,"Payments left":n}),null)
+ assert.equal(total({...split,"Other fees (£)":"-1"}),null)
+})
+test("Retired insurance report fails closed even without middleware",async()=>{
+ const response=await load("app/api/insurance/report/route.ts",{}).GET()
+ assert.equal(response.status,403)
+ assert.equal(response.headers.get("Cache-Control"),"no-store")
 })

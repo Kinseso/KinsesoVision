@@ -777,7 +777,10 @@ function MemberView({ page: p }: { page: string }) {
                       >
                         <label>
                           Demo partner name
-                          <input name="recipient" list="demo-partners" required /><datalist id="demo-partners"><option value="Demo airline"/><option value="Demo airport"/><option value="Demo seaport"/></datalist>
+                          <select name="recipient" required defaultValue="">
+                            <option value="" disabled>Choose a simulated partner</option>
+                            {organisations.map(org=><option key={org}>{org}</option>)}
+                          </select>
                         </label>
                         <fieldset>
                           <legend>Fields for the simulated referral</legend>
