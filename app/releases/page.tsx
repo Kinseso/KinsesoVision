@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Help with unexpected token offers</h2>
+   <p>Find next steps if someone sent you a contract address or you already connected a wallet. Kinseso has issued no cryptocurrency.</p>
+   <a href="/kinseso-token#offer-help" className="underline text-teal-200">Check an offer</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Plan your camera storage</h2>
    <p>Compare event clips and continuous capture, adjust video quality and see how much space to allow for recordings and playback. Existing plans and evidence stay unchanged.</p>
    <a href="/pricing#recording" className="underline text-teal-200">Estimate recording storage</a>
