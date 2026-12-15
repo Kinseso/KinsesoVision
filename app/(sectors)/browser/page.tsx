@@ -1,1 +1,1 @@
-export { Search as default } from "@/app/Tools"
+export { default } from "@/app/SearchDesk"

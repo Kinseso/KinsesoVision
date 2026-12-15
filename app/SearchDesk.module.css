@@ -1,0 +1,11 @@
+.desk {overflow-wrap:anywhere}
+.desk summary {cursor:pointer;padding:10px 0;color:#8ceee6}
+.tabs,.toolbar {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button {max-width:min(180px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desk .toolbar input {border-radius:26px;padding-inline:20px;flex:1 1 260px}
+.desk :focus-visible {outline:3px solid #ffd27a;outline-offset:2px}
+@media(max-width:650px){
+ .desk article {padding:12px}
+ .desk .toolbar input {order:-1;flex-basis:100%}
+ .desk .toolbar button,.desk .tabs button {padding-inline:9px}
+}

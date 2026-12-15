@@ -6,6 +6,7 @@ export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Kinseso Browser</h2><p>Keep searches in separate tabs, bookmark favourites on this device and open HTTPS websites in your browser.</p><a className="text-teal-200 underline" href="/browser">Open Kinseso Browser</a></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Invite a guest on air</h2>
    <p>Broadcast privately to up to three friends. A viewer can ask to join on camera. The host approves one guest at a time, and that guest confirms before sharing with the group. Keep the host tab open and visible.</p>

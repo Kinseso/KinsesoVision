@@ -1,4 +1,4 @@
-export const version="1.0.0-beta.19"
+export const version="1.0.0-beta.20"
 export function localStudioEnabled(){
  return process.env.KINSESO_LOCAL_STUDIO!=="off"
 }
