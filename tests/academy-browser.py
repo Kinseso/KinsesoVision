@@ -45,6 +45,7 @@ try:
             page.wait_for_function("""id=>document.querySelector('video[src="/learn/'+id+'.mp4"]').readyState>=2""",arg=name)
             fit()
         assert page.goto(origin+"/",wait_until="networkidle").ok
+        assert page.get_by_role("link",name="In the media",exact=True).get_attribute("href")=="/trust/about#press"
         playback("welcome")
         page.get_by_role("link",name="Meet the founder",exact=True).click()
         page.locator("#founder h2").get_by_text("Kingsley Agbeso",exact=True).wait_for()
@@ -60,14 +61,14 @@ try:
         page.get_by_role("link",name="Media coverage",exact=True).click()
         page.wait_for_url("**/trust/about#press")
         links=page.locator("#press a")
-        assert links.count()==5
+        assert links.count()==8
         hosts=set()
         for link in links.all():
             target=urlsplit(link.get_attribute("href"))
             assert target.scheme=="https" and not target.query and not target.fragment
             assert link.get_attribute("rel")=="noreferrer"
             hosts.add(target.hostname)
-        assert hosts=={"businessday.ng","www.thisdaylive.com","thenationonlineng.net","www.vanguardngr.com","independent.ng"}
+        assert hosts=={"guardian.ng","newtelegraphng.com","dailytrust.com","businessday.ng","www.thisdaylive.com","thenationonlineng.net","www.vanguardngr.com","independent.ng"}
         fit()
         page.get_by_role("link",name="Founder archive and certificates").click()
         page.wait_for_url("**/founder-archive")

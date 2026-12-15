@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">More coverage of Kingsley Agbeso</h2>
+   <p>Explore articles on lifelong learning, healthcare and leadership from Daily Trust, The Guardian Nigeria and New Telegraph.</p>
+   <a className="underline text-teal-200" href="/trust/about#press">Browse media coverage</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Browse the founder archive</h2>
    <p><a className="underline" href="/academy">Kinseso Academy</a> now has 12 lessons in English and French. Try conversion rates, forecast errors and classifier performance in the new data labs. Finish all 12 challenges and quizzes to download a personalised self-study certificate.</p>
    <p>Read four certificates, download a ZIP with file checksums and browse a descriptive index of the award photographs.</p>
