@@ -10,6 +10,10 @@ async function inspect(path,status=200){
  assert.ok(response.headers.get("strict-transport-security"),path)
  assert.equal(response.headers.get("x-frame-options"),"SAMEORIGIN",path)
  if(path.startsWith("/api/"))assert.match(response.headers.get("cache-control")||"",/no-store|no-cache|must-revalidate/,path)
+ if(path.startsWith("/api/")||path==="/admin"||path==="/studio/local"){
+  assert.equal(response.headers.get("cross-origin-resource-policy"),"same-origin",path)
+  assert.match(response.headers.get("x-robots-tag")||"",/noindex/,path)
+ }
  console.log(path,status)
  return response
 }
@@ -23,3 +27,28 @@ for(const [path,marker] of [["/","AI Creative Pilot"],["/studio/local",release.l
  const body=html.replace(/<script[\s\S]*?<\/script>/gi,"").replace(/<[^>]*>/g," ")
  assert.ok(body.toLowerCase().includes(marker.toLowerCase()),"Missing release marker on "+path)
 }
+
+// This release job runs without installed packages. Use the manifest validated against Directory in CI.
+const {readFileSync}=await import("node:fs")
+const paths=JSON.parse(readFileSync(new URL("./public-menu.json",import.meta.url),"utf8"))
+async function checkPage(path){
+ let url=new URL(path,origin)
+ for(let hop=0;hop<5;hop++){
+  assert.ok(url.origin===origin&&!url.username&&!url.password&&!url.pathname.startsWith("/api/"),path)
+  const r=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(15000)})
+  if([301,302,303,307,308].includes(r.status)){
+   await r.body?.cancel()
+   const target=r.headers.get("location")
+   assert.ok(target,path)
+   url=new URL(target,url)
+   continue
+  }
+  assert.equal(r.status,200,path)
+  assert.match(r.headers.get("content-type")||"",/text\/html/,path)
+  assert.doesNotMatch(await r.text(),/NEXT_HTTP_ERROR_FALLBACK;404|Application error: a server-side exception/,path)
+  return
+ }
+ throw Error("Too many redirects for "+path)
+}
+for(let i=0;i<paths.length;i+=2)await Promise.all(paths.slice(i,i+2).map(checkPage))
+console.log("Verified public directory links",paths.length)

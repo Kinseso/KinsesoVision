@@ -17,16 +17,33 @@ export function middleware(req:NextRequest){
  const test=env==="preview"&&process.env.VERCEL_GIT_COMMIT_REF==="trustcloud-development"&&previewDB&&(process.env.TRUST_PREVIEW_SECRET?.length??0)>=32
  const production=env==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"&&
    !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
- if(!local&&!test&&!production)return new NextResponse("Service configuration unavailable.",{status:503})
- if(path.startsWith("/api/")&&!/^\/api\/(auth|v1)\//.test(path)&&!["/api/billing/status","/api/billing/checkout","/api/billing/webhook"].includes(path))return NextResponse.json({error:"Legacy endpoint unavailable"},{status:403})
- const response=NextResponse.next()
- if(production)response.headers.set("Strict-Transport-Security","max-age=31536000")
- response.headers.set("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self)")
- response.headers.set("X-Frame-Options","SAMEORIGIN")
- response.headers.set("X-Content-Type-Options","nosniff")
- response.headers.set("Referrer-Policy","same-origin")
- response.headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'"+(production?"; upgrade-insecure-requests":""))
- if(path.startsWith("/api/")||["/login","/register","/access"].includes(path))response.headers.set("Cache-Control","private, no-store")
+ const api=path.startsWith("/api/")
+ const sensitive=api||/^\/(login|register|access|admin|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
+ const webhook=path==="/api/billing/webhook"||path==="/api/v1/webhooks/billing"
+ const site=req.headers.get("sec-fetch-site")
+ const unsafe=!["GET","HEAD","OPTIONS"].includes(req.method)
+ // Browser-origin signals supplement endpoint authentication, origin and CSRF checks.
+ const foreignWrite=api&&unsafe&&!webhook&&(site==="cross-site"||site==="same-site"||req.headers.get("origin")==="null")
+ const retired=api&&!/^\/api\/(auth|v1)\//.test(path)&&!["/api/billing/status","/api/billing/checkout","/api/billing/webhook"].includes(path)
+ let response:Response
+ if(!local&&!test&&!production)response=new NextResponse("Service configuration unavailable.",{status:503})
+ else if(retired||foreignWrite)response=NextResponse.json({error:retired?"Legacy endpoint unavailable":"Request origin denied"},{status:403})
+ else response=NextResponse.next()
+
+ const headers=response.headers
+ if(production)headers.set("Strict-Transport-Security","max-age=31536000")
+ headers.set("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self), usb=(), serial=(), hid=()")
+ headers.set("X-Frame-Options","SAMEORIGIN")
+ headers.set("X-Content-Type-Options","nosniff")
+ headers.set("Referrer-Policy","same-origin")
+ headers.set("X-DNS-Prefetch-Control","off")
+ const account=/^\/(login|register|access)(\/|$)/.test(path)
+ headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'"+(account?"; form-action 'self'":"")+(production?"; upgrade-insecure-requests":""))
+ if(sensitive||response.status>=400){
+  headers.set("Cache-Control","private, no-store")
+  headers.set("X-Robots-Tag","noindex, nofollow, noarchive")
+  headers.set("Cross-Origin-Resource-Policy","same-origin")
+ }
  return response
 }
 export const config={matcher:["/((?!_next/static|_next/image|favicon.ico).*)"]}
