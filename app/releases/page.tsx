@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Back up pending clips together</h2>
+   <p>Open Recover pending clips to save multiple recordings in a ZIP with capture times and checksums. Downloads are unencrypted. Keep these unverified copies private until uploads are confirmed.</p>
+   <a href="/trust/app/live" className="underline text-teal-200">Open recording</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">See how many authors you helped</h2>
    <p>Sign in to Social Hub to see how many different authors marked your replies helpful. Choose 7, 30 or 90 days and download a private summary without names or comment text. Recognition points have no monetary value.</p>
    <a href="/trust/creators?view=earnings" className="underline text-teal-200">View my helpful replies</a>

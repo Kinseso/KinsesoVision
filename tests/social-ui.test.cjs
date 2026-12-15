@@ -99,7 +99,7 @@ test("Wallet reads only selected Ethereum balance without signing or sending",as
 })
 test("Call setup requires sign-in and matching origin and defaults to STUN",async()=>{
  let user=null
- const route=load("app/api/v1/rtc/route.ts",{"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{}})
+ const route=load("app/api/v1/rtc/route.ts",{"@/app/lib/accountLimits":{allowAttempt:async()=>false},"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{}})
  const request=origin=>route.POST(new Request("https://test.invalid/api/v1/rtc",{headers:{origin}}))
  assert.equal((await request("https://test.invalid")).status,401)
  user={id:"demo"}
@@ -241,4 +241,49 @@ test("Retired insurance report fails closed even without middleware",async()=>{
  const response=await load("app/api/insurance/report/route.ts",{}).GET()
  assert.equal(response.status,403)
  assert.equal(response.headers.get("Cache-Control"),"no-store")
+})
+
+test("Stripe review requires administrator, origin and rate budget and returns counts only",async()=>{
+ let user={id:"staff",staffVerified:true},allowed=true,calls=0
+ const account={object:"account",charges_enabled:true,payouts_enabled:false,requirements:{currently_due:[],past_due:[],pending_verification:["internal"]}}
+ const route=load("app/api/v1/stripe-readiness/route.ts",{
+  "next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{},
+  "@/app/lib/accountLimits":{allowAttempt:async()=>allowed},
+  "@/app/lib/stripe-billing":{stripeConfig:()=>({isLive:true}),stripeRequest:async(...args)=>{assert.deepEqual(args,["account"]);calls++;return account}}
+ })
+ const check=(origin="https://test.invalid")=>route.POST(new Request("https://test.invalid/api/v1/stripe-readiness",{method:"POST",headers:{origin}}))
+ assert.equal((await check()).status,403)
+ user.adminVerified=true
+ assert.equal((await check("https://other.invalid")).status,403)
+ allowed=false
+ assert.equal((await check()).status,429)
+ assert.equal(calls,0)
+ allowed=true
+ const response=await check()
+ const {checkedAt,...summary}=await response.json()
+ assert.deepEqual(summary,{mode:"Live",charges:true,payouts:false,due:0,overdue:0,pending:1})
+ assert.match(response.headers.get("cache-control"),/no-store/)
+ delete account.requirements
+ assert.equal((await check()).status,503)
+})
+test("relay credential requests are limited before contacting provider and filter untrusted URLs",async()=>{
+ let allowed=false,calls=0
+ const old=global.fetch
+ try{
+  global.fetch=async(url,init)=>{
+   assert.equal(init.redirect,"error")
+   calls++
+   return Response.json({iceServers:[{urls:["turn:turn.cloudflare.com:3478?transport=udp","turn:other.invalid:443?transport=tcp"],username:"sample",credential:"fixture"}]})
+  }
+  const route=load("app/api/v1/rtc/route.ts",{
+   "next-auth":{getServerSession:async()=>({user:{id:"member"}})},"@/app/lib/auth":{},
+   "@/app/lib/accountLimits":{allowAttempt:async(scope,id)=>scope==="relay"&&id==="member"&&allowed}
+  },{env:{TURN_KEY_ID:"example",TURN_API_TOKEN:"fixture"}})
+  const check=async()=>await (await route.POST(new Request("https://test.invalid/api/v1/rtc",{method:"POST",headers:{origin:"https://test.invalid"}}))).json()
+  assert.equal((await check()).iceServers.length,1)
+  assert.equal(calls,0)
+  allowed=true
+  assert.deepEqual((await check()).iceServers[1].urls,["turn:turn.cloudflare.com:3478?transport=udp"])
+  assert.equal(calls,1)
+ }finally{global.fetch=old}
 })

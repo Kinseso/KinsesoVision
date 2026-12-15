@@ -14,7 +14,7 @@ export async function stripeRequest(path:string,body?:URLSearchParams,idempotenc
  const headers:Record<string,string>={Authorization:"Bearer "+key,"Stripe-Version":"2025-02-24.acacia"}
  if(body)headers["Content-Type"]="application/x-www-form-urlencoded"
  if(idempotency)headers["Idempotency-Key"]=idempotency
- const response=await fetch("https://api.stripe.com/v1/"+path,{method:body?"POST":"GET",headers,body,cache:"no-store"})
+ const response=await fetch("https://api.stripe.com/v1/"+path,{method:body?"POST":"GET",headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6500)})
  if(!response.ok)throw Error("Stripe request failed")
  return response.json()
 }

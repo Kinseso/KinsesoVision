@@ -1,0 +1,81 @@
+"""Disposable account only. Insert a synthetic offline clip, verify recovery then retry."""
+import hashlib,json,zipfile,subprocess
+from pathlib import Path
+
+def check_queue(ctx,url):
+    page=ctx.new_page()
+    page.set_default_timeout(18000)
+    assert page.goto(url+"/trust/app/live",wait_until="networkidle").ok
+    page.get_by_text("Record test scene",exact=True).wait_for()
+    device=page.get_by_role("combobox",name="Device",exact=True).input_value()
+    tenant=ctx.request.get(url+"/api/v1/account").json()["data"]["tenant"]
+    original=Path("tests/test.webm").read_bytes()
+    clips=[original]+[subprocess.check_output(["ffmpeg","-v","error","-i","tests/test.webm",
+        "-c","copy","-metadata",f"title=segment-{i}","-f","webm","pipe:1"]) for i in range(1,24)]
+    checksums={hashlib.sha256(clip).hexdigest() for clip in clips}
+    assert len(checksums)==len(clips)
+    key="kinseso-pending-"+tenant+"-"+device
+    page.evaluate("""([name,data])=>new Promise((ok,fail)=>{
+      const req=indexedDB.open(name,1)
+      req.onerror=()=>fail()
+      req.onsuccess=()=>{
+        const db=req.result
+        const tx=db.transaction("segments","readwrite")
+        tx.oncomplete=()=>{db.close();ok()}
+        tx.onabort=()=>fail()
+        const start=Date.now()-data.length*2000
+        data.forEach((clip,i)=>tx.objectStore("segments").add({capture:start+2000*i,motion:0,data:new Blob([new Uint8Array(clip)],{type:"video/webm"})}))
+      }
+    })""",[key,list(map(list,clips))])
+    page.reload(wait_until="networkidle")
+    page.get_by_text("Recover pending clips",exact=True).click()
+    ctx.set_offline(True)
+    try:
+        page.wait_for_function("!navigator.onLine")
+        assert page.get_by_role("button",name="Retry uploads").is_disabled()
+        with page.expect_download() as group:
+            page.get_by_role("button",name="Save group 1 of 1").click()
+        with zipfile.ZipFile(group.value.path()) as archive:
+            rows=json.loads(archive.read("manifest.json"))
+            assert rows["status"]=="unverified-local-copy"
+            assert len(rows["clips"])==len(clips)
+            for record,expected in zip(rows["clips"],clips):
+                assert archive.read(record["file"])==expected
+                assert record["bytes"]==len(expected)
+                assert record["sha256"]==hashlib.sha256(expected).hexdigest()
+        print("Offline 24-clip ZIP, manifest, order and all hashes passed")
+        with page.expect_download() as backup:
+            page.get_by_role("button",name="Save local copy").first.click()
+        with zipfile.ZipFile(backup.value.path()) as archive:
+            assert archive.read("pending.webm")==original
+            manifest=json.loads(archive.read("local-copy.json"))
+            assert manifest["status"]=="unverified-local-copy"
+            assert manifest["sha256"]==hashlib.sha256(original).hexdigest()
+        assert page.get_by_role("button",name="Save local copy").count()==len(clips)
+    finally:
+        ctx.set_offline(False)
+    page.get_by_role("button",name="Retry uploads").click()
+    page.get_by_text("Recover pending clips",exact=True).wait_for(state="detached",timeout=120000)
+    page.get_by_text("Cloud verified",exact=False).first.wait_for()
+    page.reload(wait_until="networkidle")
+    page.get_by_text("Record test scene",exact=True).wait_for()
+    assert not page.get_by_text("Recover pending clips",exact=True).count()
+    evidence=ctx.request.get(url+"/api/v1/evidence")
+    assert evidence.ok and all(digest in evidence.text() for digest in checksums)
+    records=[rec for rec in evidence.json()["data"] if rec["sha256"] in checksums]
+    assert len(records)==len(checksums)==24
+    for rec in records:
+        base=url+"/api/v1/evidence/"+rec["id"]
+        playback=ctx.request.post(base+"/playback",headers={"origin":url},data={})
+        assert playback.ok,playback.status
+        path=playback.json()["data"]["url"]
+        assert path.startswith("/api/v1/evidence/"+rec["id"]+"/media?token=")
+        clip=ctx.request.get(url+path)
+        assert clip.ok and hashlib.sha256(clip.body()).hexdigest()==rec["sha256"]
+        if rec==records[0]:
+            assert ctx.request.get(base+"/media?token=invalid").status in (403,404)
+            partial=ctx.request.get(url+path,headers={"Range":"bytes=0-99"})
+            assert partial.status==206 and partial.body()==clip.body()[:100]
+    print("24 authenticated playback downloads, rejected invalid token and ranged seek passed")
+    page.close()
+    print("Offline backup, unchanged bytes, retained queue, 24 verified uploads and vault checksums passed")
