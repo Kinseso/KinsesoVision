@@ -2,6 +2,14 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 28 • 15 December 2026
+
+- [Production d0a84ab](https://github.com/Kinseso/KinsesoVision/actions/runs/49548394078) • [Deployment](https://kinseso-vision-m96glkd4m-kingsley-iziegbe-agbeso-s-projects.vercel.app) • 203 automated tests, optimized build, production smoke test and CI passed. npm audit reported zero known vulnerabilities. Live SHA, service health, control denial (403), selected security headers and 54 directory routes passed. Route checks cover navigation only.
+- [Development 25206ec](https://github.com/Kinseso/KinsesoVision/actions/runs/49547994178) • [Protected Preview](https://kinseso-vision-b3wjg42to-kingsley-iziegbe-agbeso-s-projects.vercel.app) • 236 automated tests, optimized build, CI and five Preview checks passed. Both builds used disposable local accounts and PostgreSQL for MFA, access denial, recognition privacy and reconnect tests. No hosted account test.
+- P0 recording • [Local ZIP check](https://www.kinsesogroups.co.uk/recording-check) passed offline on the local candidate and live in Chromium at 320, 390 and 1366 pixels. Synthetic single and grouped clips, wrong fingerprint, damaged archive, report export and reset passed. Both authenticated local builds verified the displayed archive hash, 24 synthetic uploads and downloads, vault hashes, invalid grant denial and range playback. No storage or provider fees introduced by checking files locally. Next run the [hardware pilot](MEDIA-PILOT.md#hardware-acceptance) and independent network tests. Integrity alone cannot prove authenticity.
+- P0 Stripe • Read-only live check confirmed charges enabled, payouts disabled, one pending verification and zero due or overdue. Preserve checkout lock through clearance, fresh checks, independent release approval and administrator confirmation.
+- Other release gates unchanged • Obtain actual OpenAI charges and pending exposure before paid testing. Creator reward payouts and token issuance remain inactive pending independent reviews. No commercial approvals inferred.
+
 ## Beta 27 • 15 December 2026
 
 - [Production 4fa94ff](https://github.com/Kinseso/KinsesoVision/actions/runs/49500876247) • [Deployment](https://kinseso-vision-bl51zyb7k-kingsley-iziegbe-agbeso-s-projects.vercel.app) • 200 automated tests, build and CI passed. [Public notes](https://www.kinsesogroups.co.uk/releases). Canonical SHA, security headers, status 200, control 403 and all 54 destinations passed. Live browsers at 320, 390 and 1366 pixels checked release navigation, restricted admin layout and closed payments. Guest recognition endpoints denied access with 401. Rollback tag rollback/pre-safeguards-4e85c16 verified. No production migration or customer data edits.

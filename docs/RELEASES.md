@@ -110,3 +110,7 @@ Development 260e2ba (dpl_4ukdwxxV6Mwri8mucpggLaJuZEMk) and production 4e85c16 (d
 ## Beta 27 • 15 December 2026
 
 Development f56f61d (dpl_FYQwtrjZcbRxCv5zsQMsXxzHKiHW) and production 4fa94ff (dpl_3EZsrKSvSizPoWHynY4t7BxQFnTK) passed CI. Grouped backups, protected range playback, rate-limited relay setup and read-only administrator checks released. The filing package, token experiment and Preview-only provider cost review remain outside production. No schema migration. Disposable PostgreSQL and Chromium tests used TEST_CLIPS=yes with tests/recognition-browser.py. Use tests/safeguards-live.py to recheck public boundaries. Rollback tag rollback/pre-safeguards-4e85c16 maps to 4e85c16, Vercel dpl_14nnbh5vDDQKdAbXQcenjzkCBmAq. Verify canonical revision, protected routes and checkout lock after rollback.
+
+## Beta 28 • 15 December 2026
+
+Development 25206ec (dpl_6di8Fq1mSdDrKWjCd7VP4Ysmv1re) and production d0a84ab (dpl_GuX7VPdGWHM2Ps1yT2vBGdhGBKnb) passed CI. [Public notes](https://www.kinsesogroups.co.uk/releases). Browser-only recording ZIP checks require no database, privilege, provider or migration changes. Local authenticated recovery and live offline checks passed. Remote rollback tag rollback/pre-backup-check-4fa94ff verified at 4fa94ffbf29867a93d67794510d21d3dc8bf74f4, previous Vercel deployment dpl_3EZsrKSvSizPoWHynY4t7BxQFnTK.

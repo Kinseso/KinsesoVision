@@ -33,3 +33,13 @@ No device model is certified. Use owned devices, a private test scene without by
 |Dashcam or bodycam|Use a supported USB webcam mode, manufacturer export or authorised SDK. Preserve original file and checksum before deriving playback copies.|SD-only and locked proprietary cameras may support only manual import. Verify GPS separately.|
 
 Register a disposable device under its test account. Verify denial for other accounts and revoked credentials. Use a test scene with a visible clock and audio tick. Run 30 minutes then 8 hours, with a timed 60-second network loss, a browser restart and a device power interruption. Compare clip sequences, server hash and decoded duration to the source. Record lost intervals, retry counts, storage alerts, playback seeks, GPS drift and recovery latency. Test both an invalid and expired playback grant. Check that holds, export and previously stored footage survive downgrade. Stop on checksum mismatch or missing acknowledgement. Local recovery is limited by available storage and the current 40-clip queue. A destroyed or disconnected camera cannot recover footage it never uploaded.
+
+## Beta 28 • Verify a saved recording before reconnecting
+
+1. Load [Check a recording backup](https://www.kinsesogroups.co.uk/recording-check) in a second tab while online. Leave the capture tab open. Offline use requires the checker to stay loaded.
+2. With a disposable test account and a private test scene, interrupt network access and confirm clips remain pending. From Recover pending clips, save a single clip and a group to private storage. Save each displayed ZIP SHA-256 separately before requesting the next file. These unencrypted ZIPs are sensitive.
+3. Still offline, select each original ZIP in the checker and paste its own fingerprint. Compare the clip count, UTC times and byte counts with the capture log. Save the JSON report privately. Verify the whole-file SHA-256 independently with Get-FileHash on Windows or shasum -a 256 on macOS.
+4. Swap the two fingerprints. Require a mismatch and a disabled report download. Clear the check. Preserve both files. A repacked archive may also fail even if its recording payloads are unchanged.
+5. Reconnect and verify each uploaded clip through the signed-in account. Compare downloaded clip SHA-256 values with individual clip entries in the report. Record gaps and retries. Keep local copies until the retention and evidence owner authorises disposal.
+
+Record model, OS, browser, release, counts, elapsed time, interruptions and pass or failure in the private pilot log. Avoid attaching media, fingerprints or access links to public issues. This check compares bytes. Authenticity, chain of custody and confirmed remote storage require separate verification.
