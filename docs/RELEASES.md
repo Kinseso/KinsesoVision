@@ -102,3 +102,7 @@ Development 691f985 (dpl_Ck6Mz9sGdE3EHf5fmbeGUHsXFk2c) and production 5603b82 (d
 ## Beta 25 • 15 December 2026
 
 Development 8098fdb (dpl_Ana64AcH93PpVDRPFERu6C3TZ8it) and production 02d28f4 (dpl_7a4apAMvqAyvLN7p5Qu4M8by45gx) passed CI. No database changes. Public status and safety guidance passed on the canonical domain at three widths. The offline contract and review paperwork remain outside production. Verified rollback tag rollback/pre-token-help-5603b82 points to 5603b82, Vercel dpl_Ari89u4Qf7yE6aMkdKGTFonWypRy. Recheck revision, menu and checkout hold if rollback is needed.
+
+## Beta 26 • 15 December 2026
+
+Development 260e2ba (dpl_4ukdwxxV6Mwri8mucpggLaJuZEMk) and production 4e85c16 (dpl_14nnbh5vDDQKdAbXQcenjzkCBmAq) passed CI. Recognition reads existing Social Hub data. No migration, payment or asset issuance. Use tests/recognition-browser.py with the disposable local PostgreSQL harness and tests/recognition-live.py for read-only canonical guest checks. Verified rollback tag rollback/pre-recognition-02d28f4 references 02d28f4, deployment dpl_7a4apAMvqAyvLN7p5Qu4M8by45gx. Check the release identity, security boundaries and payment hold after any rollback.

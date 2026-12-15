@@ -27,7 +27,7 @@ These are product benchmarks selected for the user task. Named products are refe
 
 |Menu|Priority and scope|Benchmark|Current provision|Next acceptance check|
 |---|---|---|---|---|
-|[10. Social Hub](https://www.kinsesogroups.co.uk/trust/creators)|P1 · Pilot|Instagram|Posts and community interactions|Complete multi-account creator tests, report handling, appeals, spam limits and feed performance.|
+|[10. Social Hub](https://www.kinsesogroups.co.uk/trust/creators)|P1 · Pilot|Instagram|Posts, community interactions and [private recognition reports](https://www.kinsesogroups.co.uk/trust/creators?view=earnings)|Verify hosted creator journeys, report handling, appeals, spam limits and feed performance. Prevent coordinated marks from being mistaken for earned value.|
 |[11. AI Creative Pilot](https://www.kinsesogroups.co.uk/studio/local)|P1 · Local|Canva and CapCut|Storyboard, captions and export|Measure render success on low-memory devices and approve provider costs before public generation.|
 |[12. Friends & messages](https://www.kinsesogroups.co.uk/trust/creators?view=friends)|P1 · Account|WhatsApp|Friendship and messaging|Test blocking across calls and messages, delivery states, abuse handling and device privacy.|
 |[13. Creator design studio](https://www.kinsesogroups.co.uk/trust/creators?view=design)|P2 · Pilot|Canva|Creator design workspace|Test reusable brand templates, draft recovery and accessible exports across devices.|
