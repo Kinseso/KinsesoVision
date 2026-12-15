@@ -1,0 +1,14 @@
+[
+ ["pilot","Creative Pilot","#b9a2ff",["Clapperboard","Plan your scenes","Start with an idea in the local editor."],["Captions","Add captions","Review each scene and its timing."],["Download","Export a copy","Preview your work before sharing."]],
+ ["fashion","Fashion studio","#ff9bc4",["Shirt","Build a city look","Start with the sample outfit."],["Palette","Try a colour","Adjust the sample chest measurement."],["Download","Save your look","Download the design as an SVG."]],
+ ["travel","Route planner","#5ce5d6",["MapPin","Choose a start","Type a landmark or preview a location."],["Route","Order the stops","Move stops to plan each leg."],["Map","Check the route","Review before opening Google Maps."]],
+ ["care","Care planner","#91efc1",["HeartHandshake","Plan support","Use sample details and select care needs."],["CalendarDays","Set the dates","Include visits and overnight stays."],["ListChecks","Compare quotes","Check totals for the full period."]],
+ ["shop","Marketplace","#ffc280",["Store","Find a service","Filter by category or seller."],["ShoppingBag","Build a basket","Check options and quantities."],["PackageCheck","Review orders","All orders here are simulations."]],
+ ["vault","Recording check","#7dd6ff",["Camera","Choose a source","Use an authorised test scene."],["Video","Record a clip","Keep the recording tab open."],["FolderLock","Verify the upload","Check the vault before disconnecting."]],
+ ["social","Social Hub","#ffa8ed",["Users","Find creators","Explore the community feed."],["Images","Prepare a post","Use only media you have rights to share."],["Eye","Check visibility","Review the audience before publishing."]],
+ ["analytics","Business analytics","#a2bfff",["Table2","Start with a sample","Explore the included CSV examples."],["ChartColumn","Compare groups","Check categories and totals."],["FileDown","Save a report","Download the grouped CSV."]],
+ ["cover","Insurance planner","#ffd284",["Files","Compare quotes","Use sample quotes for the same cover."],["Calculator","Check total costs","Include fees and compare excesses."],["ShieldCheck","Check the provider","This planner does not issue cover."]],
+ ["practice","Crypto practice","#8aebcb",["Wallet","Practise trading","Use a simulated portfolio."],["ChartLine","Review scenarios","Try different sample prices."],["History","Check the history","No real assets or returns are involved."]],
+ ["arrival","ArrivalID sandbox","#98cfff",["IdCard","Use an alias","Only use fictional test information."],["UserCheck","Review consent","Check the recipient and expiry."],["Plane","Simulate a referral","No border checks or travel approval."]],
+ ["explore","Menu shortcuts","#66e0fa",["Search","Search the menu","Enter a service name or topic."],["Star","Pin a favourite","Select the star beside a service."],["LayoutGrid","Open shortcuts","Find your pins at the top of the menu."]]
+]

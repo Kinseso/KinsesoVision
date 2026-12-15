@@ -165,3 +165,42 @@ html{scroll-padding-top:100px}
 .kv-service button[aria-pressed=true]{color:#ffcf70;background:#423823}
 .kv-service button:disabled{opacity:.45}
 .kv-service button:enabled:hover{background:#235260}
+
+/* Keep floating guide cards inside the banner and out of the workspace. */
+.kv-scene:has(.kv-film){height:auto;min-height:86px;gap:12px;padding-block:10px}
+.kv-scene:has(.kv-film)>a{margin-right:auto}
+.kv-scene:has(.kv-film)>div{height:100%;top:0}
+.kv-art .kv-film,.kv-scene .kv-film{position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;max-width:100%;padding:5px 14px 5px 6px;border-radius:18px;background:#0c1932f7;color:#f7fbff;border:1px solid color-mix(in srgb,var(--film) 60%,#12243a);box-shadow:0 8px 24px #02071470;text-decoration:none;text-align:left;line-height:1.3;font-size:14px;cursor:pointer;z-index:3}
+.kv-art .kv-film{position:absolute;right:4%;bottom:23%;font-size:12px}
+.kv-film strong{min-width:0;overflow-wrap:anywhere}
+.kv-film small{display:block;font-size:11px;font-weight:500;margin-top:3px}
+.kv-film small,.kv-film svg{color:var(--film)}
+.kv-film img{border-radius:13px;flex:none}
+.kv-film svg{flex:none}
+@keyframes kv-float-guide{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:no-preference){
+ [data-moving=true]>.kv-film:not(:hover):not(:focus){animation:kv-float-guide 5s ease-in-out infinite}
+}
+.kv-film:hover,.kv-film:focus-visible,.kv-cinema :focus-visible{outline:3px solid var(--film);outline-offset:2px}
+.kv-cinema{position:fixed;inset:0;margin:auto;width:min(720px,94vw);max-width:94vw;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #456383;border-radius:22px;padding:clamp(12px,2vw,20px);background:#0a162b;color:#f3f8ff;box-shadow:0 24px 100px #0009}
+.kv-cinema::backdrop{background:#020715db}
+.kv-cinema header,.kv-cinema nav,.kv-cinema button{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kv-cinema h2{font-weight:700;font-size:clamp(18px,3vw,26px)}
+.kv-cinema small,.kv-cinema summary{color:var(--film);font-weight:600}
+.kv-cinema video{display:block;width:100%;height:auto;max-height:52dvh;background:#050c19;border-radius:14px;margin:14px 0}
+.kv-cinema button,.kv-cinema select{height:44px;min-width:44px;border-radius:12px;justify-content:center;background:#19314c;color:white;cursor:pointer}
+.kv-cinema select{min-width:0;flex:1;padding:0 10px}
+.kv-cinema summary{padding:14px 0 6px;cursor:pointer}
+.kv-cinema ol{list-style:decimal;padding-left:22px}
+.kv-cinema li{margin-top:8px}
+@media(max-width:610px){
+ .kv-scene:has(.kv-film){display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px}
+ .kv-scene .kv-film{grid-row:1;justify-self:start;font-size:13px}
+ .kv-scene:has(.kv-film)>a{grid-row:2;grid-column:1/-1;min-height:32px}
+ .kv-scene .kv-motion{grid-row:1;grid-column:2}
+}
+@media(max-width:1050px){
+ .kv-art:has(.kv-film){margin-bottom:70px}
+ .kv-art .kv-film{bottom:-61px;right:auto}
+}
+@media print{.kv-cinema,.kv-film,.kv-scene:has(.kv-film){display:none}}
