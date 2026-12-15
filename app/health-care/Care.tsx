@@ -3,6 +3,7 @@ import {useState} from "react"
 import {days,types,people,groups,times,datePlus,summary,describe,schedule,today,totalPence,type Schedule} from "./plan"
 import {protect,restore,type Saved,type Exchange} from "./file"
 import {pounds} from "../lib/planning"
+import Costs from "./Costs"
 import Agency from "./Agency"
 import styles from "./Care.module.css"
 type Offer=Saved["quotes"][number]
@@ -134,7 +135,7 @@ export default function Care(){
   </article>
   <article><h2>Compare agency quotes</h2>
    <p>Add prices you received or open returned quote files below. Compare the same level of care and staffing. Check travel, weekend charges and cancellation terms directly. Agencies and prices are unverified.</p>
-   <ul>{quotes.map((o,i)=><li className={styles.result} key={i}><span>{o.agency}</span><strong>{amount(o.total)}</strong><button aria-label={"Remove quote "+o.agency} onClick={()=>list(quotes.filter((_,j)=>i!==j))}>Remove quote</button></li>)}</ul>
+   {quotes.length>0&&<Costs key={id} plan={plan} offers={quotes} remove={i=>list(quotes.filter((_,j)=>i!==j))}/>}
    <QuoteForm key={id} plan={plan} agencyMode={false} submit={add}/>
   </article>
   </>}

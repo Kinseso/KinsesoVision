@@ -1,4 +1,5 @@
 "use client"
+import Costs from "./Costs"
 import {useEffect,useState} from "react"
 import {useSession} from "next-auth/react"
 import {describe,type Schedule} from "./plan"
@@ -38,6 +39,7 @@ function Exchange({plan,id}:{plan?:Schedule;id:string}){
    {[...new Set(box.agencies.flatMap(a=>a.areas))].map(a=><option key={a}>{a}</option>)}</select></label>
    {box.agencies.filter(a=>a.areas.includes(area)).map(a=><label key={a.id}><input type="checkbox" checked={chosen.includes(a.id)} onChange={e=>{agree(false);pick(e.target.checked?[...chosen,a.id]:chosen.filter(x=>x!==a.id))}}/>{a.name}</label>)}
    <label><input type="checkbox" checked={ok} onChange={e=>agree(e.target.checked)}/>I have permission to share this fictional request with the selected test agencies.</label>
+   {chosen.length>5&&<p role="alert">Choose up to five agencies.</p>}
    <button disabled={busy||!ok||!chosen.length||chosen.length>5} onClick={()=>void sync({action:"request",area,id,consent:ok,plan,agencies:chosen})}>Request test quotes</button>
   </>}
   <button disabled={busy} onClick={()=>void sync()}>Refresh requests</button>
@@ -45,8 +47,8 @@ function Exchange({plan,id}:{plan?:Schedule;id:string}){
   {box.requests.map(r=><article key={r.id}>
    <h3>{r.mine?"My request":box.agency+" · Quote request"} · {r.area}</h3>
    <p>{describe(r.plan).join(" · ")}</p>
-   <p>Expires {r.expires.slice(0,10)}</p>
-   {r.offers.map(o=><p key={o.agency}>{o.agency} · {o.total===null?"Awaiting quote":"£"+(o.total/100).toFixed(2)+" total"}</p>)}
+   <p>Expires <time dateTime={r.expires}>{new Date(r.expires).toLocaleString()}</time></p>
+   {r.mine?<Costs plan={r.plan} offers={r.offers}/>:r.offers.map(o=><p key={o.agency}>{o.agency} · {o.total===null?"Awaiting quote":"£"+(o.total/100).toFixed(2)+" total"}</p>)}
    {r.mine?<button disabled={busy} onClick={()=>{if(confirm("Withdraw this request and delete its quotes?"))void sync({action:"withdraw",id:r.id})}}>Withdraw request</button>:
     <form onSubmit={e=>{
      e.preventDefault()

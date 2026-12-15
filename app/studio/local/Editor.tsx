@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {Clapperboard,Download,ImagePlus,Plus,Check,Music} from "lucide-react"
 import {references,blank,scene,looks,ratios,duration,projectSchema,subtitles,type Project,type Scene} from "../../lib/creative/project"
 import {download,loadVisual,movie,paint,seek,type Asset} from "../render"
+import Draft from "./Draft"
 import Backup from "./Backup"
 import type {LocalMedia} from "../../lib/creative/backup"
 import styles from "../studio.module.css"
@@ -98,6 +99,7 @@ export default function Editor(){
    <fieldset disabled={busy}>
     <h2>01 &nbsp; Start a project</h2>
     <div className={styles.bar}>{presets.map(([name],n)=><button key={name} onClick={()=>reset(template(n))}>{name}</button>)}</div>
+    <Draft replace={reset}/>
     <label>Format<select value={p.ratio} onChange={e=>update({...p,ratio:e.target.value as Project["ratio"]},true)}>{ratios.map((x,n)=><option key={x} value={x}>{["Vertical","Landscape","Square"][n]} · {x}</option>)}</select></label>
     <label>Quality<select value={p.size} onChange={e=>update({...p,size:Number(e.target.value) as Project["size"]},true)}>{[540,720,1080].map(x=><option key={x} value={x}>{x}p</option>)}</select></label>
     <label><input type="checkbox" checked={rights} onChange={e=>confirm(e.target.checked)}/> I have rights and consent to use these materials. I am using sample content only.</label>
@@ -154,6 +156,7 @@ export default function Editor(){
    <fieldset disabled={busy}>
     <h2>02 &nbsp; Edit scene</h2>
     <label>Headline<input maxLength={85} value={s.title} onChange={e=>edit({title:e.target.value})}/></label>
+    <label>Shot direction<textarea rows={2} maxLength={400} value={s.visual} onChange={e=>edit({visual:e.target.value})}/></label>
     <label>Caption<textarea rows={3} maxLength={220} value={s.caption} onChange={e=>edit({caption:e.target.value})}/></label>
     <label>Narration script<textarea rows={3} maxLength={500} value={s.narration} onChange={e=>edit({narration:e.target.value})}/></label>
     <p>When the caption is empty, subtitle files use this script. Attach a recording for spoken audio.</p>

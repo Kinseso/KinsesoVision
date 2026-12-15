@@ -82,6 +82,13 @@ try:
    print("Plan comparison, account limits, admin confirmation and rollback passed")
    b.close()
    raise SystemExit(0)
+  if os.environ.get("QUEUE_ONLY")=="yes":
+   from queue_recovery import check_queue
+   paid=login("paid")
+   assert post(paid,"devices",{"label":"Queue fixture"}).ok
+   check_queue(paid,url)
+   b.close()
+   raise SystemExit(0)
   if calls:
    from live_calls import check_calls
    check_calls(url,login('free'),login('paid'),login('agencyone'))
@@ -137,6 +144,10 @@ try:
   home.get_by_role("button",name="Refresh requests").click()
   home.get_by_text("Agency Two · £700.00 total",exact=True).wait_for()
   home.get_by_text("Agency One · £650.00 total",exact=True).wait_for()
+  home.get_by_label("Budget for all dates (£) · optional").fill("675")
+  home.get_by_text("£25.00 over budget",exact=True).wait_for()
+  home.get_by_text("£25.00 under budget",exact=True).wait_for()
+  assert "675" not in str(get(a,"care").json()["requests"][0]["offers"])
   home.on("dialog",lambda dialog:dialog.accept())
   home.get_by_role("button",name="Withdraw request").click()
   home.get_by_role("button",name="Withdraw request").wait_for(state="detached")
@@ -145,6 +156,10 @@ try:
   home.close()
   agency.close()
   for ctx in (a,b2,uninvited):ctx.close()
+  if os.environ.get("CARE_ONLY")=="yes":
+   print("Agency comparison, quote isolation, private budget and withdrawal passed")
+   b.close()
+   raise SystemExit(0)
   print("Care request, two independent quotes, recipient isolation, consent, replay and withdrawal passed.")
   assert get(free,'creators').status==200
   assert post(free,'creators/profile',{'name':'Example'+uid[:8]}).ok
@@ -390,6 +405,8 @@ try:
   for path in ['/admin','/pricing','/trust/app/billing']:
    assert page.goto(url+path).status==200
    if path=='/admin':
+    page.get_by_text("Service integrations",exact=True).click()
+    page.get_by_text("Open ArrivalID",exact=True).wait_for()
     page.get_by_text('Release progress',exact=False).first.click()
     page.get_by_text('6 of 6 checks passed · estimated USD 0.000600',exact=False).wait_for(timeout=7000)
     page.get_by_text('Business configuration',exact=False).first.click()

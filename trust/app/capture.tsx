@@ -1,4 +1,5 @@
 "use client";
+import Pending from "./Pending"
 import MediaGuide from "../../app/MediaGuide"
 import Trip from "./Trip";
 import { useRef, useState, useEffect } from "react";
@@ -35,6 +36,7 @@ export default function Capture({
     [state, show] = useState("Ready"),
     [offline, off] = useState(false),
     [pending, count] = useState(0);
+  const [pairing,pair]=useState(false);
   const queue = useRef<Segment[]>([]),
     busy = useRef(false);
   async function discover() {
@@ -77,6 +79,7 @@ export default function Capture({
       const res = await fetch("/api/v1/uploads/" + x.id + "/bytes", {
         method: "PUT",
         body: data,
+        signal: AbortSignal.timeout?.(45000),
         headers: {
           "Content-Type": "video/webm",
           "x-ticket": x.ticket,
@@ -121,13 +124,15 @@ export default function Capture({
     }
   }
   async function reconnect() {
+    if(pairing||busy.current||!navigator.onLine)return;
+    pair(true);
     try {
       if (!on)
         secret.current = (await api("devices/" + device + "/pair", {})).key;
       await flush();
     } catch (e: any) {
       show(e.message);
-    }
+    } finally {pair(false)}
   }
   useEffect(() => {
     let alive = true;
@@ -513,11 +518,12 @@ export default function Capture({
           )
         )}
         {pending > 0 && (
-          <button type="button" onClick={reconnect}>
+          <button type="button" disabled={offline||pairing} onClick={reconnect}>
             Retry uploads
           </button>
         )}
       </div>
+      {pending>0&&<Pending items={[...queue.current]}/>}
       <a className="link" href="/trust/app/evidence">
         Open Kinseso Cloud Vault
       </a>

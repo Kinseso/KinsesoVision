@@ -1,0 +1,28 @@
+"use client"
+import {useState} from "react"
+import type {Segment} from "../lib/spool"
+import {recoveryCopy} from "../lib/recovery"
+export default function Pending({items}:{items:Segment[]}){
+ const [working,set]=useState(false),[status,say]=useState("")
+ async function backup(item:Segment){
+  set(true);say("Preparing local copy…")
+  try{
+   const blob=await recoveryCopy(item)
+   const link=document.createElement("a")
+   link.href=URL.createObjectURL(blob)
+   link.download="unverified-"+item.capture+".zip"
+   link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+   say("Download requested. Confirm the file is saved. This does not remove the queued clip.")
+  }catch{say("Could not prepare a copy. Keep this browser’s site data and retry.")}
+  finally{set(false)}
+ }
+ return <details>
+  <summary>Recover pending clips</summary>
+  <p>Unverified local recordings. Each ZIP contains the original clip and a SHA-256 checksum. Downloads are unencrypted. Use private storage and keep this site’s data until uploads are verified.</p>
+  <ul>{items.map(item=><li key={item.capture}>
+   <button disabled={working} type="button" onClick={()=>void backup(item)}>Save local copy · {new Date(item.capture).toLocaleString()} · {(item.data.size/1e6).toFixed(2)} MB</button>
+  </li>)}</ul>
+  <output>{status}</output>
+ </details>
+}

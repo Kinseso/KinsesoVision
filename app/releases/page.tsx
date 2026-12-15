@@ -7,6 +7,12 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Storyboards, clip recovery and quote tools</h2>
+   <p>Turn a script into timed scenes locally. Save a pending recording with its checksum, or check a care quote against your budget. Interrupted calls now show a recovery notice.</p>
+   <p>Insurance comparisons export to CSV. ArrivalID examples contain fictional data only. Neither service sends anything to a partner.</p>
+   <a className="text-teal-200 underline" href="/studio/local">Open the local editor</a> · <a className="text-teal-200 underline" href="/health">Compare care quotes</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Compare subscription limits</h2>
    <p>Check which plans meet your storage, camera, retention, team and image needs. Comparing plans does not start a trial.</p>
    <a className="text-teal-200 underline" href="/pricing">Compare plans</a> · <a className="text-teal-200 underline" href="/trust/pricing">Free pilot limits</a>
