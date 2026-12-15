@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Meet the founder</h2>
+   <p>Explore Kingsley Agbeso’s professional recognition and read five articles covering his work in AI, leadership and community service.</p>
+   <a className="underline text-teal-200" href="/trust/about#press">Read the coverage</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Learn and test a forecast</h2>
    <p>Watch the narrated homepage tour and three Academy videos with English and French captions. Meet <a className="underline" href="/trust/about#founder">the founder</a>.</p>
    <p>Explore nine beginner lessons in English and French, train a tiny fruit classifier and check your understanding. Compare a linear trend with a simple baseline using a sample or your own aggregated figures.</p>

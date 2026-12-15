@@ -49,7 +49,25 @@ try:
         page.get_by_role("link",name="Meet the founder",exact=True).click()
         page.locator("#founder h2").get_by_text("Kingsley Agbeso",exact=True).wait_for()
         page.wait_for_function("document.querySelector('#founder img').naturalWidth>0")
-        assert "17325555/officers" in page.locator("#founder a").last.get_attribute("href")
+        assert "17325555/officers" in page.get_by_role("link",name="Companies House",exact=True).get_attribute("href")
+        page.get_by_role("link",name="Awards and fellowships",exact=True).click()
+        page.wait_for_url("**/trust/about#recognition")
+        awards=page.locator("#recognition")
+        assert awards.locator("li").count()==4
+        assert awards.locator("img,iframe,object").count()==0
+        for term in ("GCPA","F.AIMFIN","LIAC 2024","2026 African Debt Recovery Icon"):
+            assert term in awards.inner_text()
+        page.get_by_role("link",name="Media coverage",exact=True).click()
+        page.wait_for_url("**/trust/about#press")
+        links=page.locator("#press a")
+        assert links.count()==5
+        hosts=set()
+        for link in links.all():
+            target=urlsplit(link.get_attribute("href"))
+            assert target.scheme=="https" and not target.query and not target.fragment
+            assert link.get_attribute("rel")=="noreferrer"
+            hosts.add(target.hostname)
+        assert hosts=={"businessday.ng","www.thisdaylive.com","thenationonlineng.net","www.vanguardngr.com","independent.ng"}
         fit()
         assert page.goto(origin+"/academy",wait_until="networkidle").ok
         playback("computer")

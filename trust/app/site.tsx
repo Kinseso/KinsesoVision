@@ -257,6 +257,7 @@ function Info({ path }: { path: string }) {
             <div style={{flex:"1 1 270px",minWidth:0}}>
               <div className="eyebrow">ABOUT THE FOUNDER</div>
               <h2>Kingsley Agbeso</h2>
+              <p><a href="#recognition">Awards and fellowships</a> · <a href="#press">Media coverage</a></p>
               <p>Kingsley founded Kinseso in Bradford after losing the footage he needed when his dashcam was stolen. That experience led to a practical question. How could a recording survive the loss of the camera?</p>
               <p>Today, his work at Kinseso also includes <a href="/academy">Kinses Academy</a>, where young people can explore computers, train a small AI model and learn to question what the numbers tell them.</p>
               <p><a href="https://find-and-update.company-information.service.gov.uk/company/17325555/officers" rel="noreferrer">Companies House</a> records Kingsley Iziegbe Agbeso as a director of K&amp;B Groups Ltd, appointed on 7 July 2026.</p>
@@ -274,6 +275,36 @@ function Info({ path }: { path: string }) {
             challenge. We keep camera activity out of identity and financial
             assessments.
           </p>
+          <div id="recognition" style={{scrollMarginTop:100,marginTop:30}}>
+            <h3>Awards and professional recognition</h3>
+            <p>From certificates and awards shared by Kingsley Agbeso.</p>
+            <ul style={{padding:0,listStyle:"none",display:"grid",gap:18}}>
+              <li><strong>2026 African Debt Recovery Icon</strong><br/>
+                The Global Excellence Awards for Financial Consultants and Debt Recovery Business Leaders in Africa recognised Kingsley’s contributions to professional and ethical practice in debt recovery in Abuja, Nigeria, in November 2026.</li>
+              <li><strong>Fellow of the Artificial Intelligence Management &amp; Finance Institute (F.AIMFIN)</strong><br/>
+                On 4 June 2026, AIMFIN recognised his leadership in applying artificial intelligence to business, finance and management.</li>
+              <li><strong>Peace and humanitarian service</strong><br/>
+                The Global Council for Peace Ambassadors (GCPA), USA, recognised Kingsley for his commitment to peace, diplomacy and humanitarian service. The council’s membership certificate, dated 4 June 2026, uses the title “United Nations Ambassador of Peace” of the GCPA.</li>
+              <li><strong>LIAC 2024 · London School of Digital Business</strong><br/>
+                Kingsley received the Award for Valuable Social Contribution to the Industry.</li>
+            </ul>
+          </div>
+          <div id="press" style={{scrollMarginTop:100,marginTop:32}}>
+            <h3>In the media</h3>
+            <p>Read about Kingsley’s work in technology, education and community service on the publishers’ websites.</p>
+            <ul style={{listStyle:"none",padding:0}}>
+              {[
+                ["BusinessDay","11 October 2026","Kingsley Agbeso builds professional legacy through service and leadership","https://businessday.ng/life/article/kingsley-agbeso-builds-professional-legacy-through-service-and-leadership/"],
+                ["The Nation","18 June 2026","Don: AI should be deployed to tackle societal challenges","https://thenationonlineng.net/don-ai-should-be-deployed-to-tackle-societal-challenges/"],
+                ["THISDAY","17 June 2026","The Humanitarian Spirit of Amb. Dr. Kingsley Agbeso","https://www.thisdaylive.com/2026/06/17/the-humanitarian-spirit-of-amb-dr-kingsley-agbeso/"],
+                ["Vanguard","17 June 2026","Kingsley Agbeso calls for servant leadership to strengthen communities","https://www.vanguardngr.com/2026/06/kingsley-agbeso-calls-for-servant-leadership-to-strengthen-communities/"],
+                ["Independent Nigeria","17 June 2026","Why Amb. Dr. Kingsley Agbeso Represents The Modern African Professional","https://independent.ng/why-amb-dr-kingsley-agbeso-represents-the-modern-african-professional/"]
+              ].map(([publisher,date,title,url])=><li key={publisher} style={{borderTop:"1px solid currentColor",padding:"14px 0"}}>
+                <strong>{publisher}</strong> · {date}
+                <a style={{display:"block",padding:"10px 0",textDecoration:"underline"}} href={url} rel="noreferrer">{title}</a>
+              </li>)}
+            </ul>
+          </div>
         </section>
       )}
       {path === "securestream" &&
