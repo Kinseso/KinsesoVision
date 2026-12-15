@@ -2,12 +2,21 @@
 import {useRef,useState} from "react"
 import {sensitive} from "../support/answers"
 
-const questions=[
- ["Your perspective","Fleet manager","Driver","Claims handler","Technology reviewer","Other visitor"],
- ["How do you handle incident clips today?","Camera memory card","Cloud service","Manual backup","Other method","No current process"],
- ["What happened in the test?","Recovered after reload and saw the altered copy rejected","Checked without reloading","Unable to save","Unable to recover or verify","Didn't try"],
- ["Would you try this in your work?","Yes","Maybe","No","Not applicable"]
-]
+import {marker,questions} from "../lib/pilot-feedback"
+const invitation="https://www.kinsesogroups.co.uk/founder#pilot"
+function Invite(){
+ const [notice,set]=useState("")
+ return <div className="border-t border-slate-600 pt-4 space-y-3">
+  <h3 className="font-bold text-lg">Know a driver or fleet manager?</h3>
+  <p>Invite them to try the sample and give an honest review. Only the public test link is copied.</p>
+  <button type="button" className="rounded-xl border px-4 py-3" onClick={async()=>{
+   try{await navigator.clipboard.writeText(invitation);set("Test link copied.")}
+   catch{set("Select and copy the link below.")}
+  }}>Copy pilot link</button>
+  <p role="status">{notice}</p>
+  <a className="block break-all underline text-teal-200" href={invitation}>{invitation}</a>
+ </div>
+}
 const field="block mt-2 w-full min-w-0 bg-slate-950 border border-slate-500 p-3 rounded-xl text-base"
 export default function Review(){
  const [busy,set]=useState(false),[message,say]=useState(""),[done,finish]=useState(false)
@@ -21,7 +30,7 @@ export default function Review(){
    const data=new FormData(e.currentTarget)
    const note=String(data.get("note")||"").trim()
    if(sensitive(note)){say("Remove contact information, payment details and secrets before sending.");return}
-   const text=["[TrustCloud pilot v1]",...questions.map(([label],i)=>label+" "+data.get("q"+i)),note].join("\n")
+   const text=[marker,...questions.map(([label],i)=>label+" "+data.get("q"+i)),note].join("\n")
    set(true);say("Sending feedback…")
    try{
     if(retry.current.text!==text)retry.current={text,nonce:crypto.randomUUID()}
@@ -44,5 +53,6 @@ export default function Review(){
    </fieldset>
   </form>}
   <p role="status" className="text-teal-200">{message}</p>
+  <Invite/>
  </section>
 }

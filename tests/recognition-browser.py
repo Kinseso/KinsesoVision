@@ -76,13 +76,30 @@ try:
   assert guest.request.post(inbox,data=payload,headers={"origin":"https://other.invalid"}).status==403
   assert not viewer.request.get(inbox).json()["tickets"]
   assert admin.request.get(inbox).json()["tickets"][0]["messages"][0]["text"].startswith("[TrustCloud pilot v1]")
+  research=url+"/api/v1/pilot-feedback?days="
+  for denied in [guest,viewer]:
+   assert denied.request.get(research+"7").status==403
+  assert admin.request.get(research+"99").status==400
+  result=admin.request.get(research+"7")
+  assert result.ok and "no-store" in result.headers["cache-control"]
+  assert result.json()["conversations"]==1 and result.json()["counts"][0]["options"][1]["count"]==1
+  assert "Local test only" not in result.text() and payload["nonce"] not in result.text()
   guest.close()
   print("Guest feedback, staff access, isolation, duplicate retry and origin passed")
   assert viewer.request.get(url+"/api/v1/admin/recognition").status==403
   assert viewer.request.post(url+"/api/v1/stripe-readiness",headers={"origin":url}).status==403
   dashboard=admin.new_page()
   dashboard.set_default_timeout(12000)
-  dashboard.goto(url+"/admin")
+  dashboard.goto(url+"/admin",wait_until="networkidle")
+  dashboard.get_by_text("TrustCloud pilot feedback",exact=True).click()
+  dashboard.get_by_role("button",name="Last 30 days").click()
+  dashboard.get_by_text("Conversations 1 · Complete responses 1",exact=False).wait_for()
+  with dashboard.expect_download() as file:
+   dashboard.get_by_text("Download aggregate CSV").click()
+  data=file.value.path().read_text()
+  assert '"Driver","1"' in data and "Local test only" not in data
+  assert dashboard.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  print("Pilot MFA, denial, private counts and CSV passed")
   dashboard.get_by_text("Rewards and payment checks",exact=True).click()
   dashboard.get_by_role("button",name="Review recognition").click()
   dashboard.get_by_text("Helpful marks 1",exact=False).wait_for()
