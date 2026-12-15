@@ -122,3 +122,15 @@ Development 25206ec (dpl_6di8Fq1mSdDrKWjCd7VP4Ysmv1re) and production d0a84ab (d
 ## Beta 30 • 15 December 2026
 
 [Public notes](https://www.kinsesogroups.co.uk/releases). Development 3e774ef and 1611309, production cb57463 (dpl_AEgBHgqKxBUeTbnHrbgejF6dJ94c). Founder recognition summaries and five article links verified on the live site. CI, protected Preview and public checks passed. No database or credentials changes. Rollback tag rollback/pre-founder-6f0924f points to 6f0924fa669f3a2832ef189659499926cb9cc28e, prior deployment dpl_62iDxmdAyd4aKH2MASDsaDhqFLpN.
+
+## Betas 31–33 • 15 December 2026
+
+[Public notes](https://www.kinsesogroups.co.uk/releases) and [operational record](./MASTER-TRACKER.md). Each increment passed both test suites and builds, protected preview and live checks. No schema or access changes.
+
+| Scope | Development | Production | Deployment | Rollback tag |
+|---|---|---|---|---|
+| Academy and archive | 74581f2 | 8978106 | dpl_6o72JBzenH9oX5f4BwfPF5ouhnJt | rollback/pre-academy-archive-cb57463 |
+| Coverage | 45135a7 | 70863c9 | dpl_FAPA3dhCpiqCU81BFpk2S1Tc42vA | rollback/pre-coverage-8978106 |
+| Founder and recovery pilot | 00d3177 | 075f829 | dpl_EvW3NuNF58BuAdV6XFukpKp8ZL4a | rollback/pre-founder-pilot-70863c9 |
+
+Restoring the previous release should leave the support conversation history untouched. Confirm the served revision after rollback and recheck staff access. The pilot has no access to customer recordings. Use only disposable databases for review submissions during QA.
