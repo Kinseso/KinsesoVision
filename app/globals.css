@@ -33,7 +33,7 @@ body {
   50% { opacity: 0.5; }
 }
 .animate-pulse-soft { animation: pulse-soft 3s infinite; }
-.kv-top,.kv-top nav,.kv-launch summary,.kv-dir a,.kv-dir h2,.kv-dir label,.kv-intro{display:flex;align-items:center;gap:12px}
+.kv-top,.kv-top nav,.kv-launch summary,.kv-dir a,.kv-dir h2,.kv-dir .kv-find,.kv-intro{display:flex;align-items:center;gap:12px}
 .kv-top{position:sticky;top:0;z-index:90;background:#071527;min-height:68px;padding:12px 4%;justify-content:space-between;border-bottom:1px solid #20374a;color:white}
 .kv-top nav{margin-right:auto;gap:22px;font-size:14px}
 .kv-logo{font-size:20px;font-weight:800;letter-spacing:-.8px}
@@ -45,7 +45,7 @@ body {
 .kv-intro h1{font-size:clamp(28px,4vw,44px);font-weight:700;letter-spacing:-1px;overflow-wrap:anywhere;margin:8px 0}
 .kv-intro p{color:#cae4ea;max-width:55ch}
 .kv-intro a{background:#79ebe0;color:#042b36;padding:12px 18px;border-radius:12px;font-weight:700}
-.kv-dir label,.kv-grid section{background:#0c192c;border:1px solid #23354c;padding:14px 18px;border-radius:15px}
+.kv-dir .kv-find,.kv-grid section{background:#0c192c;border:1px solid #23354c;padding:14px 18px;border-radius:15px}
 .kv-dir input{flex:1;min-width:0;background:transparent;color:white}
 .kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:16px;margin-top:22px}
 .kv-grid h2{font-size:18px;font-weight:bold;margin:7px 0 14px}

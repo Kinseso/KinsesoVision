@@ -18,7 +18,8 @@ try:
     proxy=os.getenv("HTTPS_PROXY") if live else None
     browser=pw.chromium.launch(executable_path="/usr/bin/chromium",proxy={"server":proxy} if proxy else None)
     for width in (390,1366):
-        page=browser.new_page(viewport=dict(width=width,height=850),service_workers="block")
+        context=browser.new_context(viewport=dict(width=width,height=850),service_workers="block")
+        page=context.new_page()
         page.set_default_timeout(12000)
         errors=[]
         def intercept(route):
@@ -47,6 +48,9 @@ try:
         assert page.goto(origin+"/",wait_until="networkidle").ok
         home=page.locator(".kv-dir:has(.kv-intro)")
         box=home.get_by_role("searchbox")
+        box.fill("temporary")
+        home.get_by_role("button",name="Clear",exact=True).click()
+        assert box.evaluate("node=>node===document.activeElement")
         box.fill("pilot-créative")
         assert home.locator(".kv-grid a").count()==1
         home.get_by_label("Service category").select_option("Explore")
@@ -72,16 +76,32 @@ try:
         assert not menu.is_visible()
         check()
         go("/test-centre")
+        other=page.context.new_page()
+        other.route("**/*",intercept)
+        other.set_default_timeout(12000)
+        assert other.goto(origin+"/test-centre",wait_until="networkidle").ok
+        def synced(tab,title,result):
+            tab.wait_for_function("([label,value])=>document.querySelector('select[aria-label='+JSON.stringify(label)+']')?.value===value",arg=[title+" result",result])
         label("Fashion result").select_option("Needs work")
+        synced(other,"Fashion","Needs work")
+        other.get_by_label("Social Hub result",exact=True).select_option("Needs work")
+        synced(page,"Social Hub","Needs work")
         label("Food result").select_option("Passed")
+        synced(other,"Food","Passed")
         page.reload(wait_until="networkidle")
         main.get_by_role("combobox",name="Show results",exact=True).select_option("Needs work")
+        assert main.locator("article").count()==2
+        main.get_by_role("combobox",name="Service group",exact=True).select_option("Explore")
         assert main.locator("article").count()==1
         rows=list(csv.reader(download("Download visible checks (1)").splitlines()))
         assert len(rows)==2 and rows[1][:4]==["Explore","Fashion","/fashion","Needs work"]
+        button("Clear filters").click()
         button("Hide passed tests").click()
         assert main.locator("article").count()==53
         button("Reset results").click()
+        synced(other,"Food","Untested")
+        synced(other,"Social Hub","Untested")
+        other.close()
         assert main.locator("article").count()==54
         check()
         print(width,"directory, category, shortcut persistence and filtered checks passed")
@@ -159,7 +179,7 @@ try:
             assert not button("Download estimate").count()
             print(width,route,"guest estimate passed")
         check()
-        page.close()
+        context.close()
     browser.close()
 finally:
  if server:

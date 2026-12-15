@@ -111,9 +111,9 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
   <div><strong>Shortcuts · {pins.length}/6</strong> <button onClick={()=>save([])}>Clear shortcuts</button></div>
   <nav aria-label="Pinned services">{pins.map(path=><a key={path} href={path}>{entries.find(x=>x.url===path)?.label}</a>)}</nav>
  </div>}
- <label><Search size={19}/><input type="search" maxLength={150} placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
+ <div className="kv-find"><Search aria-hidden="true" size={19}/><input type="search" maxLength={150} placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
   if(e.key==="Enter"&&!e.nativeEvent.isComposing&&shown.length===1&&shown[0].items.length===1)location.assign(shown[0].items[0][1])
- }}/>{q&&<button type="button" onClick={()=>search("")}>Clear</button>}</label>
+ }}/>{q&&<button type="button" onClick={e=>{e.currentTarget.parentElement?.querySelector("input")?.focus();search("")}}>Clear</button>}</div>
  <div className="kv-filter">
   <select aria-label="Service category" value={category||""} onChange={e=>choose(e.target.value)}>
    <option value="">All categories</option>{groups.map(([name])=><option key={name}>{name}</option>)}
