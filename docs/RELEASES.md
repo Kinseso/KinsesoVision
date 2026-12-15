@@ -114,3 +114,7 @@ Development f56f61d (dpl_FYQwtrjZcbRxCv5zsQMsXxzHKiHW) and production 4fa94ff (d
 ## Beta 28 • 15 December 2026
 
 Development 25206ec (dpl_6di8Fq1mSdDrKWjCd7VP4Ysmv1re) and production d0a84ab (dpl_GuX7VPdGWHM2Ps1yT2vBGdhGBKnb) passed CI. [Public notes](https://www.kinsesogroups.co.uk/releases). Browser-only recording ZIP checks require no database, privilege, provider or migration changes. Local authenticated recovery and live offline checks passed. Remote rollback tag rollback/pre-backup-check-4fa94ff verified at 4fa94ffbf29867a93d67794510d21d3dc8bf74f4, previous Vercel deployment dpl_3EZsrKSvSizPoWHynY4t7BxQFnTK.
+
+## Beta 29 • 15 December 2026
+
+[Public notes](https://www.kinsesogroups.co.uk/releases). Development 241e1b3 and 12dbdd2 (final Preview dpl_6HC4vRMYzJRnVUCskUT1xJuVikQn), production 6f0924f (dpl_62iDxmdAyd4aKH2MASDsaDhqFLpN). CI and protected Preview checks passed. Verified 56 live destinations, homepage and Academy playback, founder link, lessons and Business Analysis on three Chromium widths. No migration. Remote rollback tag rollback/pre-academy-d0a84ab points to d0a84ab7fc098ebc24cda523cebb3fe6b1d13db0, prior deployment dpl_GuX7VPdGWHM2Ps1yT2vBGdhGBKnb.
