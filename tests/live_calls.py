@@ -1,0 +1,113 @@
+"""Disposable local accounts and Chromium fake media. Optional authenticated loopback TURN over TCP. No external invitations."""
+def check_calls(url,host,guest,viewer):
+    def send(ctx,path,body):
+        r=ctx.request.post(url+'/api/v1/creators/'+path,headers={'origin':url},data=body)
+        assert r.ok,(r.status,path)
+        return r.json()['data']
+    import os
+    relay=os.getenv("LOCAL_RTC_TEST_PASSWORD")
+    servers=[{"urls":"turn:127.0.0.1:34871?transport=tcp","username":"fixture","credential":relay}] if relay else []
+    accounts=[host,guest,viewer]
+    ids=[]
+    pages=[]
+    errors=[]
+    for ctx,name in zip(accounts,['HostQA','GuestQA','ViewerQA']):
+        send(ctx,"profile",{'name':name})
+        ids.append(ctx.request.get(url+'/api/v1/creators').json()['data']['profile']['id'])
+        ctx.route("**/api/v1/rtc",lambda route:route.fulfill(json={"iceServers":servers}))
+        ctx.add_init_script("""window.captures=[];window.pcs=[];
+          const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+          navigator.mediaDevices.getUserMedia=async options=>{
+            const s=await capture(options);window.captures.push(s);return s
+          };
+          const Peer=window.RTCPeerConnection;
+          window.RTCPeerConnection=class extends Peer {
+            get localDescription(){
+              const desc=super.localDescription;
+              return window.noCandidates && desc ? {type:desc.type,sdp:desc.sdp.replace(/^a=candidate:.*$/gm,'')} : desc
+            }
+            constructor(config){super(config);window.pcs.push(this)}
+          };
+        """)
+    for i in (1,2):
+        send(host,'friends',dict(action='send',peer=ids[i]))
+        send(accounts[i],'friends',dict(action='accept',peer=ids[0]))
+    for ctx in accounts:
+        p=ctx.new_page()
+        p.set_default_timeout(24000)
+        p.on('pageerror',lambda e:errors.append(type(e).__name__))
+        p.goto(url+'/trust/creators?view=live',wait_until="domcontentloaded")
+        p.locator('#call-panel').wait_for()
+        pages.append(p)
+    h,g,v=pages
+    def panel(p):return p.locator('#call-panel')
+    def click(p,name):panel(p).get_by_role('button',name=name,exact=True).click()
+    def label(p,name):panel(p).get_by_text(name,exact=False).first.wait_for()
+    def released(p):p.wait_for_function("captures.every(s=>s.getTracks().every(t=>t.readyState==='ended'))")
+    def media(p):
+        p.wait_for_function("""()=>{const r=document.querySelector('#call-panel video:last-of-type');return r.srcObject && r.videoWidth>0 && r.currentTime>0 && r.srcObject.getAudioTracks().length===1}""")
+    def dump():
+        for i,p in enumerate(pages):
+            print(i,panel(p).inner_text()[-360:],p.evaluate("""()=>[captures.length,pcs.map(pc=>[pc.connectionState,pc.signalingState,pc.iceGatheringState,pc.localDescription?.sdp.split("a=candidate").length,pc.remoteDescription?.sdp.split("a=candidate").length]),Array.from(document.querySelectorAll('#call-panel video'),x=>[x.videoWidth,x.videoHeight,!!x.srcObject])]"""))
+    try:
+        assert panel(h).get_by_label("Call type").input_value()=="broadcast"
+        h.set_viewport_size(dict(width=1366,height=850))
+        h.evaluate("window.noCandidates=true")
+        click(h,'GuestQA');click(h,'Start private broadcast')
+        label(h,'No media route available');released(h)
+        h.evaluate("window.noCandidates=false")
+        click(h,'✓ GuestQA')
+        print('No route warning and device release passed')
+        click(h,'GuestQA');click(h,'ViewerQA');click(h,'Start private broadcast')
+        click(g,'Watch');click(v,'Watch')
+        label(h,'Connected · 2')
+        media(g);media(v)
+        assert all(p.evaluate("captures.length===0") for p in [g,v])
+        click(g,'Request to join live')
+        click(h,'Approve guest')
+        label(g,"The host approved")
+        assert g.evaluate("captures.length===0")
+        click(g,'Join with camera and microphone')
+        label(h,'Live guest')
+        media(h)
+        v.wait_for_function("""()=>{const x=document.querySelector('#call-panel video:last-of-type');return x.videoWidth===640 && x.videoHeight===360 && x.currentTime>0}""")
+        assert h.evaluate("pcs.some(pc=>pc.getSenders().some(s=>s.track?.kind==='audio'&&!captures.some(c=>c.getTracks().includes(s.track))))")
+        print('Two viewers, no early capture, host approval, guest camera, split video and mixed audio track passed')
+        click(v,'Request to join live');click(h,'Decline guest')
+        label(v,'Watching only')
+        assert v.evaluate("captures.length===0")
+        media(h)
+        assert v.evaluate("document.querySelector('#call-panel video:last-of-type').videoHeight===360")
+        click(g,'Mute');assert g.evaluate("!captures[0].getAudioTracks()[0].enabled")
+        click(g,'Camera off');assert g.evaluate("!captures[0].getVideoTracks()[0].enabled")
+        click(h,'Remove from stage')
+        released(g)
+        label(g,'Watching only')
+        v.wait_for_function("document.querySelector('#call-panel video:last-of-type').videoHeight!==360")
+        assert v.evaluate("captures.length===0")
+        for p in pages:
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        click(h,'End session')
+        for p in pages:
+            released(p)
+            panel(p).get_by_label("Call type").wait_for()
+        print('Mute, camera off, removal, declined request, host feed restoration and shutdown passed')
+        for mode in ['audio','video']:
+            panel(h).get_by_label("Call type").select_option(mode)
+            click(h,'GuestQA');click(h,'Start and invite');click(g,'Answer')
+            label(h,'Connected · 1');label(g,'Connected · 1')
+            for p in (h,g):
+                assert p.evaluate("captures.at(-1).getVideoTracks().length")==int(mode=='video')
+                p.wait_for_function("document.querySelector('#call-panel video:last-of-type').srcObject?.getAudioTracks().some(t=>!t.muted)")
+                if mode=='video':media(p)
+            click(g,'End session')
+            for p in (g,h):
+                released(p)
+                panel(p).get_by_label("Call type").wait_for()
+            print(mode,"one-to-one connection and hangup passed")
+        assert not errors,errors
+    except Exception:
+        dump()
+        raise
+    finally:
+        for p in pages:p.close()

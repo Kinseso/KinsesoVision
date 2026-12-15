@@ -981,6 +981,41 @@ test("Only current friends can send and read messages, and saved posts stay priv
  assert.deepEqual((await state(b)).saved,[])
 })
 
+test("Only invited viewers can request the floor, only the host approves, and one guest must consent",async()=>{
+ const a="LiveHost",b="LiveArtist",c="LiveViewer",d="LiveThird"
+ for(const name of [a,b,c,d,"LiveFourth"])await call("creators/profile",{name},name)
+ const host=(await call("creators",undefined,a)).profile.id
+ const signal=(action,user,id,status=200,extra={})=>call("creators/calls",{action,id,...extra},user,status)
+ async function invite(name,status=200){
+  const peer=(await call("creators",undefined,name)).profile.id
+  await call("creators/friends",{peer,action:"send"},a)
+  await call("creators/friends",{peer:host,action:"accept"},name)
+  return signal("invite",a,undefined,status,{peer,mode:"broadcast",allowGuest:true,offer:"offer"})
+ }
+ const {id}=await invite(b),second=(await invite(c)).id
+ await invite(d);await invite("LiveFourth",409)
+ await signal("request",b,id,409)
+ for(const [who,key] of [[b,id],[c,second]])await signal("answer",who,key,200,{answer:"answered"})
+ await signal("request",c,id,404)
+ await signal("request",a,id,409)
+ await signal("publish",b,id,409)
+ await signal("request",b,id)
+ await signal("approve",b,id,409)
+ await signal("approve",a,id)
+ await signal("publish",a,id,409)
+ await signal("request",c,second)
+ await signal("approve",a,second,409)
+ await signal("publish",b,id)
+ assert.equal((await signal("check",a,id)).stage,"live")
+ await signal("dismiss",a,id)
+ await signal("publish",b,id,409)
+ await signal("request",b,id,409)
+ await signal("approve",a,second)
+ await signal("dismiss",c,second)
+ assert.equal((await signal("check",a,second)).stage,"closed")
+ await signal("leave",a,second)
+ await signal("check",c,second,404)
+})
 test("Invited broadcasts protect signalling and end on friendship removal",async()=>{
  const a="NorthFriend",b="SouthFriend",c="OtherFriend";
  const x=(await call("creators",undefined,a)).profile.id,peer=(await call("creators",undefined,b)).profile.id;

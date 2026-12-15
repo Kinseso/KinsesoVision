@@ -37,7 +37,9 @@ server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p',
 try:
  time.sleep(3)
  with sync_playwright() as p:
-  b=p.chromium.launch(executable_path='/usr/bin/chromium',)
+  calls=os.environ.get("CALLS_ONLY")=="yes"
+  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls else []
+  b=p.chromium.launch(executable_path='/usr/bin/chromium',args=flags)
   def login(who):
    ctx=b.new_context(viewport={'width':390,'height':844})
    req=ctx.request
@@ -52,6 +54,11 @@ try:
    return ctx.request.post(url+'/api/v1/'+route,headers={'origin':origin},data=data)
   def get(ctx,route):
    return ctx.request.get(url+'/api/v1/'+route)
+  if calls:
+   from live_calls import check_calls
+   check_calls(url,login('free'),login('paid'),login('agencyone'))
+   b.close()
+   raise SystemExit(0)
   if os.environ.get('MATCHMAKING_ONLY')=='yes':
    from intro_browser import check_introductions,check_guest_handoff
    check_guest_handoff(b,url,"agencytwo"+uid+"@example.invalid",pw)

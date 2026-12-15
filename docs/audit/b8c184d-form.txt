@@ -1,0 +1,5 @@
+/dating guest link, sign-in boundary and mobile/desktop layout passed
+/match guest link, sign-in boundary and mobile/desktop layout passed
+/trust/creators guest link, sign-in boundary and mobile/desktop layout passed
+Guest form, age validation, private preview, editing and clearing passed
+Private page cache and indexing controls, safe sign-in return and no guest writes passed

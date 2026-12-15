@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Invite a guest on air</h2>
+   <p>Broadcast privately to up to three friends. A viewer can ask to join on camera. The host approves one guest at a time, and that guest confirms before sharing with the group. Keep the host tab open and visible.</p>
+   <a className="text-teal-200 underline" href="/trust/creators?view=live">Open calls and broadcasts</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Preview your matchmaking request</h2>
    <p>Fill out the form, review what others can see, and edit your preferences before signing in to submit. Use fictional details for this 18+ pilot.</p>
    <a className="text-teal-200 underline" href="/matchmaking">Open the request form</a>
