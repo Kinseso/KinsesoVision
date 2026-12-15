@@ -1,12 +1,64 @@
 "use client"
-import {useRef,useState} from "react"
+import {useEffect,useRef,useState} from "react"
 import {directions,downloadCSV,modes,summary,type Entry} from "./lib/planning"
 import Care from "./health-care/Care"
 import styles from "./Planner.module.css"
 
+function Position({apply}:{apply:(value:string)=>void}){
+ const generation=useRef(0)
+ const [busy,wait]=useState(false)
+ const [position,preview]=useState("")
+ const [note,say]=useState("")
+ function reset(){
+  generation.current++
+  wait(false);preview("");say("")
+ }
+ useEffect(()=>{
+  window.addEventListener("pagehide",reset)
+  return ()=>{generation.current++;window.removeEventListener("pagehide",reset)}
+ },[])
+ function locate(){
+  const id=++generation.current
+  preview("")
+  const fail=(message:string)=>{
+   if(id!==generation.current)return
+   say(message+" Enter a place manually.");wait(false)
+  }
+  if(!window.isSecureContext||!navigator.geolocation)return fail("Location unavailable.")
+  wait(true);say("Checking your location…")
+  try{
+   navigator.geolocation.getCurrentPosition(({coords})=>{
+    if(id!==generation.current)return
+    const {latitude,longitude,accuracy}=coords
+    if(![latitude,longitude,accuracy].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0||accuracy>1000)
+     return fail("Position too uncertain.")
+    wait(false)
+    preview(latitude.toFixed(3)+", "+longitude.toFixed(3))
+    say("Device accuracy estimate: "+Math.ceil(accuracy)+" m. Coordinates rounded to three decimal places. Check before use.")
+   },error=>fail(error.code===1?"Location permission denied.":error.code===3?"Location timed out.":"Location unavailable."),
+   {enableHighAccuracy:false,maximumAge:0,timeout:12000})
+  }catch{fail("Location unavailable.")}
+ }
+ return <div>
+  <p>Optional one-time location check. Preview an approximate start here. If used, it appears in your itinerary, exports and any directions you open in Google Maps.</p>
+  <div className="bar">
+   <button type="button" onClick={locate} disabled={busy}>Check my location</button>
+   {(busy||position)&&<button type="button" onClick={reset}>{busy?"Cancel":"Discard location"}</button>}
+  </div>
+  <div role="status">{note} {position&&<bdi dir="ltr">{position}</bdi>}</div>
+  {position&&<button type="button" onClick={()=>{apply(position);reset()}}>Use as starting place</button>}
+ </div>
+}
+
 function Routes(){
  const [mode,travel]=useState("driving")
  const [points,set]=useState(["",""])
+ const [attempt,restart]=useState(0)
+ useEffect(()=>{
+  function clear(){set(["",""]);restart(n=>n+1)}
+  window.addEventListener("pagehide",clear)
+  return ()=>window.removeEventListener("pagehide",clear)
+ },[])
  const url=directions(points,mode)
  const labels=points.map((_,i)=>i===0?"Starting place":i===points.length-1?"Destination":"Stop "+i)
  function move(i:number,j:number){
@@ -22,8 +74,9 @@ function Routes(){
     <label>Travel mode<select value={mode} onChange={e=>travel(e.target.value)}>
      {modes.map((m,i)=><option key={m} disabled={i===3&&points.length>2} value={m}>{["Driving","Walking","Cycling","Public transport"][i]}</option>)}
     </select></label>
+    <Position key={attempt} apply={value=>set(prev=>[value,...prev.slice(1)])}/>
     {points.map((point,i)=><div key={i}>
-     <label>{labels[i]}<input maxLength={150} autoComplete="off" value={point} onChange={e=>set(points.map((p,n)=>n===i?e.target.value:p))}/></label>
+     <label>{labels[i]}<input dir="auto" maxLength={150} autoComplete="off" value={point} onChange={e=>set(points.map((p,n)=>n===i?e.target.value:p))}/></label>
      {i>0&&i<points.length-1&&<div className="bar">
       <button aria-label={"Move stop "+i+" earlier"} disabled={i===1} onClick={()=>move(i,i-1)}>Earlier</button>
       <button aria-label={"Move stop "+i+" later"} disabled={i===points.length-2} onClick={()=>move(i,i+1)}>Later</button>
@@ -34,11 +87,11 @@ function Routes(){
     <div className="bar">
      <button disabled={points.length>=5||mode==="transit"} onClick={()=>set([...points.slice(0,-1),"",points[points.length-1]])}>Add stop</button>
      <button onClick={()=>set(points.slice().reverse())}>{points.length===2?"Swap places":"Reverse route"}</button>
-     <button onClick={()=>{set(["",""]);travel("driving")}}>Clear all</button>
+     <button onClick={()=>{set(["",""]);restart(n=>n+1);travel("driving")}}>Clear all</button>
     </div>
    </article>
    <article><small>ITINERARY</small><h2>{points.length} places · {points.length-1} legs</h2>
-    <ol className={styles.stops}>{points.map((p,i)=><li key={i}>{p.trim()||labels[i]}</li>)}</ol>
+    <ol className={styles.stops}>{points.map((p,i)=><li key={i}><bdi>{p.trim()||labels[i]}</bdi></li>)}</ol>
     {url?<div className={"bar "+styles.controls}>
      <a href={url} target="_blank" rel="noopener noreferrer">Open Google Maps directions ↗</a>
      <button onClick={()=>window.print()}>Print or save PDF</button>
