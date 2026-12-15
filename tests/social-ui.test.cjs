@@ -108,7 +108,7 @@ test("Call setup requires sign-in and matching origin and defaults to STUN",asyn
 })
 test("Motion starts paused, defers video and provides relevant section links",()=>{
  let path="/"
- const {HomeArt,SectionArt}=load("app/VisionMotion.tsx",{"next/navigation":{usePathname:()=>path}})
+ const {HomeArt,SectionArt}=load("app/VisionMotion.tsx",{"./MenuFilm":load("app/MenuFilm.tsx",{"./tours.json":require("../app/tours.json")}).default,"next/navigation":{usePathname:()=>path}})
  const render=Component=>renderToStaticMarkup(React.createElement(Component))
  const html=render(HomeArt)
  assert.match(html,/class="kv-watermark" aria-hidden="true" data-moving="false"/)
@@ -126,7 +126,7 @@ test("Motion starts paused, defers video and provides relevant section links",()
 })
 test("Account forms remain free of full-screen artwork",()=>{
  for(const route of ["/login","/register","/access"]){
- const {SectionArt}=load("app/VisionMotion.tsx",{"next/navigation":{usePathname:()=>route}})
+ const {SectionArt}=load("app/VisionMotion.tsx",{"./MenuFilm":load("app/MenuFilm.tsx",{"./tours.json":require("../app/tours.json")}).default,"next/navigation":{usePathname:()=>route}})
  assert.doesNotMatch(renderToStaticMarkup(React.createElement(SectionArt)),/kv-watermark/)
  }
 })

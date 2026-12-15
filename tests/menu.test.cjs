@@ -46,3 +46,18 @@ test("directory search handles accents, hyphens and reordered words",()=>{
  assert.ok(directory.matchesSearch("Beauty"," "))
  for(const value of ["***","creative music"])assert.equal(directory.matchesSearch("AI Creative Pilot",value),false)
 })
+test("Menu video cards have distinct local films, preview images and readable steps",()=>{
+ const films=require("../app/tours.json")
+ assert.equal(new Set(films.map(f=>f[0])).size,12)
+ for(const [id,title,colour,...steps] of films){
+  assert.match(id,/^[a-z]+$/)
+  assert.ok(title)
+  assert.match(colour,/^#[a-f0-9]{6}$/i)
+  assert.equal(steps.length,3)
+  for(const [icon,heading,copy] of steps)assert.ok(icon&&heading&&copy)
+  for(const ext of ["mp4","webp"]){
+   const size=fs.statSync("public/tours/"+id+"."+ext).size
+   assert.ok(size>1024&&size<(ext==="webp"?10000:300000))
+  }
+ }
+})

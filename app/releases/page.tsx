@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Watch a 12-second guide</h2>
+   <p>Open a floating video card to browse twelve silent guides. Follow the on-screen steps or expand the text version. Videos load only when you open a guide.</p>
+   <a className="text-teal-200 underline" href="/">Explore the video guides</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Choose a starting point</h2>
    <p>Preview an approximate location once or type your starting place. Check your itinerary before exporting it or opening Google Maps.</p>
    <a href="/map" className="text-teal-200 underline">Plan a route</a>
