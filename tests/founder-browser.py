@@ -59,17 +59,24 @@ try:
         click("Clear test clip")
         page.get_by_text("Ready for a new test.",exact=True).wait_for()
         page.context.set_offline(False)
-        click("Send private feedback")
         assert page.locator("#review select:invalid").count()==4
-        for select in page.locator("#review select").all():
-            select.select_option(index=1)
-        page.locator("#review textarea").fill("example@example.invalid")
-        page.locator("#review input").check()
-        click("Send private feedback")
-        page.get_by_text("Remove contact information",exact=False).wait_for()
+        assert page.locator("#review a[href='https://www.kinsesogroups.co.uk/founder#pilot']").count()==1
+        if not live:
+            page.context.grant_permissions(["clipboard-read","clipboard-write"],origin=origin)
+            click("Copy pilot link")
+            page.get_by_text("Test link copied.",exact=True).wait_for()
+            assert page.evaluate("navigator.clipboard.readText()")=="https://www.kinsesogroups.co.uk/founder#pilot"
+            click("Send private feedback")
+            assert page.locator("#review select:invalid").count()==4
+            for select in page.locator("#review select").all():
+                select.select_option(index=1)
+            page.locator("#review textarea").fill("example@example.invalid")
+            page.locator("#review input").check()
+            click("Send private feedback")
+            page.get_by_text("Remove contact information",exact=False).wait_for()
         fit()
         assert not errors,errors
-        print(width,"reload, offline integrity, exact export bytes, digest, clear, review validation passed")
+        print(width,"reload, offline integrity, exact export bytes, digest, clear, review controls passed")
         page.close()
     browser.close()
 finally:
