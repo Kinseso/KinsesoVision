@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Request an introduction</h2>
+   <p>Adults can try administrator-reviewed introductions from Dating or Social Hub. Use fictional details, accept interested guests and confirm a group time before joining online.</p>
+   <a className="text-teal-200 underline" href="/matchmaking">Try matchmaking · 18+</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">A new look for Dating</h2>
    <p>Discover opens with a collection of fictional, AI-generated portraits. They appear only in the welcome banner, separate from profile cards and private rooms.</p>
    <a className="text-teal-200 underline" href="/dating">Explore Dating · 18+</a>

@@ -136,7 +136,7 @@ export function Directory({compact=false,art}:{compact?:boolean,art?:React.React
  </section>
 }
 export function returnTarget(path:string){
- return groups.some(([, ,items])=>items.some(([,url])=>url===path))||["/trust/app/billing","/test-centre","/trust/creators?view=profile","/dating?tab=connections"].includes(path)?path:"/"
+ return groups.some(([, ,items])=>items.some(([,url])=>url===path))||["/matchmaking","/trust/app/billing","/test-centre","/trust/creators?view=profile","/dating?tab=connections"].includes(path)?path:"/"
 }
 export function Launcher(){
  useEffect(()=>{

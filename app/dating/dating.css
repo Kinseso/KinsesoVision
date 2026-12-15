@@ -78,3 +78,14 @@
  .kd-cover figure{min-height:0;aspect-ratio:2.05;width:100%}
  .kd-cover figcaption{font-size:11px;padding:26px 6px 7px}
 }
+.kd a.kd-request{display:inline-flex;align-items:center;gap:14px;padding:12px 18px;border-radius:26px;background:#ffd0df;color:#390d28;font-weight:700;margin-top:18px}
+.kd a.kd-request:hover{background:#fff0f6}
+.kd-intro .kd-panel{margin-top:18px}
+.kd-intro .kd-grid>*{min-width:0}
+.kd-intro .kd-row{margin:14px 0}
+.kd-intro .kd-row label{min-width:0;flex:1}
+.kd-intro h3{font-weight:700;color:#ffbad0;margin-top:14px}
+.kd-intro article+article{border-top:1px solid #754665;padding-top:12px}
+.kd-intro summary{min-height:44px;align-content:center;color:var(--pink)}
+.kd-intro a{text-decoration:underline}
+.kd-intro input[type=checkbox]{width:18px;height:18px;vertical-align:middle}

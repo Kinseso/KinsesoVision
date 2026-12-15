@@ -52,6 +52,11 @@ try:
    return ctx.request.post(url+'/api/v1/'+route,headers={'origin':origin},data=data)
   def get(ctx,route):
    return ctx.request.get(url+'/api/v1/'+route)
+  if os.environ.get('MATCHMAKING_ONLY')=='yes':
+   from intro_browser import check_introductions
+   check_introductions(login('free'),login('paid'),login('agencyone'),login('admin'),url)
+   b.close()
+   raise SystemExit(0)
   free=login('free')
   assert get(free,'configuration').status==403
   assert post(free,'devices',{'label':'one'}).status==409
