@@ -165,6 +165,14 @@ try:
   assert post(free,'settings',{'delete':True}).status==200
   print('Free user social, evidence and privacy available. Device and admin requests denied.')
   paid=login('paid')
+  check=paid.new_page()
+  for path,marker in [('/stats','Published posts'),('/ai','matching cases'),('/report','matching cases'),('/logistics','My requests'),('/trust/app/devices','PRIVATE PILOT')]:
+   assert check.goto(url+path,wait_until='networkidle').ok
+   check.locator('main').filter(has_text=marker).first.wait_for(timeout=7000)
+   assert not check.locator('main a[href="/login"]').count()
+   assert check.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),path
+   print(path,'signed-in menu passed')
+  check.close()
   directory=paid.new_page()
   directory.set_default_timeout(12000)
   assert directory.goto(url+"/",wait_until="networkidle").ok

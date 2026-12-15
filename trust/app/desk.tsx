@@ -1,4 +1,5 @@
 "use client";
+import {useSession} from "next-auth/react"
 import PlanPanel from "./PlanPanel"
 import {organisations} from "../lib/arrival-sandbox"
 import SocialLink from "./social-link";
@@ -66,6 +67,17 @@ function save(x: any, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 export default function Desk({ page: p }: { page: string }) {
+  const {status,data}=useSession()
+  if(status==="loading")return <main role="status">Checking account…</main>
+  if(status!=="authenticated")return <div className="desk"><div className="wrap workspace" style={{display:"block"}}><main>
+    <div className="eyebrow">PRIVATE PILOT</div>
+    <h2>{p==="evidence"?"Kinseso Cloud Vault":labels[pages.indexOf(p)]||"Private workspace"}</h2>
+    <p>Sign in to open your private workspace.</p>
+    <a className="btn" href="/login">Sign in</a>
+  </main></div></div>
+  return <MemberView key={p+":"+(data.user?.email||"member")} page={p}/>
+}
+function MemberView({ page: p }: { page: string }) {
   const [d, set] = useState<any>(),
     [msg, say] = useState(""),
     [src, play] = useState(""),

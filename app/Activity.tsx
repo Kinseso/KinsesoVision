@@ -1,6 +1,14 @@
 "use client"
+import {useSession} from "next-auth/react"
 import {useEffect,useState} from "react"
 export default function Activity(){
+  const {status,data}=useSession()
+  if(status==="loading")return <main role="status">Checking account…</main>
+  if(status!=="authenticated")return <main className="suite"><h1>My activity</h1>
+    <a href="/login">Sign in to see your activity</a></main>
+  return <MemberView key={data.user?.email||"member"} />
+}
+function MemberView(){
  const [attempt,retry]=useState(0)
  const links:Record<string,string>={"Published posts":"/trust/creators",Followers:"/profile","Saved posts":"/trust/creators?view=saved",Friends:"/trust/creators?view=friends","Submitted test orders":"/orders","Recorded alerts":"/trust/app/settings",Devices:"/trust/app/devices"}
  const [metrics,set]=useState<[string,number][]>([]),[note,say]=useState("Checking account…")

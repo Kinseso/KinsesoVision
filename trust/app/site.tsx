@@ -129,7 +129,7 @@ export async function api(
 function Logo() {
   return (
     <a className="logo" href="/">
-      <img src="/favicon.ico" width="36" alt="" />
+      <CloudCheck size={32} aria-hidden="true" />
       <span>
         Kinseso <b>TrustCloud</b>
       </span>
