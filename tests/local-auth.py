@@ -14,6 +14,9 @@ prisma("push","--skip-generate")
 for migration in ["configuration","creative-storage","studio","care"]:
  prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
 prisma("execute","--schema","prisma/schema.prisma","--file","tests/acceptance-fixture.sql")
+if os.environ.get("BILLING_ONLY")=="yes":
+ subprocess.run(["node","tests/local-billing.cjs"],env=env,check=True)
+ raise SystemExit(0)
 uid=secrets.token_hex(12)
 ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
 agencies=[dict(name="Agency "+name.title(),areas=["SW"],ref=hmac.new(env["TRUST_PREVIEW_SECRET"].encode(),("support:user:agency"+name+uid).encode(),hashlib.sha256).hexdigest()[:32]) for name in ["one","two","three"]]
@@ -38,7 +41,7 @@ try:
  time.sleep(3)
  with sync_playwright() as p:
   calls=os.environ.get("CALLS_ONLY")=="yes"
-  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls else []
+  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls or os.environ.get("CAMERA_ONLY")=="yes" else []
   b=p.chromium.launch(executable_path='/usr/bin/chromium',args=flags)
   def login(who):
    ctx=b.new_context(viewport={'width':390,'height':844})
@@ -121,6 +124,13 @@ try:
     verify_plan(2 if i==0 else 3)
     page.locator("#recording").get_by_text(("22%" if i==0 else "15%")+" headroom",exact=False).wait_for()
    print("Plan comparison, account limits, admin confirmation and rollback passed")
+   b.close()
+   raise SystemExit(0)
+  if os.environ.get("CAMERA_ONLY")=="yes":
+   from continuous_camera import check_continuous
+   paid=login("paid")
+   assert post(paid,"devices",{"label":"Synthetic camera"}).ok
+   check_continuous(paid,login("free"),url)
    b.close()
    raise SystemExit(0)
   if os.environ.get("QUEUE_ONLY")=="yes":

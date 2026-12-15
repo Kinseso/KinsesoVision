@@ -134,3 +134,7 @@ Development 25206ec (dpl_6di8Fq1mSdDrKWjCd7VP4Ysmv1re) and production d0a84ab (d
 | Founder and recovery pilot | 00d3177 | 075f829 | dpl_EvW3NuNF58BuAdV6XFukpKp8ZL4a | rollback/pre-founder-pilot-70863c9 |
 
 Restoring the previous release should leave the support conversation history untouched. Confirm the served revision after rollback and recheck staff access. The pilot has no access to customer recordings. Use only disposable databases for review submissions during QA.
+
+## Beta 34 • 15 December 2026
+
+[Public notes](https://www.kinsesogroups.co.uk/releases). Development 8482246, production 3eb0aa7 (dpl_DPEiLbQwH7asWpM7vTvQYYvNMxaz), rollback/pre-feedback-075f829. Private aggregate feedback and public invitation link only. No schema change. Preserve the support history on rollback. See [tracker](MASTER-TRACKER.md) for verified scope and operational gaps.
