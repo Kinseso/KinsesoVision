@@ -35,6 +35,7 @@ def check_queue(ctx,url):
         assert page.get_by_role("button",name="Retry uploads").is_disabled()
         with page.expect_download() as group:
             page.get_by_role("button",name="Save group 1 of 1").click()
+        page.get_by_text(hashlib.sha256(group.value.path().read_bytes()).hexdigest(),exact=True).wait_for()
         with zipfile.ZipFile(group.value.path()) as archive:
             rows=json.loads(archive.read("manifest.json"))
             assert rows["status"]=="unverified-local-copy"

@@ -1,0 +1,70 @@
+"use client"
+import {useState,useRef} from "react"
+import {inspectCopy} from "../../trust/lib/check-copy"
+
+type Report=Awaited<ReturnType<typeof inspectCopy>>
+const button="min-h-11 rounded-xl bg-teal-300 text-slate-950 px-4 py-2 font-semibold disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+
+export default function Check(){
+ const [expected,edit]=useState("")
+ const [report,set]=useState<Report>()
+ const [error,warn]=useState("")
+ const [loading,busy]=useState(false)
+ const version=useRef(0)
+ const wanted=expected.trim().toLowerCase()
+ const valid=!wanted||/^[a-f0-9]{64}$/.test(wanted)
+ const mismatch=report&&wanted&&wanted!==report.sha256
+ async function read(file?:File){
+  const id=++version.current
+  set(undefined);warn("");busy(Boolean(file))
+  if(!file)return
+  try{
+   const result=await inspectCopy(file)
+   if(version.current===id)set(result)
+  }catch{
+   if(version.current===id)warn("Check failed. Choose an original, unchanged Kinseso recording ZIP. If possible, save another copy from the queue. Keep your existing files.")
+  }finally{if(version.current===id)busy(false)}
+ }
+ function save(data:Report){
+  const text=JSON.stringify({scope:"Local integrity only. Origin and cloud upload unverified.",checkedUTC:new Date().toISOString(),
+   comparison:wanted?"matched separately supplied fingerprint":"no comparison supplied",...data},null,2)
+  const a=document.createElement("a")
+  a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}))
+  a.download="local-recording-check.json";a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }
+ return <main className="mx-auto max-w-3xl px-4 py-10 pb-32 text-slate-100 space-y-5">
+  <p className="font-semibold text-teal-300">TRUSTCLOUD · LOCAL CHECK</p>
+  <h1 className="text-3xl font-bold">Check a recording backup</h1>
+  <p>Choose the original ZIP from Recover pending clips. This page checks the recording bytes on your device without uploading them. It works offline once loaded.</p>
+  <section className="rounded-2xl bg-slate-900 p-5 space-y-4 border border-slate-600">
+   <label className="block">Saved ZIP fingerprint (optional)
+    <input type="text" autoComplete="off" spellCheck={false} value={expected} aria-invalid={!valid}
+     className="mt-2 block w-full min-w-0 rounded-lg border border-slate-500 bg-slate-950 p-3 font-mono text-sm"
+     placeholder="64 hexadecimal characters" onChange={e=>edit(e.target.value)}/>
+   </label>
+   {!valid&&<p role="alert">Enter 64 SHA-256 hexadecimal characters or leave the field empty.</p>}
+   <label className="block">Single or grouped recording ZIP
+    <input type="file" accept=".zip,application/zip" disabled={loading} className="mt-2 block w-full min-w-0 text-sm file:rounded-lg file:bg-slate-700 file:px-3 file:py-3 file:text-white"
+     onChange={e=>{void read(e.target.files?.[0]);e.target.value=""}}/>
+   </label>
+   <p className="text-sm text-slate-300">Up to 40 clips and 16 MB of recording data. Repacked or edited archives are unsupported.</p>
+   <div role="status" aria-live="polite">
+    {loading?"Checking clip hashes and ZIP structure…":error||(!report?"":!valid?"Fix the fingerprint to finish.":mismatch?"Fingerprint mismatch. Keep both copies and investigate before relying on this file.":wanted?"ZIP fingerprint and all clip checksums match.":"All clip checksums match the included manifest. No separate fingerprint supplied.")}
+   </div>
+   {report&&<div className="space-y-3">
+    <strong>{report.clips.length} {report.clips.length===1?"clip":"clips"} · {report.bytes.toLocaleString()} bytes</strong>
+    <p>Calculated ZIP SHA-256</p><code className="block break-all text-sm text-teal-200">{report.sha256}</code>
+    <details><summary className="cursor-pointer py-2">Capture times and clip checksums</summary>
+     <ol>{report.clips.map((clip,i)=><li className="border-t border-slate-600 py-3" key={clip.file}>
+      {i+1}. <time dateTime={clip.captureUTC}>{clip.captureUTC}</time> · {clip.bytes.toLocaleString()} bytes
+      <code className="block break-all text-sm">{clip.sha256}</code></li>)}</ol>
+    </details>
+    <button className={button} disabled={!valid||Boolean(mismatch)} onClick={()=>save(report)}>Download check report</button>
+   </div>}
+   <button className="min-h-11 underline" onClick={()=>{edit("");void read()}}>Clear check</button>
+  </section>
+  <p>A matching manifest cannot prove who recorded the clips, when they were recorded or whether they reached the cloud. Compare against a fingerprint kept separately. Keep the queue until upload is confirmed.</p>
+  <a className="inline-block underline text-teal-200" href="/trust/app/live">Return to recording</a>
+ </main>
+}

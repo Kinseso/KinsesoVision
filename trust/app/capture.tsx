@@ -522,6 +522,7 @@ export default function Capture({
         )}
       </div>
       {pending>0&&<Pending items={[...queue.current]}/>}
+      <a className="link" href="/recording-check" target="_blank" rel="noreferrer">Check a saved ZIP (new tab)</a>
       <a className="link" href="/trust/app/evidence">
         Open Kinseso Cloud Vault
       </a>
