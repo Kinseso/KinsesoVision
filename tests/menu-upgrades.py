@@ -1,5 +1,5 @@
 """Exercises public planning tools with synthetic inputs and no server writes."""
-import os, secrets, subprocess, sys, time
+import csv, os, secrets, subprocess, sys, time
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright
 
@@ -44,6 +44,47 @@ try:
         def download(name):
             with page.expect_download() as d:button(name).click()
             return d.value.path().read_text(encoding="utf-8-sig")
+        assert page.goto(origin+"/",wait_until="networkidle").ok
+        home=page.locator(".kv-dir:has(.kv-intro)")
+        box=home.get_by_role("searchbox")
+        box.fill("pilot-créative")
+        assert home.locator(".kv-grid a").count()==1
+        home.get_by_label("Service category").select_option("Explore")
+        home.get_by_role("button",name="Clear search",exact=True).click()
+        assert home.locator(".kv-grid a").count()==54
+        home.get_by_role("button",name="Pin Fashion",exact=True).press("Space")
+        shortcuts=home.locator(".kv-pinned a")
+        assert shortcuts.first.get_attribute("href")=="/fashion"
+        for name in ["Food","Salon","Beauty","Orders","Marketplace"]:
+            home.get_by_role("button",name="Pin "+name,exact=True).click()
+        assert home.get_by_role("button",name="Pin Dashboard",exact=True).is_disabled()
+        assert shortcuts.count()==6
+        check()
+        page.reload(wait_until="networkidle")
+        shortcuts.first.wait_for()
+        assert shortcuts.count()==6
+        page.locator(".kv-launch summary").click()
+        menu=page.locator(".kv-launch .kv-dir")
+        assert menu.locator(".kv-pinned a").count()==6
+        menu.get_by_role("button",name="Clear shortcuts").click()
+        assert shortcuts.count()==0
+        page.keyboard.press("Escape")
+        assert not menu.is_visible()
+        check()
+        go("/test-centre")
+        label("Fashion result").select_option("Needs work")
+        label("Food result").select_option("Passed")
+        page.reload(wait_until="networkidle")
+        main.get_by_role("combobox",name="Show results",exact=True).select_option("Needs work")
+        assert main.locator("article").count()==1
+        rows=list(csv.reader(download("Download visible checks (1)").splitlines()))
+        assert len(rows)==2 and rows[1][:4]==["Explore","Fashion","/fashion","Needs work"]
+        button("Hide passed tests").click()
+        assert main.locator("article").count()==53
+        button("Reset results").click()
+        assert main.locator("article").count()==54
+        check()
+        print(width,"directory, category, shortcut persistence and filtered checks passed")
         go("/health")
         for activity,hours,energy in [("Walk","8","High"),("Cycle","6","Moderate")]:
             label("Activity (required)").fill(activity)

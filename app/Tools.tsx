@@ -1,6 +1,6 @@
 "use client"
 import {useState} from "react"
-import {groups,aliases} from "./Directory"
+import {groups,aliases,matchesSearch} from "./Directory"
 import {articles} from "./articles"
 export function Search(){
  const [term,edit]=useState(""),[mode,select]=useState("Web"),[exact,toggle]=useState(false)
@@ -11,7 +11,7 @@ export function Search(){
  .filter(x=>{
   if(!q||scope==="Apps"&&x.body||scope==="Articles"&&!x.body)return false
   const haystack=[x.title,x.topic,x.body,x.url,aliases[x.url]].join(" ").toLowerCase()
-  return exact?haystack.includes(q):q.split(/\s+/).every(w=>haystack.includes(w))
+  return exact?haystack.includes(q):matchesSearch(haystack,q)
  })
  return <main className="suite"><small>KINSESO　/　SEARCH</small><h1>Search apps, articles and the web</h1>
  <article>

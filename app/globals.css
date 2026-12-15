@@ -152,3 +152,16 @@ html{scroll-padding-top:100px}
 .kv-skip:focus{transform:none}
 .kv-dir :focus-visible,.kv-top :focus-visible{outline:3px solid #99f6e4;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.kv-dir *,.kv-top *{transition:none!important;animation:none!important}}
+
+.kv-dir .kv-filter,.kv-dir .kv-pinned>div,.kv-dir .kv-pinned nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.kv-filter{margin:12px 0 2px}
+.kv-filter select,.kv-pinned a{color:#d9fbff;background:#103148;border:1px solid #34607b;border-radius:12px;padding:9px 12px;min-height:44px;max-width:100%}
+.kv-pinned{margin-bottom:16px}
+.kv-pinned>div{justify-content:space-between}
+.kv-pinned a:hover{border-color:#71e4d5}
+.kv-grid .kv-service{display:flex;align-items:center;border-top:1px solid #294052}
+.kv-service a{flex:1;min-width:0;border:0;overflow-wrap:anywhere}
+.kv-service button{display:grid;place-items:center;width:44px;flex:none;color:#9eb6ce;border-radius:10px}
+.kv-service button[aria-pressed=true]{color:#ffcf70;background:#423823}
+.kv-service button:disabled{opacity:.45}
+.kv-service button:enabled:hover{background:#235260}

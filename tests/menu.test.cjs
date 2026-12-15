@@ -34,3 +34,15 @@ test("Sign-in return destinations must belong to the directory",()=>{
 test("Legacy names remain searchable",()=>{
  for(const [name,path] of [["community chat","/trust/creators?view=friends"],["creator tools","/trust/creators?view=design"],["barber","/salon"],["reports","/report"],["discover","/blog"]])assert.ok(directory.aliases[path].includes(name))
 })
+
+test("tab shortcuts allow six unique directory routes only",()=>{
+ const bad=["//bad","/login","javascript:void(0)","/api/v1/control",{},null,"/profile?secret=1"]
+ for(const value of [null,"/crypto",bad,{}])assert.deepEqual(directory.cleanPins(value),[])
+ assert.deepEqual(directory.cleanPins([...bad,paths[0],...paths]),paths.slice(0,6))
+ assert.deepEqual(directory.cleanPins(["/trust/creators?view=friends"]),["/trust/creators?view=friends"])
+})
+test("directory search handles accents, hyphens and reordered words",()=>{
+ for(const value of ["Créative Pilot","pilot-creative","PILOT   creative"])assert.ok(directory.matchesSearch("AI Creative Pilot",value))
+ assert.ok(directory.matchesSearch("Beauty"," "))
+ for(const value of ["***","creative music"])assert.equal(directory.matchesSearch("AI Creative Pilot",value),false)
+})

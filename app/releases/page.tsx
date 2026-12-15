@@ -5,6 +5,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Keep favourite services close</h2>
+   <p>Star up to six shortcuts in this tab, filter by category and search across apps. In the Test Centre, filter your manual checks by result and download the visible rows as a spreadsheet-friendly CSV.</p>
+   <div className="flex flex-wrap gap-4 text-teal-200 underline"><a href="/">Explore services</a><a href="/test-centre">Review checks</a></div>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Take a shopping plan with you</h2>
    <p>Save your selections to a file and reopen it on another visit. Check current sample prices, compare fictional network fees against your budget or review BTC and ETH equivalents on submitted trial orders. No funds move.</p>
    <a className="text-teal-200 underline" href="/marketplace">Plan a basket</a>
