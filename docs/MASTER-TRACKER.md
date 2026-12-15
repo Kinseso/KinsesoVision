@@ -2,6 +2,10 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Operator selection • 15 December 2026
+
+The owner selected K&B GROUPS LTD ([Companies House 17325555](https://find-and-update.company-information.service.gov.uk/company/17325555)) for the proposed development agreement and recognition pilot. The register showed an active private limited company incorporated on 7 July 2026. The four updated unsigned working drafts are held outside the repository. Use this selection in place of previous open operator questions. The generic templates remain unfilled. Check signatory authority, external counterparty and permitted activities before execution. No changes to merchant onboarding, customer contracts, authorisation for issuance or public trading.
+
 ## Beta 25 • 15 December 2026
 
 - P0 token safety • [Production 02d28f4](https://github.com/Kinseso/KinsesoVision/actions/runs/49494335732) and [deployment](https://kinseso-vision-x1xu5p6k2-kingsley-iziegbe-agbeso-s-projects.vercel.app) released [incident guidance](https://www.kinsesogroups.co.uk/kinseso-token#offer-help) and [public JSON status](https://www.kinsesogroups.co.uk/api/v1/token-status). 194 tests and optimized build passed. Verified canonical revision, status 200, private control 403 and 54 public destinations. Live Chromium at 320, 390 and 1366 pixels verified four guidance choices, reset, no public address or market, payment hold and multilingual transcript export. Status is a first-party disclosure. It does not search external networks or certify third-party tokens.
