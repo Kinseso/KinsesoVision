@@ -79,7 +79,7 @@ try:
   page.on('pageerror',lambda e:errors.append(type(e).__name__))
   assert page.goto(url+"/academy",wait_until="networkidle").ok
   page.get_by_role("button",name="A drive",exact=True).click()
-  page.get_by_text("1 / 9 passed",exact=True).wait_for()
+  page.get_by_text("1 / 12 passed",exact=True).wait_for()
   assert page.goto(url+"/business-analysis",wait_until="networkidle").ok
   page.get_by_label("Edit CSV").fill("Period,Units\n1,2\n2,4\n3,6\n4,8\n5,10\n6,12")
   page.get_by_text("Scenario · 14",exact=True).wait_for()

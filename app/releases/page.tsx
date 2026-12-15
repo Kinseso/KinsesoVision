@@ -7,6 +7,12 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Browse the founder archive</h2>
+   <p><a className="underline" href="/academy">Kinseso Academy</a> now has 12 lessons in English and French. Try conversion rates, forecast errors and classifier performance in the new data labs. Finish all 12 challenges and quizzes to download a personalised self-study certificate.</p>
+   <p>Read four certificates, download a ZIP with file checksums and browse a descriptive index of the award photographs.</p>
+   <a className="underline text-teal-200" href="/founder-archive">Open the archive</a>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Meet the founder</h2>
    <p>Explore Kingsley Agbeso’s professional recognition and read five articles covering his work in AI, leadership and community service.</p>
    <a className="underline text-teal-200" href="/trust/about#press">Read the coverage</a>
@@ -15,7 +21,7 @@ export default function Releases(){
    <h2 className="text-2xl font-bold">Learn and test a forecast</h2>
    <p>Watch the narrated homepage tour and three Academy videos with English and French captions. Meet <a className="underline" href="/trust/about#founder">the founder</a>.</p>
    <p>Explore nine beginner lessons in English and French, train a tiny fruit classifier and check your understanding. Compare a linear trend with a simple baseline using a sample or your own aggregated figures.</p>
-   <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/academy">Kinses Academy</a><a href="/business-analysis">Business Analysis</a></div>
+   <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/academy">Kinseso Academy</a><a href="/business-analysis">Business Analysis</a></div>
   </article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Check your saved recording ZIP</h2>

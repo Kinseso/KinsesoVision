@@ -62,7 +62,7 @@ export default function Analysis(){
    <ChartNoAxesCombined className="text-teal-200" size={42}/>
    <h1 className="text-4xl font-bold">Business Analysis</h1>
    <p>Explore a sales or operations trend, compare two forecasting methods and test a scenario. All calculations run on this device. Use fictional or aggregated figures without personal details.</p>
-   <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/analytics">Group a CSV by category</a><a href="/academy">Learn at Kinses Academy</a></div>
+   <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/analytics">Group a CSV by category</a><a href="/academy">Learn at Kinseso Academy</a></div>
   </header>
   <div className="grid lg:grid-cols-[20rem_1fr] items-start gap-5">
    <section className={panel}>
