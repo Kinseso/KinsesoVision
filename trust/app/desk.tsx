@@ -108,7 +108,7 @@ function MemberView({ page: p }: { page: string }) {
           dashboard: ["notifications"],
           billing: ["billing/plans"],
           "arrival-id": ["arrival-id/profile"],
-          gateway: ["gateway/tasks", "gateway/referrals"],
+          gateway: ["gateway/tasks", "gateway/referrals", "arrival-id/profile"],
         } as any
       )[p] || []),
     ];
@@ -118,8 +118,8 @@ function MemberView({ page: p }: { page: string }) {
         out[path.split("/").pop()] = await api(path);
       }),
     );
-    if (out.profile || p === "gateway")
-      out.consents = await api("arrival-id/consents").catch(() => []);
+    if (out.profile) out.consents = await api("arrival-id/consents");
+    else if (p === "gateway") out.consents = [];
     set(out);
   }
   async function run(fn: () => Promise<any>, message = "Saved") {

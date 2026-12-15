@@ -192,6 +192,14 @@ try:
   directory.close()
   print("Signed-in shortcuts and manual checks isolated from guest state.")
   # Use only synthetic accounts in the disposable cluster.
+  gateway=paid.new_page()
+  consent_status=[]
+  def collect_consent(response):
+   if response.url==url+'/api/v1/arrival-id/consents':consent_status.append(response.status)
+  gateway.on('response',collect_consent)
+  assert gateway.goto(url+'/trust/app/gateway',wait_until='networkidle').ok
+  gateway.get_by_text('Referral sandbox',exact=True).wait_for(timeout=7000)
+  assert consent_status==[]
   assert get(paid,'arrival-id/profile').ok
   def put_profile(data):
    return paid.request.put(url+'/api/v1/arrival-id/profile',headers={'origin':url},data=data)
@@ -199,6 +207,10 @@ try:
   assert put_profile({'name':'Sample'}).ok
   grant=post(paid,'arrival-id/consents',{'recipient':'Demo airline','attributes':['alias'],'hours':1}).json()['data']
   request={'consent':grant['id'],'recipient':'Demo airline'}
+  gateway.reload(wait_until='networkidle')
+  gateway.get_by_text('Simulate referral to Demo airline',exact=True).wait_for(timeout=7000)
+  assert consent_status==[200]
+  gateway.close()
   assert post(paid,'gateway/partner-preview',request).json()['data']['transmission']=='none'
   assert post(free,'gateway/partner-preview',request).status in (403,404)
   assert paid.request.delete(url+'/api/v1/arrival-id/consents/'+grant['id'],headers={'origin':url}).ok
