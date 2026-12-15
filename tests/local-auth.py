@@ -54,6 +54,61 @@ try:
   assert get(free,'configuration').status==403
   assert post(free,'devices',{'label':'one'}).status==409
   assert get(free,'creators').status==200
+  assert post(free,'creators/profile',{'name':'Example'+uid[:8]}).ok
+  for width in (390,1366):
+   social=free.new_page()
+   social.set_viewport_size({"width":width,"height":844})
+   social.set_default_timeout(9500)
+   social.clock.install()
+   writes=[]
+   def inspect_request(r):
+    if r.method=="GET":return
+    if r.method=="POST" and r.url==url+"/api/v1/creators/calls" and r.post_data_json=={"action":"list"}:return
+    writes.append((r.method,r.url.split("?")[0].split("/")[-1]))
+   social.on("request",inspect_request)
+   def feed():
+    assert social.goto(url+'/trust/creators',wait_until='networkidle').ok
+    social.locator('#social-saved').wait_for()
+    social.locator('#social-saved').scroll_into_view_if_needed()
+   def browse():
+    social.get_by_role('button',name='Latest',exact=True).click()
+    social.clock.run_for(24000)
+    assert not tip.count()
+    social.keyboard.press('Shift')
+    social.clock.run_for(24000)
+    social.wait_for_timeout(350)
+   tip=social.get_by_role('complementary',name='Creative Pilot tip')
+   feed()
+   # Reset synthetic browser preferences only, never hosted customer data.
+   social.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('kv.social.pilot.')).forEach(k=>localStorage.removeItem(k))")
+   feed()
+   social.get_by_label('Post caption').fill("Synthetic unfinished draft")
+   browse()
+   assert not tip.count()
+   social.get_by_label('Post caption').fill("")
+   browse()
+   tip.wait_for()
+   bounds=tip.bounding_box()
+   assert bounds["x"]>=0 and bounds["x"]+bounds["width"]<=width
+   assert tip.get_by_role("link").get_attribute("href")=="/studio/local"
+   if width==390:
+    tip.get_by_role("button",name="Don’t show again").click()
+    feed()
+    social.get_by_role("button",name="Resume weekly Creative Pilot tips").wait_for()
+    browse()
+    assert not tip.count()
+    social.get_by_role("button",name="Resume weekly Creative Pilot tips").click()
+   else:
+    with free.expect_page() as editor:
+     tip.get_by_role("link").click()
+    editor.value.wait_for_url(url+"/studio/local")
+    editor.value.close()
+    social.bring_to_front()
+   feed()
+   browse()
+   assert not tip.count() and not writes,writes
+   social.close()
+   print(width,"Social invitation, draft suppression, cooldown and zero writes passed.")
   assert get(free,'evidence').status==200
   assert post(free,'settings',{'delete':True}).status==200
   print('Free user social, evidence and privacy available. Device and admin requests denied.')

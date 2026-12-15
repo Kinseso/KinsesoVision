@@ -414,3 +414,29 @@
 .trust .community .connections .row {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e0ebef}
 .trust .community .connections a {color:#09687d;text-decoration:underline;overflow-wrap:anywhere}
 .trust .community .connections label {display:block;margin-top:16px}
+
+.community .pilot-invite {
+  position: fixed;
+  z-index: 85;
+  left: max(14px,env(safe-area-inset-left));
+  bottom: max(18px,env(safe-area-inset-bottom));
+  width: min(345px,calc(100vw - 32px));
+  max-height: 58dvh;
+  overflow: auto;
+  padding: 18px 20px 6px;
+  background: linear-gradient(125deg,#091b38,#163759);
+  color: white;
+  border: 1px solid #67d9ce;
+  border-radius: 20px;
+  box-shadow: 0 14px 42px #06132745;
+}
+.community .pilot-invite strong {display:flex;align-items:center;gap:8px;color:#8df2dc;font-size:14px}
+.community .pilot-invite h3 {font-size:20px;line-height:1.25;color:white;margin:12px 0 6px}
+.community .pilot-invite p {font-size:15px;line-height:1.45;color:#dfedf7;margin:0 0 14px}
+.community .pilot-invite a {display:block;text-align:center;padding:12px;background:#86f4dc;color:#052536;border-radius:12px;font-weight:bold}
+.community .invite-choices {display:flex;justify-content:space-between;flex-wrap:wrap}
+.community .invite-choices button {min-height:44px;padding:4px;color:#ecf7ff;background:transparent;font-size:14px;text-decoration:underline}
+.community .pilot-invite :focus-visible {outline:3px solid #ffcf70;outline-offset:2px}
+@media(max-width:650px){
+  .community .pilot-invite {bottom:calc(75px + env(safe-area-inset-bottom));max-height:53dvh}
+}

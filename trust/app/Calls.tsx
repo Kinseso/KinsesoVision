@@ -99,7 +99,7 @@ export default function Calls({friends}:{friends:Friend[]}){
  }
  const people=friends.filter(f=>f.accepted)
  useEffect(()=>{if(new URLSearchParams(location.search).get("view")==="live")document.getElementById("call-panel")?.scrollIntoView()},[])
- return <section className="panel" id="call-panel" style={{scrollMarginTop:120}}>
+ return <section className="panel" id="call-panel" data-occupied={!!active||inbox.length>0} style={{scrollMarginTop:120}}>
  <h3>Calls and private broadcasts</h3>
  <p>Starting or answering uses Cloudflare for network discovery. Direct connections can reveal network addresses to invited friends. Use trusted contacts on a compatible network. Invitations expire in 90 seconds. Sessions last up to 30 minutes. No replay.</p>
  {!active&&<>

@@ -1,4 +1,5 @@
 "use client";
+import PilotInvite from "./PilotInvite";
 import Calls from "./Calls";
 import Creative from "./Creative";
 import { useState, useEffect } from "react";
@@ -496,6 +497,8 @@ export default function Community() {
                 ) : (
                   <>
                     <h3 id="social-saved">Community feed</h3>
+                    <PilotInvite key={profile.id} creator={profile.id}
+                      paused={!!(expanded||peer||sharing||open||busy||caption||link||extra||query||draft)}/>
                     <div className="row">
                       {["Latest", "For you", "Following", "My posts","Saved"].map(
                         (x) => (
