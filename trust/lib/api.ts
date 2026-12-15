@@ -373,6 +373,9 @@ export async function handle(r: Request, e: Env) {
       }
       if(post && id==="calls"){
         await q("DELETE FROM calls WHERE expires<=?",now).run()
+        await q("CREATE TABLE IF NOT EXISTS live_seats(call_id TEXT PRIMARY KEY, state TEXT NOT NULL, until_ms INTEGER NOT NULL)").run()
+        await q("DELETE FROM live_seats WHERE call_id NOT IN (SELECT id FROM calls)").run()
+        await q("UPDATE live_seats SET state='closed' WHERE state IN ('requested','approved') AND until_ms<=?",now).run()
         if(data.action==="list"){
           const rows=await q("SELECT id,host,mode FROM calls WHERE guest=? AND answer IS NULL AND expires>?",me,now).all()
           return json(rows.results)
@@ -382,8 +385,13 @@ export async function handle(r: Request, e: Env) {
           const mode=z.enum(["audio","video","broadcast"]).parse(data.mode)
           if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Choose a current friend")
           if(await q("SELECT id FROM calls WHERE host=? AND guest=?",me,peer).first())fail(409,"Invitation already open")
+          if(mode==="broadcast"){
+            const count=await q("SELECT count(*) AS n FROM calls WHERE host=? AND mode='broadcast'",me).first<Row>()
+            if(Number(count?.n)>=3)fail(409,"This private broadcast is full")
+          }
           const key=uid()
           await q("INSERT INTO calls VALUES(?,?,?,?,?,NULL,?)",key,me,peer,mode,z.string().min(1).max(9500).parse(data.offer),now+90000).run()
+          if(mode==="broadcast"&&data.allowGuest===true)await q("INSERT INTO live_seats VALUES(?,'watching',0)",key).run()
           return json({id:key})
         }
         const key=uuid.parse(data.id)
@@ -398,7 +406,25 @@ export async function handle(r: Request, e: Env) {
           await q("UPDATE calls SET answer=?,expires=? WHERE id=?",z.string().min(1).max(9500).parse(data.answer),now+1800000,key).run()
           return json(true)
         }
-        if(data.action==="check")return json({mode:c.mode,offer:c.offer,answer:c.answer})
+        const seat=c.mode==="broadcast"?await q("SELECT state FROM live_seats WHERE call_id=?",key).first<Row>():null
+        if(data.action==="check")return json({mode:c.mode,offer:c.offer,answer:c.answer,stage:seat?.state})
+        if(seat&&c.answer){
+          const guest=me===c.guest
+          const state=seat.state
+          let next=""
+          if(guest&&data.action==="request"&&state==="watching")next="requested"
+          if(!guest&&data.action==="approve"&&state==="requested"){
+            if(await q("SELECT call_id FROM live_seats JOIN calls ON calls.id=call_id WHERE host=? AND state IN ('approved','live')",me).first())fail(409,"Another guest has the floor")
+            next="approved"
+          }
+          if(guest&&data.action==="publish"&&state==="approved")next="live"
+          if(data.action==="dismiss"&&["requested","approved","live"].includes(state))next="closed"
+          if(next){
+            const updated=await q("UPDATE live_seats SET state=?,until_ms=? WHERE call_id=? AND state=?",next,now+90000,key,state).run()
+            if(!updated.meta.changes)fail(409,"Guest status changed")
+            return json({stage:next})
+          }
+        }
         fail(409,"Call action unavailable")
       }
       if(post && id==="bookmark"){
