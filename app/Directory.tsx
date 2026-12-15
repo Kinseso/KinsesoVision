@@ -10,7 +10,7 @@ export const groups = [
   ["Money & campaigns",Wallet,[
     ["Crypto terminal","/crypto"],["Kinseso Token • concept","/kinseso-token"],["Payments & billing","/payments"],["My earnings","/trust/creators?view=earnings"],["Advertise","/trust/creators?view=advertise"],["Orders","/orders"],["Pricing","/trust/pricing"],["Subscription plans","/pricing"]]],
   ["Explore",Compass,[
-    ["Health • wellbeing journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
+    ["Health • care requests & journal","/health"],["Food","/food"],["Beauty","/beauty"],["Salon","/salon"],["Fashion","/fashion"],["Browser • web search","/browser"],["Map • route planner","/map"]]],
   ["Business & AI",Briefcase,[
     ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Business analytics","/analytics"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
   ["About Kinseso",Info,[
@@ -24,7 +24,7 @@ export const aliases:Record<string,string>={
  "/trust/app/arrival-id":"arrival checklist identity",
  "/trust/app/gateway":"partner referrals",
  "/trust/creators?view=saved":"bookmarks favourites",
- "/health":"health hub journal activity sleep energy wellbeing observation diary",
+ "/health":"health hub care agency quotes carer live-in home visits support family respite nursing overnight wellbeing journal activity sleep energy wellbeing observation diary",
  "/roadmap":"project planner milestones blocked progress owner tasks",
  "/food":"meal planner budget menu dining",
  "/beauty":"consultation styling budget",

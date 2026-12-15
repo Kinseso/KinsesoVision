@@ -1,6 +1,7 @@
 "use client"
 import {useRef,useState} from "react"
 import {directions,downloadCSV,modes,summary,type Entry} from "./lib/planning"
+import Care from "./health-care/Care"
 import styles from "./Planner.module.css"
 
 function Routes(){
@@ -81,7 +82,8 @@ function Worksheet({kind}:{kind:keyof typeof labels}){
   clearFilters();write(empty());first.current?.focus()
  }
  return <main className="suite">
-  <small>PRIVATE WORKSHEET</small><h1>{health?"Wellbeing journal":"Project roadmap"}</h1>
+  {health&&<Care/>}
+  <small id="journal">PRIVATE WORKSHEET</small>{health?<h2>Wellbeing journal</h2>:<h1>Project roadmap</h1>}
   <p>{health?"Use fictional entries only. Sleep is averaged per entry. This journal provides no medical assessment or monitoring.":"Track milestones, owners and next actions. No endorsement assessment."}</p>
   <p>Entries stay in this tab until you leave or clear them. Exported files contain the visible entries in plain text.</p>
   <div className={styles.panel}>

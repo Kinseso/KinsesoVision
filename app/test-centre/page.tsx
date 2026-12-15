@@ -39,7 +39,7 @@ const instructions:Record<string,string>={
  "/map":"Use public landmarks. Add two stops, reverse the route and download the itinerary.",
  "/stats":"Compare totals with your own posts, friends and orders.",
  "/ai":"Review motion suggestions. Automated accident detection is unavailable.",
- "/health":"Add two fictional entries, edit sleep, filter by energy and clear the journal.",
+ "/health":"Plan two weeks of sample home visits and compare agency prices. Test encrypted file recovery, then add and clear a sample journal entry.",
  "/report":"Filter cases by status, search by title and check the printed list matches.",
  "/food":"Choose a meal preference. Compare prices, then clear the comparison.",
  "/salon":"Choose a preferred UK time. Check the time on the sample basket line.",
