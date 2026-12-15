@@ -1,4 +1,5 @@
 "use client"
+import {useSession} from "next-auth/react"
 import {useEffect,useRef,useState,type FormEvent} from "react"
 type Job={reason?:string;history?:{state:string;time:number;total?:number}[];id:string;mine:boolean;state:string;kind:string;zone:string;limit:number;fee:number;total:number;from:string;to:string;items:string;name:string;paid:string;pin:string;invite:string;rev:number;created:number}
 type Board={staff?:{name:string;area:string};approved:boolean;pool:Job[];jobs:Job[];stripe:boolean;account:string}
@@ -18,6 +19,16 @@ function Zone({area=""}:{area?:string}){
  return <label>Local postcode district<input required name="zone" defaultValue={area} placeholder="BD7" pattern="[a-zA-Z]{1,2}[0-9][a-zA-Z0-9]?" maxLength={4}/></label>
 }
 export default function Logistics(){
+  const {status,data}=useSession()
+ return <main className="suite"><small>LOCAL LOGISTICS　/　BETA</small><h1>Shopping Call</h1>
+ <p>Ask a local shopper to buy and deliver your list, or request collection of an item. Test accounts only. Use fictional locations and goods. No real purchases or dispatch.</p>
+ <section aria-label="How Shopping Call works" className="grid gap-3 sm:grid-cols-3">
+  {[["1 · Request","Choose shopping or pickup and enter a sample postcode district."],["2 · Review","Check the delivery fee and total. Ask for a new shopping quote before approval."],["3 · Handover","Track progress under My requests. Only give the code at delivery."]].map(([title,body])=><article key={title}><strong>{title}</strong><p>{body}</p></article>)}
+ </section>
+ {status==="loading"?<output>Checking account…</output>:status==="authenticated"?<MemberView key={data.user?.email||"member"} />:<a href="/login">Sign in to continue</a>}
+ <div className="bar"><a href="/map">Route planner</a><a href="/marketplace">Marketplace</a><a href="/orders">Shop orders</a></div></main>
+}
+function MemberView(){
  const [tab,open]=useState("Shopping"),[board,set]=useState<Board>(),[note,say]=useState("Checking account…"),[busy,lock]=useState(false)
  const waiting=useRef(false),token=useRef(""),seq=useRef(0)
  async function refresh(){
@@ -76,11 +87,7 @@ export default function Logistics(){
   <button type="button" onClick={()=>window.dispatchEvent(new CustomEvent("kinseso:request-help",{detail:j.id.slice(0,8)}))}>Get help with this request</button>
   </article>
  }
- return <main className="suite"><small>LOCAL LOGISTICS　/　BETA</small><h1>Shopping Call</h1>
- <p>Ask a local shopper to buy and deliver your list, or request collection of an item. Test accounts only. Use fictional locations and goods. No real purchases or dispatch.</p>
- <section aria-label="How Shopping Call works" className="grid gap-3 sm:grid-cols-3">
-  {[["1 · Request","Choose shopping or pickup and enter a sample postcode district."],["2 · Review","Check the delivery fee and total. Ask for a new shopping quote before approval."],["3 · Handover","Track progress under My requests. Only give the code at delivery."]].map(([title,body])=><article key={title}><strong>{title}</strong><p>{body}</p></article>)}
- </section>
+ return <>
  <output role="status">{note}</output>
  {!board&&<div className="bar"><a href="/login">Sign in</a><button onClick={()=>void refresh()}>Retry</button></div>}
  {board&&<fieldset disabled={busy} style={{minWidth:0}}><div className="bar">{["Shopping","Pickup","My requests","Courier desk"].map(x=><button key={x} aria-pressed={tab===x} onClick={()=>{open(x);say("")}}>{x}</button>)}<button onClick={()=>void refresh()}>Refresh</button></div>
@@ -104,5 +111,5 @@ export default function Logistics(){
  {board.approved&&<><h2>Open calls in {board.staff?.area}</h2>{!board.pool.length&&<p>No open calls nearby.</p>}{board.pool.map(j=><article key={j.id}>{j.kind} · {j.zone} · delivery {gb(j.fee)} <button onClick={()=>void run("accept",{id:j.id})}>Accept call</button></article>)}</>}
  <h2>My deliveries</h2>{board.jobs.filter(j=>!j.mine).map(card)}</>}
  </fieldset>}
- <div className="bar"><a href="/map">Route planner</a><a href="/marketplace">Marketplace</a><a href="/orders">Shop orders</a></div></main>
+</>
 }
