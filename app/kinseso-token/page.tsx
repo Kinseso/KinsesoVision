@@ -42,6 +42,19 @@ export default function Token(){
  return <main className="suite">
   <span className={styles.badge}>Concept only · No cash value</span>
   <h1>Kinseso Token</h1>
+  <section aria-labelledby="token-status">
+   <h2 id="token-status">No public sale or trading</h2>
+   <dl className={styles.grid}>
+    <div><dt>Official contract</dt><dd>None issued</dd></div>
+    <div><dt>Exchange listings</dt><dd>None</dd></div>
+    <div><dt>Transfers and withdrawals</dt><dd>Unavailable</dd></div>
+   </dl>
+   <details>
+    <summary className="cursor-pointer py-2">Received an offer to buy Kinseso Token?</summary>
+    <p>We have no authorised presale, airdrop or wallet connection. Anyone offering a Kinseso Token contract address or asking for a listing fee to unlock your points is misrepresenting this demo.</p>
+    <p>Do not sign a wallet request or share a recovery phrase. If you already sent money, contact your payment provider immediately and keep the transaction reference and messages.</p>
+   </details>
+  </section>
   <div className={styles.split}>
    <figure className={styles.plate}><Emblem active={used}/><figcaption>{used?"Gold edition unlocked":"Teal edition"} · sample loyalty badge</figcaption></figure>
    <div>

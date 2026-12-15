@@ -7,6 +7,12 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Review captions before export</h2>
+   <p>Check scene timings and missing text, jump to the scene you want to edit and download an approved transcript. The transcript uses your written captions or script.</p>
+   <a href="/studio/local" className="underline text-teal-200">Review a storyboard</a>
+   <p>Seen a token offer? <a href="/kinseso-token#token-status" className="underline text-teal-200">Check the demo status and safety guidance</a> before responding.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Storyboards, clip recovery and quote tools</h2>
    <p>Turn a script into timed scenes locally. Save a pending recording with its checksum, or check a care quote against your budget. Interrupted calls now show a recovery notice.</p>
    <p>Insurance comparisons export to CSV. ArrivalID examples contain fictional data only. Neither service sends anything to a partner.</p>

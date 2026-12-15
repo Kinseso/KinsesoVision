@@ -13,7 +13,7 @@ export function integrationChecks(env:Record<string,string|undefined>){
   ["Agency quotes",care?"Sandbox settings present":"Private file exchange only","Use two fictional quotes. Check agency isolation and withdrawal before onboarding providers.","/health"],
   ["ArrivalID","Synthetic data only","Review the example fields with a contracted partner. No identity or travel decisions.","/arrival-partners"],
   ["Insurance","Manual comparisons only","Verify a worksheet against insurer documents. No quote engine or policy binding.","/insurance"],
-  ["Stripe subscriptions",stripe?live?"Live settings present":"Test settings present":"Configuration incomplete or outside scope","Verify webhook delivery, access and account restrictions separately. This check does not enable checkout.","/pricing"],
+  ["Stripe subscriptions",stripe?live?"Live settings present":"Test settings present":"Configuration incomplete or outside scope","Live checkout locked. Confirm payouts, signed webhooks and entitlement checks before a reviewed release.","/pricing"],
   ["AI Creative Pilot",has("OPENAI_API_KEY")?"OpenAI credential present":"OpenAI credential missing","Check model access, budgets and usage reconciliation before enabling chargeable requests.","/studio/local"]
  ] as const
 }

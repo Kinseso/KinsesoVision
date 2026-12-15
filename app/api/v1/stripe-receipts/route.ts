@@ -1,7 +1,7 @@
 import {billing,receipt} from "@/app/payments/receipts"
 import {prisma} from "@/lib/prisma"
 export async function POST(req:Request){
- if(!billing(process.env).checkout)return new Response(null,{status:503})
+ if(!billing(process.env).receiptsConfigured)return new Response(null,{status:503})
  if(Number(req.headers.get("content-length"))>512000)return new Response(null,{status:413})
  let payment
  try{
