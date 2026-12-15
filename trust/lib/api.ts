@@ -361,6 +361,23 @@ export async function handle(r: Request, e: Env) {
         fail(403, "Join the creator community first");
       }
       const me = actor!.id;
+      if (id === "recognition") {
+        if (!get || a) fail(405, "Read-only summary");
+        const periods = url.searchParams.getAll("days");
+        if (periods.length > 1 || (periods.length && !["7","30","90"].includes(periods[0])))
+          fail(400, "Choose 7, 30 or 90 days");
+        const days = Number(periods[0] ?? 30);
+        // Current marks only. Never accept a recipient, point count or timestamp from a client.
+        const counts = await q(
+          `SELECT count(*) AS replies, count(DISTINCT p.id) AS posts,
+           count(DISTINCT p.creator) AS authors
+           FROM helpful_replies h JOIN comments m ON h.reply=m.id
+           JOIN posts p ON p.id=m.post JOIN creators c ON c.id=p.creator
+           WHERE m.creator=? AND p.creator<>m.creator AND h.marked>? AND h.marked<=?`,
+          me, now-days*86400000, now
+        ).first<Row>();
+        return json({days,asOf:now,replies:counts!.replies,posts:counts!.posts,authors:counts!.authors});
+      }
       await q("CREATE TABLE IF NOT EXISTS friendships (lo TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, hi TEXT NOT NULL REFERENCES creators(id) ON DELETE CASCADE, sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(lo,hi))").run();
       await q("CREATE TABLE IF NOT EXISTS private_chat(id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER DEFAULT 0)").run();
       await q("CREATE TABLE IF NOT EXISTS saved_posts(owner TEXT, post TEXT REFERENCES posts(id) ON DELETE CASCADE, PRIMARY KEY(owner,post))").run();

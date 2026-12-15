@@ -1,0 +1,80 @@
+"""Run after npm run build with a disposable local PostgreSQL cluster.
+Needs a loopback-only qa role with CREATEDB on port 55437 and Playwright.
+Each run creates a new randomly named fixture DB. Dispose of the cluster after QA.
+"""
+import os,secrets,subprocess,time
+from playwright.sync_api import sync_playwright
+url="http://localhost:3456"
+env=dict(PATH=os.environ["PATH"],HOME=os.environ["HOME"],VERCEL_ENV='preview',VERCEL_GIT_COMMIT_REF='trustcloud-development',KINSESO_BILLING_MODE='test',KINSESO_BILLING_SANDBOX='true',KINSESO_BILLING_ORIGIN=url,NEXTAUTH_URL=url,TRUST_PREVIEW_SECRET=secrets.token_hex(36),DATABASE_URL="postgresql://"+"qa"+"@127.0.0.1:55437/qa_"+secrets.token_hex(12))
+if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
+ raise SystemExit("Requires an explicitly disposable local cluster")
+def prisma(*args):
+ subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+prisma("push","--skip-generate")
+uid=secrets.token_hex(12)
+pw=secrets.token_hex(16)
+env.update(QA_PASSWORD=pw,QA_ID=uid)
+seed='''const db=new (require("@prisma/client").PrismaClient)()
+const id=process.env.QA_ID
+;(async()=>{for(let prefix of ['free','paid','agencyone'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
+await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',status:'active',stripeSubscriptionId:'sub_'+id,accessUntil:new Date(Date.now()+86400000)}})})().finally(()=>db.$disconnect())'''
+subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+del env['QA_PASSWORD']
+server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p','3456'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
+try:
+ time.sleep(3)
+ with sync_playwright() as p:
+  b=p.chromium.launch(executable_path='/usr/bin/chromium')
+  def login(who):
+   ctx=b.new_context(viewport={'width':390,'height':844})
+   req=ctx.request
+   csrf=req.get(url+'/api/auth/csrf').json()['csrfToken']
+   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,otp='',csrfToken=csrf,json='true'))
+   assert req.get(url+'/api/auth/session').json().get('user',{}).get('email')==who+uid+'@example.invalid',who
+   return ctx
+  author,helper,viewer=login('free'),login('paid'),login('agencyone')
+  def send(ctx,path,body):
+   r=ctx.request.post(url+"/api/v1/creators/"+path,headers={"origin":url},data=body)
+   assert r.ok,(path,r.status)
+   return r.json()['data']
+  def summary(ctx):
+   r=ctx.request.get(url+"/api/v1/creators/recognition?days=30")
+   assert r.ok and "no-store" in r.headers["cache-control"]
+   return r.json()["data"]
+  assert b.new_context().request.get(url+"/api/v1/creators/recognition").status==401
+  for ctx,name in [(author,"AuthorQA"),(helper,"HelperQA"),(viewer,"ReaderQA")]:
+   send(ctx,"profile",{"name":name})
+  pid=send(author,"posts",dict(caption="Growing mint in the spring sunshine",original=True,topic="Arts"))["id"]
+  path="posts/"+pid
+  send(helper,path+"/comments",{"body":"Private fixture comment text"})
+  reply=author.request.get(url+"/api/v1/creators/"+path+"/comments").json()["data"][0]["id"]
+  for n in range(2):
+   send(author,path+"/helpful",dict(reply=reply))
+  assert summary(author)["authors"]==summary(viewer)["authors"]==0
+  assert summary(helper)["authors"]==summary(helper)["replies"]==1
+  page=helper.new_page()
+  page.set_default_timeout(16000)
+  errors=[]
+  page.on('pageerror',lambda e:errors.append(type(e).__name__))
+  assert page.goto(url+"/trust/creators?view=earnings").ok
+  panel=page.get_by_role('region',name='My helpful replies')
+  panel.wait_for()
+  for width,days in [(320,7),(390,30),(1366,90)]:
+   page.set_viewport_size(dict(width=width,height=850))
+   panel.get_by_role("combobox").select_option(str(days))
+   with page.expect_download() as downloaded:
+    panel.get_by_role("button",name="Download summary").click()
+   data=downloaded.value.path().read_text()
+   assert "Last "+str(days)+" days" in data and "distinct authors): 1" in data
+   assert all(term not in data for term in ["QA",pid,reply,"Private fixture",uid])
+   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   print(width,"recognition period, private download and layout passed")
+  assert author.request.delete(url+"/api/v1/creators/"+path+"/helpful?reply="+reply,headers={"origin":url}).ok
+  panel.get_by_role("button",name="Refresh recognition").click()
+  panel.get_by_text("No current marks",exact=False).wait_for()
+  assert summary(helper)["authors"]==0 and not errors,errors
+  print("Guest denial, member privacy, deduplication and revocation passed")
+  b.close()
+finally:
+ server.terminate()
+ server.wait(timeout=10)
