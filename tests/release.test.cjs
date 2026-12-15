@@ -3,10 +3,10 @@ const ts=require("typescript"),fs=require("node:fs")
 const code=ts.transpileModule(fs.readFileSync("middleware.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
 const prod={VERCEL:"1",VERCEL_ENV:"production",VERCEL_GIT_COMMIT_REF:"main",NEXTAUTH_SECRET:"example",DATABASE_URL:"postgresql://prod.example/db"}
 const pilot="postgresql://ep-old-wind-sample.eu-west-2.aws.neon.tech/db"
-function check(env,path="/",proto="https"){
+function check(env,path="/",proto="https",method="GET",headers={}){
  const out={}
  new Function("exports","require","process",code)(out,()=>({NextResponse:class extends Response{static next(){return new Response()}}}),{env})
- return out.middleware({headers:new Headers({"x-forwarded-proto":proto}),nextUrl:{pathname:path,search:"?view=friends"}})
+ return out.middleware({method,headers:new Headers({"x-forwarded-proto":proto,...headers}),nextUrl:{pathname:path,search:"?view=friends"}})
 }
 test("Production isolates preview data and branch and rejects missing credentials",()=>{
  assert.equal(check(prod).status,200)
@@ -31,4 +31,63 @@ test("Production restricts embedding, device permissions and caching",()=>{
  assert.match(h.get("permissions-policy"),/camera=\(self\)/)
  assert.equal(h.get("x-frame-options"),"SAMEORIGIN")
  assert.match(h.get("cache-control"),/no-store/)
+})
+
+test("private pages and error responses discourage storage, indexing and off-site reuse",()=>{
+ for(const path of ["/login","/register","/access","/admin","/orders","/profile","/payments","/studio/local","/trust/app/evidence","/trust/creators","/api/v1/control","/api/cloud/list"]){
+  const h=check(prod,path).headers
+  assert.equal(h.get("cache-control"),"private, no-store",path)
+  assert.equal(h.get("cross-origin-resource-policy"),"same-origin",path)
+  assert.match(h.get("x-robots-tag"),/noindex/,path)
+  assert.equal(h.get("x-content-type-options"),"nosniff")
+ }
+ assert.match(check({...prod,NEXTAUTH_SECRET:""}).headers.get("cache-control"),/no-store/)
+ assert.equal(check(prod,"/releases").headers.has("x-robots-tag"),false)
+ for(const p of ["/login","/register","/access"])assert.match(check(prod,p).headers.get("content-security-policy"),/form-action 'self'/)
+})
+test("cross-site browser mutations stop at middleware, signed routes retain their own checks",()=>{
+ for(const method of ["POST","PUT","PATCH","DELETE"]){
+  for(const site of ["same-site","cross-site"]){
+   const r=check(prod,"/api/v1/shop","https",method,{"sec-fetch-site":site})
+   assert.equal(r.status,403)
+   assert.match(r.headers.get("cache-control"),/no-store/)
+  }
+  assert.equal(check(prod,"/api/v1/shop","https",method,{"sec-fetch-site":"same-origin"}).status,200)
+ }
+ assert.equal(check(prod,"/api/auth/signin","https","POST",{origin:"null"}).status,403)
+ for(const path of ["/api/billing/webhook","/api/v1/webhooks/billing"])
+  assert.equal(check(prod,path,"https","POST").status,200)
+ assert.equal(check(prod,"/login","https","GET",{"sec-fetch-site":"cross-site"}).status,200)
+})
+test("renewals preserve the sign-in deadline and expire legacy, invalid and missing identity claims",async()=>{
+ const authCode=ts.transpileModule(fs.readFileSync("app/lib/auth.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ const row={id:"member",password:await require("bcrypt").hash("example",4)}
+ const api={},prisma={user:{findFirst:async()=>row,findUnique:async()=>row}}
+ const initial=1800000000000,day=86400000
+ let now=initial
+ new Function("exports","require","process","Date",authCode)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env:{NEXTAUTH_SECRET:"fixture"}},{now:()=>now})
+ const options=api.authOptions
+ const user=await options.providers[0].options.authorize({email:"a@example.invalid",password:"example"},{headers:{}})
+ const jwt=options.callbacks.jwt
+ const token=await jwt({token:{sub:row.id},user})
+ assert.equal(token.signedInAt,initial)
+ assert.equal(options.session.maxAge,30*86400)
+ now+=29*day
+ const renewed=await jwt({token:{...token,iat:now/1000}})
+ assert.equal(renewed.signedInAt,initial)
+ const legacy=await jwt({token:{...token,signedInAt:undefined,iat:initial/1000}})
+ assert.equal(legacy.signedInAt,initial)
+ for(const change of [{sub:undefined},{signedInAt:null},{signedInAt:now+day},{signedInAt:undefined,iat:undefined}]){
+  assert.equal(await jwt({token:{...token,...change}}),null)
+ }
+ now+=day
+ for(const expired of [legacy,renewed])assert.equal(await jwt({token:{...expired,iat:now/1000}}),null)
+})
+test("release audit includes exactly the public menu",()=>{
+ const directory={}
+ const source=fs.readFileSync("app/Directory.tsx","utf8")
+ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}})
+ new Function("exports","require",compiled.outputText)(directory,require)
+ const expected=directory.groups.flatMap(([, ,items])=>items.map(([,path])=>path))
+ assert.deepEqual(require("../scripts/public-menu.json"),expected)
 })

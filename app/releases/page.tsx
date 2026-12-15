@@ -5,6 +5,10 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Account and privacy protections</h2>
+   <p>Ordinary sessions now require a fresh sign-in after 30 days, even with regular use. Existing sessions count from their last renewal before this update. Staff sessions keep their shorter limit. Private pages use stricter browser storage and sharing controls.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Review one service group at a time</h2>
    <p>Filter manual checks by service group and result, see what still needs attention and export the visible list. Saved changes appear in other open Test Centre tabs for the same account in this browser.</p>
    <a className="text-teal-200 underline" href="/test-centre">Open the Test Centre</a>

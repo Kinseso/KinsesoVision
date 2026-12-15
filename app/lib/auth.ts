@@ -69,6 +69,8 @@ async function consumeStep(ref:string,step:number){
  ON CONFLICT (ref) DO UPDATE SET step=EXCLUDED.step WHERE "StaffSteps".step<EXCLUDED.step RETURNING ref`
  return rows.length===1
 }
+// NextAuth renews its JWT expiry on session reads. Keep a separate, fixed sign-in time.
+const sessionSeconds=30*24*60*60
 export const authOptions: AuthOptions = {
 
   providers: [
@@ -136,7 +138,7 @@ export const authOptions: AuthOptions = {
   ],
 
   session: {
-    strategy: "jwt"
+    strategy: "jwt",maxAge:sessionSeconds
   },
 
   callbacks: {
@@ -145,9 +147,16 @@ export const authOptions: AuthOptions = {
         token.accessRevision=(user as any).accessRevision
         token.version=(user as any).credentialVersion
         token.staffStamp=(user as any).staffStamp
+        token.signedInAt=Date.now()
         token.staffUntil=Date.now()+1800000
       }
-      else if(token.sub){
+      else {
+        if(!token.sub)return null as any
+        // Pre-upgrade sessions use their most recent signed issuance time once.
+        const start=token.signedInAt===undefined&&typeof token.iat==="number"?token.iat*1000:token.signedInAt
+        const now=Date.now()
+        if(typeof start!=="number"||!Number.isSafeInteger(start)||start<0||start>now+60000||now-start>=sessionSeconds*1000)return null as any
+        token.signedInAt=start
         const access=await member(reference(token.sub)!)
         if(access?.mode==="suspended"||(token.accessRevision??0)!==(access?.revision||0))return null as any
         const staff=await staffKey(token.sub,access)
