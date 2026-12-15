@@ -12,5 +12,5 @@ export default async function Admin(){
   <p className="my-5">Only enrolled team members can open this dashboard. Customers can use the support button on this page.</p>
   <a className="underline" href={user?"/":"/login"}>{user?"Return home":"Sign in"}</a>
  </main>
- return <>{user.adminVerified===true&&<ReleaseProgress/>}<Desk admin={user.adminVerified===true}/></>
+ return <>{user.adminVerified===true&&<><ReleaseProgress/><a className="block mx-auto max-w-6xl p-5 underline text-teal-200" href="/matchmaking">Review matchmaking requests and sessions</a></>}<Desk admin={user.adminVerified===true}/></>
 }

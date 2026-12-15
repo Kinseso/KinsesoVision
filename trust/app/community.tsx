@@ -180,6 +180,7 @@ export default function Community() {
               Meet other creators, publish your latest work and give supporters
               a way to buy from you.
             </p>
+            <a className="btn" href="/matchmaking">Request matchmaking · 18+</a>
           </div>
           <div className="art" aria-hidden="true">
             <Megaphone size={116} />

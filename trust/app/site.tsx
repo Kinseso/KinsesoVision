@@ -379,7 +379,7 @@ function SocialEntry(){
     <h1>Share your work.<br/><em>Grow your audience.</em></h1>
     <p>Sign in to manage your profile, follow creators and share your posts. You can try the local editor without an account.</p>
     <div className="row"><a className="btn" href="/login">Sign in to join</a>
-    <a className="btn" href="/studio/local">Open AI Creative Pilot</a></div></div></div>
+    <a className="btn" href="/studio/local">Open AI Creative Pilot</a><a className="btn" href="/matchmaking">Request matchmaking · 18+</a></div></div></div>
   </div></main>
 }
 export default function Site({ path }: { path: string }) {

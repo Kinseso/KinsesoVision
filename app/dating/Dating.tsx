@@ -97,6 +97,7 @@ export default function Dating(){
   <figcaption>AI-generated portraits · Fictional people</figcaption>
  </figure>}
  </header>
+ <a className="kd-request" href="/matchmaking">Request matchmaking · 18+ <span aria-hidden="true">→</span></a>
  <nav>{["Discover","Connections","My profile","Date ideas","Plus"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>switchTab(t)}>{t}{t==="Connections"&&matches.length?" · "+matches.length:""}</button>)}</nav>
  {room?<details><summary>Private invitation · room expires 24 hours after creation</summary><p>Keep this code to rejoin with the same account. Anyone signed in with this code who confirms they are an adult can join.</p><code>{code}</code><div className="kd-row"><button onClick={async()=>{try{await navigator.clipboard.writeText(code);say("Invitation copied.")}catch{say("Select and copy the code manually.")}}}>Copy invitation</button><button onClick={()=>{if(confirm("Delete your room profile and chats?"))void send({op:"leave"})}}>Leave & delete</button></div></details>:<p>Explore examples or <button className="kd-link" onClick={()=>switchTab("My profile")}>start a private test room</button> with another adult.</p>}
  <div role="status">{note}</div>
