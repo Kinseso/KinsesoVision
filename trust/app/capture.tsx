@@ -6,7 +6,7 @@ import { useRef, useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
 import { api } from "./site";
 import { spool, type Segment } from "../lib/spool";
-import { retry } from "../lib/retry";
+import { RecordingHold, verifyReceipt, retryDelay } from "../lib/receipt";
 export async function digest(buf: ArrayBuffer) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", buf)),
@@ -39,6 +39,11 @@ export default function Capture({
   const [pairing,pair]=useState(false);
   const queue = useRef<Segment[]>([]),
     busy = useRef(false);
+  const mounted=useRef(false),timerRef=useRef<number|undefined>(undefined),attempt=useRef(0),held=useRef(false);
+  function cancelRetry(){
+    window.clearTimeout(timerRef.current);
+    timerRef.current=undefined;
+  }
   async function discover() {
     try {
       const test = await navigator.mediaDevices.getUserMedia({
@@ -64,7 +69,7 @@ export default function Capture({
   }
   async function upload({ capture, motion, data }: Segment) {
     const key = secret.current;
-    if(data.size>4000000)throw Error("Clip exceeds 4 MB. Keep the local copy.")
+    if(data.size>4000000)throw new RecordingHold("Clip exceeds 4 MB.")
     const sha256 = await digest(await data.arrayBuffer());
     const x = await api("uploads/init", {
       device,
@@ -75,7 +80,10 @@ export default function Capture({
       bytes: data.size,
       motion,
     });
+    const identity={device,capture,bytes:data.size,sha256};
+    let receipt=x;
     if (x.status !== "Verified") {
+      if(x.status!=="Pending"||!x.ticket)throw new RecordingHold("Upload closed or quarantined.");
       const res = await fetch("/api/v1/uploads/" + x.id + "/bytes", {
         method: "PUT",
         body: data,
@@ -87,16 +95,16 @@ export default function Capture({
         },
       });
       if (!res.ok) throw Error(res.status===409?"Storage full. Export and clear unneeded clips or contact support.":"Clip upload failed");
-      const out = await api("uploads/" + x.id + "/complete", { key });
-      if (!out.verified) throw Error("Integrity check failed");
+      receipt=await api("uploads/" + x.id + "/complete", { key });
     }
+    verifyReceipt(receipt,identity,x.id);
     lastVerified(capture);
     await local.current?.remove(capture);
     void api("jobs", {}).catch(() => {});
   }
   async function flush() {
     if (
-      busy.current ||
+      !mounted.current || held.current || timerRef.current!==undefined || busy.current ||
       !queue.current.length ||
       !navigator.onLine ||
       !secret.current
@@ -104,34 +112,45 @@ export default function Capture({
       return;
     busy.current = true;
     try {
-      while (queue.current.length && navigator.onLine) {
+      while (mounted.current && queue.current.length && navigator.onLine) {
         show("Uploading and verifying…");
-        await retry(() => upload(queue.current[0]));
+        await upload(queue.current[0]);
+        attempt.current=0;
         queue.current.shift();
         count(queue.current.length);
         show("Cloud verified • " + new Date().toLocaleTimeString());
       }
-    } catch (e: any) {
-      const blocked=e.message.includes("Storage full")||e.message.includes("exceeds 4 MB")
-      show("Unconfirmed • " + e.message + (blocked?" Keep your local copy.":" • Retry when connected."));
-      if (
-        blocked ||
-        e.message.includes("Pair device")
-      )
+    } catch (error) {
+      if(!mounted.current)return;
+      const message=error instanceof Error?error.message:"Upload interrupted";
+      if(error instanceof RecordingHold||/storage full|pair device|sequence conflict|revoked|sign in|forbidden|upload mismatch|WebM required/i.test(message)){
+        held.current=true;
         stop.current(true);
+        show("Unconfirmed • "+message+" Keep your local copy and check before retrying.");
+      }else{
+        const delay=retryDelay(attempt.current++);
+        show("Upload unconfirmed. Retrying in "+delay/1000+" seconds while this page stays open.");
+        timerRef.current=window.setTimeout(()=>{
+          timerRef.current=undefined;
+          void flush();
+        },delay);
+      }
     } finally {
       busy.current = false;
     }
   }
   async function reconnect() {
     if(pairing||busy.current||!navigator.onLine)return;
+    cancelRetry();
+    attempt.current=0;
     pair(true);
     try {
       if (!on)
         secret.current = (await api("devices/" + device + "/pair", {})).key;
+      held.current=false;
       await flush();
-    } catch (e: any) {
-      show(e.message);
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Check your device and connection.");
     } finally {pair(false)}
   }
   useEffect(() => {
@@ -162,7 +181,10 @@ export default function Capture({
   useEffect(() => {
     function status() {
       off(!navigator.onLine);
-      if (navigator.onLine) void resume();
+      if(navigator.onLine){
+        cancelRetry();
+        void resume();
+      }
     }
     function warn(e: BeforeUnloadEvent) {
       if (queue.current.length || video.current?.srcObject) {
@@ -170,11 +192,14 @@ export default function Capture({
         e.returnValue = true;
       }
     }
+    mounted.current=true;
     status();
     window.addEventListener("online", status);
     window.addEventListener("offline", status);
     window.addEventListener("beforeunload", warn);
     return () => {
+      mounted.current=false;
+      cancelRetry();
       stop.current(true);
       window.removeEventListener("offline", status);
       window.removeEventListener("online", status);
@@ -185,7 +210,8 @@ export default function Capture({
     try {
       if (!("showDirectoryPicker" in window))
         throw Error("Use desktop Chrome or Edge to select a folder.");
-      const dir = await (window as any).showDirectoryPicker({ mode: "read" });
+      const picker=window as Window & {showDirectoryPicker:(options:{mode:"read"})=>Promise<{values():AsyncIterable<FileSystemDirectoryHandle|FileSystemFileHandle>}>};
+      const dir = await picker.showDirectoryPicker({ mode: "read" });
       const since = Date.now() - 10000;
       set(true);
       folderActive(true);
@@ -266,10 +292,10 @@ export default function Capture({
       }
       show("Watching for new KTC clips. Start the bridge within 24 seconds.");
       await tick();
-    } catch (e: any) {
+    } catch (e) {
       set(false);
       folderActive(false);
-      show(e.message);
+      show(e instanceof Error ? e.message : "Check your device and connection.");
     }
   }
   async function start(demo: boolean) {
@@ -426,10 +452,10 @@ export default function Capture({
       }
       segment();
       show("Recording • Four-second segments");
-    } catch (e: any) {
+    } catch (e) {
       stop.current();
       set(false);
-      show(e.message);
+      show(e instanceof Error ? e.message : "Check your device and connection.");
     }
   }
   return (
@@ -439,7 +465,9 @@ export default function Capture({
       <p>
         Audio off • Four-second clips • Keep this page open and the device
         awake. Only verified uploads survive camera loss. The pilot stops when
-        shared pilot storage is full. Export important clips before clearing space.
+        shared pilot storage is full. Temporary upload failures retry automatically while
+        this page stays open. After reloading, choose Retry uploads to pair again.
+        Export important clips before clearing space.
       </p>
       {!on && (
         <>
@@ -525,8 +553,8 @@ export default function Capture({
       </div>
       {pending>0&&<Pending items={[...queue.current]}/>}
       <a className="link" href="/recording-check" target="_blank" rel="noreferrer">Check a saved ZIP (new tab)</a>
-      <a className="link" href="/trust/app/evidence">
-        Open Kinseso Cloud Vault
+      <a className="link" href="/trust/app/evidence" target="_blank" rel="noreferrer">
+        Open Kinseso Cloud Vault (new tab)
       </a>
     </section>
   );

@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Recording recovery and video exports</h2>
+   <p>Keep the recording page open to retry temporary upload failures. Each clip stays queued until its cloud receipt matches. If verification fails, save a local copy before troubleshooting.</p>
+   <p>Creative Pilot warns you when another export is running in a browser that supports shared locks.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">More privacy for shared devices</h2>
    <p>Additional private pages now ask browsers to avoid storing copies. Staff can clear authenticator setup details immediately, and the display clears automatically after five minutes.</p>
   </article>

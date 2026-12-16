@@ -1,4 +1,5 @@
 "use client"
+import {exclusiveExport} from "./export-lock"
 import CaptionReview from "./CaptionReview"
 import Link from "next/link"
 import Publishing from "./Publishing"
@@ -131,11 +132,12 @@ export default function Studio(){
   }catch{say("Cannot use this output. Check its format and download the original.")}
  }
  async function render(){
-  if(!canvas.current||!p)return
+  if(!canvas.current||!p||cancel.current)return
+  const target=canvas.current,project=p
   const controller=cancel.current=new AbortController()
   report(0);show("")
   try{
-   const blob=await movie(canvas.current,p,library,report,controller.signal)
+   const blob=await exclusiveExport(()=>movie(target,project,library,report,controller.signal))
    show(URL.createObjectURL(blob));say("Preview the finished video below.")
   }catch(e){say(controller.signal.aborted?"Export canceled":(e as Error).message)}
   finally{report(undefined);cancel.current=null}
