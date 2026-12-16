@@ -162,3 +162,11 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 40 • 16 December 2026
 
 [Live notes](https://www.kinsesogroups.co.uk/releases). Development 1be611a, production da5a775. Verified passwords for enrolled accounts now lead to separate two-step verification. Rollback rollback/pre-signin-831c58d.
+
+## Beta 41 • 16 December 2026
+
+Development 1a5a462 and 75bbc8f, production 43e4aa3. Staff and member mode separation, chief approval, protection against stale staff panels and corrected manual deletion requests. Rollback rollback/pre-roles-da5a775.
+
+## Beta 42 • 16 December 2026
+
+[Live notes](https://www.kinsesogroups.co.uk/releases). Development 4564fd8, production d342c35. Verified self-closure with manual retention review and private creator activity from registration. No monetary payouts. Rollback rollback/pre-closure-43e4aa3.
