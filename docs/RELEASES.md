@@ -138,3 +138,7 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 34 • 15 December 2026
 
 [Public notes](https://www.kinsesogroups.co.uk/releases). Development 8482246, production 3eb0aa7 (dpl_DPEiLbQwH7asWpM7vTvQYYvNMxaz), rollback/pre-feedback-075f829. Private aggregate feedback and public invitation link only. No schema change. Preserve the support history on rollback. See [tracker](MASTER-TRACKER.md) for verified scope and operational gaps.
+
+## Beta 35 • 16 December 2026
+
+[Public notes](https://www.kinsesogroups.co.uk/releases). Development 1ef8ee2. Production 7bc39e6 (dpl_9kGgDqeLdTu6jBe2hhLhVzNzZguA). Rollback tag rollback/pre-staff-privacy-3eb0aa7. Staff enrolment display controls and browser privacy policies. No migration. Release checks passed on the canonical domain. Rolling back would remove the new display protections.
