@@ -6,6 +6,7 @@ export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Two-step sign-in</h2><p>Accounts requiring an authenticator now continue to a separate verification page after a correct password. Enter your credentials again there with a fresh code.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Video classes and simpler login</h2><p>Watch every foundation lesson with captions, then try SQL, AI cost decisions and A/B testing in the professional track. Download your browser’s attendance record. Personal sign-in now has just two fields.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">More privacy for calls and broadcasts</h2>

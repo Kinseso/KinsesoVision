@@ -75,6 +75,12 @@ export default function AccountForm({register,recovery=false,staff=false}: {regi
       {
         const result = await signIn("credentials",{email,password:entered,...(staff?{otp:String(fields.get("otp")||""),staffLogin:"yes"}:{}),redirect:false});
         if (!result?.ok || result.error) {
+          if(result?.error==="SecondFactorRequired"){
+            if(staff)return setError("Enter your current six-digit authenticator code.")
+            setPassword("")
+            window.location.replace("/login/staff")
+            return
+          }
           if(result?.error==="LoginBusy")return setError("Too many attempts. Wait 15 minutes before trying again.")
           if(!result || result.error!=="CredentialsSignin")return setError("Sign-in is temporarily unavailable. Please try later or contact Account support.")
           if(register){router.push("/login");return;}
@@ -113,7 +119,7 @@ export default function AccountForm({register,recovery=false,staff=false}: {regi
       </div>
       {staff&&<div>
         <label>Authenticator code<input className={inputStyle} name="otp" required pattern="[0-9]{6}" autoComplete="one-time-code" inputMode="numeric" maxLength={6}/></label>
-        <small>Staff sessions last 30 minutes.</small>
+        <small>This account requires two-step verification. Enter your email, password and a fresh six-digit code from your authenticator app. Staff sessions last 30 minutes.</small>
       </div>}
       {register && <div>
         <PasswordField label="Confirm password" value={confirmation} change={setConfirmation} register confirm invalid={!!confirmation && mismatch}/>

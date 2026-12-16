@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import {createHash,createHmac,timingSafeEqual} from "node:crypto"
 import bcrypt from "bcrypt"
 
+class SecondFactorRequired extends Error {}
 const version=(s:string)=>createHash("sha256").update(s).digest("hex")
 export function invite(){
  const raw=process.env.SUPPORT_INVITE
@@ -118,6 +119,8 @@ export const authOptions: AuthOptions = {
         const staff=await staffKey(user.id,access)
         if(credentials.staffLogin==="yes"&&!staff)return null
         if(staff){
+          // Only after password verification. Never issue a session for this transition.
+          if(!credentials.otp)throw new SecondFactorRequired("SecondFactorRequired")
           const step=matchingStep(staff.key,String(credentials.otp||""),Date.now())
           if(step===null||!await consumeStep(staff.ref,step))return null
         }
@@ -128,7 +131,8 @@ export const authOptions: AuthOptions = {
           name: user.name, credentialVersion:version(user.password)
         }
 
-        }catch{
+        }catch(error){
+          if(error instanceof SecondFactorRequired)throw error
           console.error("Account sign-in service unavailable")
           throw Error("LoginUnavailable")
         }
