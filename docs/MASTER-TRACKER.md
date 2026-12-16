@@ -4,6 +4,8 @@ Development branch `trustcloud-development`. Production uses reviewed increments
 
 ## R2 development pilot
 
+Owner reports six environment secrets saved. GitHub API confirmed only trustcloud-development, required Kinseso review and administrator bypass disabled. Secret metadata unavailable. Six local storage tests passed. The one-shot workflow requires owner review before any remote test. Signed restore and live isolation remain unverified.
+
 Owner reports activation and creation of kinseso-development. Five storage tests and one minute of synthetic camera interruption and recovery passed locally with mock transport. No Cloudflare requests. The development target permits the pinned WebM probe only. Confirm private settings, jurisdiction, retention and authorised usage before a real signed write and restore with separate scoped keys. Keep customer media disconnected. No verified 5 GB application limit yet.
 
 ## Beta 43 • 16 December 2026

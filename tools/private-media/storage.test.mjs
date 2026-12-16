@@ -100,3 +100,15 @@ test("development bucket accepts only the pinned synthetic recording",async()=>{
   assert.equal(objects.size,1)
   assert.match([...objects.keys()][0],/\/kinseso-development\/v1\//)
 })
+
+test("pilot rejects missing, malformed, blank and reused inputs without exposing values",async()=>{
+  const {invalidPilotFields}=await import("./verify.mjs")
+  const valid={R2_PILOT_ACCOUNT:id(),R2_PILOT_WRITE_ID:id(),R2_PILOT_READ_ID:id(),
+    R2_PILOT_MASTER_HEX:id()+id(),R2_PILOT_WRITE_SECRET:id()+id(),R2_PILOT_READ_SECRET:id()+id()}
+  assert.deepEqual(invalidPilotFields(valid),[])
+  for(const name of Object.keys(valid)){
+    for(const value of [undefined,"","bad","0".repeat(valid[name].length),valid[name]+"\n"])
+      assert.deepEqual(invalidPilotFields({...valid,[name]:value}),[name])
+  }
+  assert.deepEqual(invalidPilotFields({...valid,R2_PILOT_MASTER_HEX:valid.R2_PILOT_READ_SECRET}),["duplicate credentials"])
+})

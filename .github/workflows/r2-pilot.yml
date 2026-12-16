@@ -1,0 +1,44 @@
+name: Verify private R2 storage
+on:
+  push:
+    branches: [trustcloud-development]
+    paths: ['.github/workflows/r2-pilot.yml']
+permissions:
+  contents: read
+concurrency:
+  group: kinseso-r2-development
+  cancel-in-progress: false
+jobs:
+  storage:
+    if: github.repository == 'Kinseso/KinsesoVision' && github.ref == 'refs/heads/trustcloud-development' && github.run_attempt == '1' && startsWith(github.event.head_commit.message, 'Request private R2 verification')
+    name: Approve synthetic video write and restore
+    environment: kinseso-r2-development
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tools/private-media
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/private-media/
+            /public/trustcloud-demo.webm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Verify six inputs and run one encrypted fixture
+        env:
+          KINSESO_R2_PROBE: approved-synthetic-only
+          R2_PILOT_BUCKET: kinseso-development
+          R2_PILOT_ACCOUNT: ${{ secrets.R2_PILOT_ACCOUNT }}
+          R2_PILOT_WRITE_ID: ${{ secrets.R2_PILOT_WRITE_ID }}
+          R2_PILOT_WRITE_SECRET: ${{ secrets.R2_PILOT_WRITE_SECRET }}
+          R2_PILOT_READ_ID: ${{ secrets.R2_PILOT_READ_ID }}
+          R2_PILOT_READ_SECRET: ${{ secrets.R2_PILOT_READ_SECRET }}
+          R2_PILOT_MASTER_HEX: ${{ secrets.R2_PILOT_MASTER_HEX }}
+        run: node verify.mjs --synthetic-preview
