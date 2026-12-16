@@ -1025,6 +1025,8 @@ test("Invited broadcasts protect signalling and end on friendship removal",async
  await call("creators/friends",{peer,action:"send"},a)
  await call("creators/friends",{peer:x,action:"accept"},b)
  const {id}=await signal("invite",a,invite)
+ await signal("invite",b,{mode:"video",peer:x,offer:"reverse offer"},409)
+ assert.equal((await signal("list",a)).length,0)
  assert.equal((await signal("list",b))[0].id,id)
  assert.equal((await signal("list",c)).length,0)
  await signal("check",c,{id},404)

@@ -231,7 +231,7 @@ export default function Community() {
                 {profile ? "Edit profile" : "Join as a member or creator"}
               </h3>
               <p>
-                Only signed-in members of this site can view the community. Your
+                Create a profile to search for friends, send messages and receive calls. Only signed-in members of this site can view the community. Your
                 camera library stays private.
               </p>
               <label>

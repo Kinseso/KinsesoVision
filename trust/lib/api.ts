@@ -443,6 +443,7 @@ export async function handle(r: Request, e: Env) {
           const mode=z.enum(["audio","video","broadcast"]).parse(data.mode)
           if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Choose a current friend")
           if(await q("SELECT id FROM calls WHERE host=? AND guest=?",me,peer).first())fail(409,"Invitation already open")
+          if(await q("SELECT id FROM calls WHERE host=? AND guest=?",peer,me).first())fail(409,"Incoming call pending")
           if(mode==="broadcast"){
             const count=await q("SELECT count(*) AS n FROM calls WHERE host=? AND mode='broadcast'",me).first<Row>()
             if(Number(count?.n)>=3)fail(409,"This private broadcast is full")
@@ -461,7 +462,8 @@ export async function handle(r: Request, e: Env) {
         const [lo,hi]=[c.host,c.guest].sort()
         if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Friendship ended")
         if(data.action==="answer" && me===c.guest && !c.answer){
-          await q("UPDATE calls SET answer=?,expires=? WHERE id=?",z.string().min(1).max(9500).parse(data.answer),now+1800000,key).run()
+          const updated=await q("UPDATE calls SET answer=?,expires=? WHERE id=? AND answer IS NULL AND expires>?",z.string().min(1).max(9500).parse(data.answer),now+1800000,key,now).run()
+          if(!updated.meta.changes)fail(409,"Invitation no longer available")
           return json(true)
         }
         const seat=c.mode==="broadcast"?await q("SELECT state FROM live_seats WHERE call_id=?",key).first<Row>():null

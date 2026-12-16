@@ -53,7 +53,9 @@ def check_calls(url,host,guest,viewer):
         for i,p in enumerate(pages):
             print(i,panel(p).inner_text()[-360:],p.evaluate("""()=>[captures.length,pcs.map(pc=>[pc.connectionState,pc.signalingState,pc.iceGatheringState,pc.localDescription?.sdp.split("a=candidate").length,pc.remoteDescription?.sdp.split("a=candidate").length]),Array.from(document.querySelectorAll('#call-panel video'),x=>[x.videoWidth,x.videoHeight,!!x.srcObject])]"""))
     try:
-        assert panel(h).get_by_label("Call type").input_value()=="broadcast"
+        label(h,"Call a friend")
+        assert not panel(h).get_by_text("Start private broadcast").count()
+        click(h,"Go live with friends")
         h.set_viewport_size(dict(width=1366,height=850))
         option="Require a relay for this device"
         panel(h).get_by_label(option).check()
@@ -122,20 +124,37 @@ def check_calls(url,host,guest,viewer):
         click(h,'End session')
         for p in pages:
             released(p)
-            panel(p).get_by_label("Call type").wait_for()
+            label(p,"Call a friend")
         print('Mute, camera off, removal, declined request, host feed restoration and shutdown passed')
+        captures=g.evaluate("captures.length")
+        g.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+        click(h,"Voice call GuestQA")
+        label(g,"Incoming voice call from HostQA")
+        assert panel(g).get_by_role("alert").bounding_box()["y"]<844
+        click(g,"Decline")
+        label(h,"Call a friend")
+        released(h)
+        assert g.evaluate("captures.length")==captures
+        print("Decline from a scrolled phone view without capture passed")
         for mode in ['audio','video']:
-            panel(h).get_by_label("Call type").select_option(mode)
-            click(h,'GuestQA');click(h,'Start and invite');click(g,'Answer')
+            kind="Voice" if mode=="audio" else "Video"
+            captures=g.evaluate("captures.length")
+            click(h,kind+" call GuestQA")
+            label(h,"Waiting for an answer")
+            label(g,"Incoming "+kind.lower()+" call from HostQA")
+            assert g.evaluate("captures.length")==captures
+            assert panel(g).get_by_role("button",name=kind+" call HostQA").is_disabled()
+            click(g,'Answer')
             label(h,'Connected · 1');label(g,'Connected · 1')
             for p in (h,g):
+                if relay:label(p,"1 relayed · 0 direct · 0 unknown")
                 assert p.evaluate("captures.at(-1).getVideoTracks().length")==int(mode=='video')
                 p.wait_for_function("document.querySelector('#call-panel video:last-of-type').srcObject?.getAudioTracks().some(t=>!t.muted)")
                 if mode=='video':media(p)
             click(g,'End session')
             for p in (g,h):
                 released(p)
-                panel(p).get_by_label("Call type").wait_for()
+                label(p,"Call a friend")
             print(mode,"one-to-one connection and hangup passed")
         assert not errors,errors
     except Exception:
