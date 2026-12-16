@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.600
+Un commerçant veut changer sa page de paiement. Le nombre d’inscriptions seul ne suffit pas pour juger son effet.
+
+00:00:07.600 --> 00:00:15.667
+Attribuez une version au hasard à chaque visiteur. Gardez cette version à chaque retour et comptez chaque personne une seule fois.
+
+00:00:15.667 --> 00:00:25.100
+Le groupe témoin compte 80 conversions sur 1 000, contre 100 sur 1 000 avec la nouvelle page. Comparez 8 % et 10 %.
+
+00:00:25.100 --> 00:00:33.633
+Le gain absolu est de deux points. Divisez deux par huit pour obtenir une hausse relative de 25 %.
+
+00:00:33.633 --> 00:00:42.467
+Pour des visiteurs indépendants, additionnez chaque taux multiplié par son complément et divisé par son effectif. Prenez la racine carrée.
+
+00:00:42.467 --> 00:00:52.300
+Ajoutez et retranchez 1,96 erreur type à la différence. Cet intervalle approximatif contient zéro. Le résultat reste incertain.
+
+00:00:52.300 --> 00:01:02.667
+Fixez au préalable la taille et la règle d’arrêt. Surveillez les remboursements et la vitesse. Modifiez les conversions et observez l’intervalle.

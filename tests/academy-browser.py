@@ -38,8 +38,8 @@ try:
             video.evaluate("async v=>{v.muted=true;await v.play()}")
             page.wait_for_function("""([id,lang])=>{
                 const v=document.querySelector('video[src="/learn/'+id+'.mp4"]')
-                return v.currentTime>0 && v.videoWidth===1280 && v.duration>40 &&
-                  Array.from(v.textTracks).some(t=>t.language===lang && t.mode==='showing' && t.cues?.length>=7)
+                return v.currentTime>0 && v.videoWidth===1280 && v.duration>25 &&
+                  Array.from(v.textTracks).some(t=>t.language===lang && t.mode==='showing' && t.cues?.length>=5 && Math.abs(t.cues[t.cues.length-1].endTime-v.duration)<.12)
               }""",arg=[name,language])
             video.evaluate("v=>{v.pause();v.currentTime=v.duration-2}")
             page.wait_for_function("""id=>document.querySelector('video[src="/learn/'+id+'.mp4"]').readyState>=2""",arg=name)

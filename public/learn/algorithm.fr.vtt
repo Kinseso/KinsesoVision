@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.500
+Un algorithme est une suite d’étapes. Une boucle répète une étape. Une condition détermine la suite.
+
+00:00:07.500 --> 00:00:15.667
+Pars de 1. Ajoute 2 trois fois. Note les valeurs sur papier pour obtenir 1 → 3 → 5 → 7.
+
+00:00:15.667 --> 00:00:22.000
+Pars de 0. Ajoute 4 trois fois puis retire 1. Note chaque valeur.
+
+00:00:22.000 --> 00:00:25.633
+Pars de 2 et ajoute 3 deux fois. Quel est le résultat ?
+
+00:00:25.633 --> 00:00:33.567
+On obtient 2 + 3 = 5 puis 5 + 3 = 8. Compte les répétitions.

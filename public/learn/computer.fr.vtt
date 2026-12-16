@@ -1,22 +1,22 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.000
+00:00:00.000 --> 00:00:05.233
 Imagine que tu dessines un chat sur un ordinateur. Que se passe-t-il quand tu bouges la souris ?
 
-00:00:06.000 --> 00:00:11.667
+00:00:05.233 --> 00:00:09.967
 La souris envoie des informations sur ton mouvement. C’est une entrée.
 
-00:00:11.667 --> 00:00:17.583
+00:00:09.967 --> 00:00:14.800
 Le processeur suit des instructions pour transformer le mouvement en trait.
 
-00:00:17.583 --> 00:00:24.500
+00:00:14.800 --> 00:00:20.867
 L’écran montre le trait. C’est une sortie. La mémoire vive garde le dessin pendant les modifications.
 
-00:00:24.500 --> 00:00:32.000
+00:00:20.867 --> 00:00:26.733
 Enregistre le dessin sur un disque. Le fichier reste disponible après l’arrêt.
 
-00:00:32.000 --> 00:00:39.667
+00:00:26.733 --> 00:00:33.133
 Pense au téléphone. Lequel reçoit une entrée, le micro ou le haut-parleur ? Fais une pause.
 
-00:00:39.667 --> 00:00:46.750
+00:00:33.133 --> 00:00:38.867
 Le micro reçoit le son. Le haut-parleur le reproduit. Essaie le quiz.

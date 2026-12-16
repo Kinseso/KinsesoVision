@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.100
+Subtract an actual result from a prediction and take the absolute value. Average these distances to get the mean absolute error, or MAE.
+
+00:00:10.100 --> 00:00:20.133
+A shop predicts 12 and 18 orders. It receives 10 and 22. The absolute errors are 2 and 4, so the MAE is 3 orders.
+
+00:00:20.133 --> 00:00:28.433
+In the lab, change a prediction from 12 to 8. Why does the error stay the same? Try matching both actual values.
+
+00:00:28.433 --> 00:00:32.700
+What is the MAE for absolute errors of 1 and 5?
+
+00:00:32.700 --> 00:00:38.433
+Add the two distances and divide by two. Signs cannot cancel each other.

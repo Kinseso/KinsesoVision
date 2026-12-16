@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.467
+Une ligne représente une observation. Les colonnes la décrivent. Cherche les valeurs manquantes, les unités différentes et les doublons avant de calculer.
+
+00:00:10.467 --> 00:00:19.700
+Les ventes indiquées sont 4, une case vide et 8. La moyenne des deux valeurs connues vaut 6. Remplacer la case vide par zéro donnerait 4.
+
+00:00:19.700 --> 00:00:27.767
+Crée trois commandes fictives. Recopie une commande deux fois. Quel identifiant aiderait à repérer le doublon ?
+
+00:00:27.767 --> 00:00:31.800
+Que signifie une case de vente vide sans autre indication ?
+
+00:00:31.800 --> 00:00:37.333
+Zéro est une valeur mesurée. Vérifie la source avant de remplacer une donnée absente.

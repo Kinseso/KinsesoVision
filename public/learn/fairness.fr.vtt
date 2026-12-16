@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.000
+Un modèle peut mémoriser les exemples. Teste-le sur de nouveaux cas représentatifs. Compare les résultats entre groupes.
+
+00:00:10.000 --> 00:00:18.400
+Une caméra reconnaît 9 vélos rouges sur 10 mais seulement 2 bleus sur 10. Un score global masque cet écart.
+
+00:00:18.400 --> 00:00:26.967
+Dessine deux barres de dix cases. Colorie les bonnes réponses par couleur. Prévois de nouvelles photos sous un éclairage comparable.
+
+00:00:26.967 --> 00:00:30.600
+Quel test évalue le mieux la reconnaissance de nouveaux vélos ?
+
+00:00:30.600 --> 00:00:39.733
+Les nouveaux cas révèlent des erreurs cachées. Vérifie la lumière et l’équilibre des exemples avant de conclure.

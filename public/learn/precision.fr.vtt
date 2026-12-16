@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:12.233
+Un filtre peut manquer des courriers indésirables ou signaler un message normal. La précision mesure la part des signalements corrects. Le rappel mesure la part des indésirables trouvés.
+
+00:00:12.233 --> 00:00:24.000
+Sur 10 messages signalés, 8 sont indésirables. Le filtre manque 4 autres indésirables. La précision vaut 8 sur 10. Le rappel vaut 8 sur 12.
+
+00:00:24.000 --> 00:00:32.867
+Mets le nombre de messages manqués à zéro. Quel taux change ? Pourquoi une vérification humaine serait-elle utile ?
+
+00:00:32.867 --> 00:00:36.600
+Quelle mesure indique la part des indésirables trouvés ?
+
+00:00:36.600 --> 00:00:43.133
+Le rappel divise les indésirables trouvés par tous les indésirables, y compris les messages manqués.

@@ -81,7 +81,7 @@ export const authOptions: AuthOptions = {
 
       credentials: {
         email: {},
-        password: {}, otp: {}
+        password: {}, otp: {}, staffLogin: {}
       },
 
       async authorize(credentials,req) {
@@ -116,6 +116,7 @@ export const authOptions: AuthOptions = {
         const access=await member(reference(user.id)!)
         if(access?.mode==="suspended")return null
         const staff=await staffKey(user.id,access)
+        if(credentials.staffLogin==="yes"&&!staff)return null
         if(staff){
           const step=matchingStep(staff.key,String(credentials.otp||""),Date.now())
           if(step===null||!await consumeStep(staff.ref,step))return null

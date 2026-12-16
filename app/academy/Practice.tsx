@@ -20,7 +20,7 @@ export function Practice({id,f,pass,done}:{id:number;f:boolean;pass:()=>void;don
  </section>
 }
 
-export function Completion({f}:{f:boolean}){
+export function Completion({f,pro=false}:{f:boolean;pro?:boolean}){
  const [name,set]=useState(""),[failed,warn]=useState(false)
  const canvas=useRef<HTMLCanvasElement>(null)
  const display=learnerName(name)
@@ -40,11 +40,11 @@ export function Completion({f}:{f:boolean}){
   line(f?"Décerné à":"Presented to",468,38)
   line(display||(f?"Ton prénom":"Your name"),608,96,"#00685c",true)
   c.fillStyle="#b08841";c.fillRect(360,650,1080,4)
-  line(f?"Informatique, intelligence artificielle et analyse de données":"Computer Studies, AI and Data Analytics",775,54)
-  line(f?"12 leçons   •   12 défis pratiques   •   12 quiz réussis":"12 lessons   •   12 practical challenges   •   12 quizzes passed",865,38)
+  line(pro?(f?"Analyse professionnelle":"Professional analytics"):f?"Informatique, intelligence artificielle et analyse de données":"Computer Studies, AI and Data Analytics",775,54)
+  line(pro?(f?"3 ateliers · SQL, IA et tests A/B":"3 labs · SQL, AI and A/B testing"):f?"12 leçons   •   12 défis pratiques   •   12 quiz réussis":"12 lessons   •   12 practical challenges   •   12 quizzes passed",865,38)
   line((f?"Émis le ":"Issued ")+new Date().toLocaleDateString(f?"fr-FR":"en-GB",{dateStyle:"long"}),1010,38)
   line(f?"Formation autonome non accréditée   •   Identité non vérifiée":"Non-accredited self-study   •   Identity unverified",1110,31,"#334d61")
- },[display,f])
+ },[display,f,pro])
  function download(){
   canvas.current?.toBlob(blob=>{
    if(!blob){warn(true);return}
@@ -52,7 +52,7 @@ export function Completion({f}:{f:boolean}){
    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   })
  }
- return <section id="completion" className="bg-slate-900 rounded-3xl p-5 space-y-4 scroll-mt-24">
+ return <section id={pro?"advanced-completion":"completion"} className="bg-slate-900 rounded-3xl p-5 space-y-4 scroll-mt-24">
   <h2 className="text-2xl font-bold">{f?"Certificat de fin de parcours":"Certificate of Completion"}</h2>
   <p>{f?"Formation autonome sans accréditation. Utilise un prénom ou un pseudonyme. Le nom reste sur cet appareil.":"This self-study certificate carries no accreditation or identity verification. Use a first name or nickname. Your name stays on this device."}</p>
   <label className="block">{f?"Nom sur le certificat":"Certificate name"}<input autoComplete="off" maxLength={50} value={name} onChange={e=>set(e.target.value)} className="block mt-2 w-full bg-slate-950 border rounded-xl p-3"/></label>

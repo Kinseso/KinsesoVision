@@ -1,39 +1,604 @@
 {
- "welcome":[
-  ["Welcome to Kinseso","Explore • Learn • Create","Welcome to Kinseso. Start with one thing you want to do today.","Bienvenue sur Kinseso. Commence par choisir une activité pour aujourd’hui."],
-  ["Find your tools","Search   →   Star   →   Return","Search the menu for a service. Tap the star to keep a shortcut in this tab.","Cherche un service dans le menu. Utilise l’étoile pour garder un raccourci dans cet onglet."],
-  ["Kinseso Academy","Computing • AI • Data","At Kinseso Academy, try a short lesson in English or French, then test yourself.","À Kinseso Academy, essaie une leçon en anglais ou en français, puis fais le quiz."],
-  ["Business Analysis","Past results   →   Estimate","Explore sample sales in Business Analysis. See how a forecast compares with past results.","Explore des ventes fictives dans Business Analysis. Compare les prévisions aux résultats passés."],
-  ["Creative Pilot","Storyboard   →   Preview","Plan a story in Creative Pilot. Preview the scenes before exporting your work.","Prépare une histoire dans Creative Pilot. Vérifie les scènes avant l’exportation."],
-  ["Social Hub","Connect • Share","Use Social Hub to connect with people. Check what you share and who can see it.","Utilise Social Hub pour rencontrer des gens. Vérifie ce que tu partages et avec qui."],
-  ["TrustCloud","Recording • Evidence Vault","In Trust Cloud, review recordings and check saved backups. Only record with permission.","Dans TrustCloud, consulte les enregistrements et vérifie tes sauvegardes. Demande la permission avant de filmer."],
-  ["Your first step","Search for Academy","Some tools are still in testing. For a first step, search for Academy and try the computer lesson.","Certains outils sont encore en test. Pour commencer, cherche Academy et essaie le cours d’informatique."]
+ "welcome": [
+  [
+   "Welcome to Kinseso",
+   "Explore • Learn • Create",
+   "Welcome to Kinseso. Start with one thing you want to do today.",
+   "Bienvenue sur Kinseso. Commence par choisir une activité pour aujourd’hui."
+  ],
+  [
+   "Find your tools",
+   "Search   →   Star   →   Return",
+   "Search the menu for a service. Tap the star to keep a shortcut in this tab.",
+   "Cherche un service dans le menu. Utilise l’étoile pour garder un raccourci dans cet onglet."
+  ],
+  [
+   "Kinseso Academy",
+   "Computing • AI • Data",
+   "At Kinseso Academy, try a short lesson in English or French, then test yourself.",
+   "À Kinseso Academy, essaie une leçon en anglais ou en français, puis fais le quiz."
+  ],
+  [
+   "Business Analysis",
+   "Past results   →   Estimate",
+   "Explore sample sales in Business Analysis. See how a forecast compares with past results.",
+   "Explore des ventes fictives dans Business Analysis. Compare les prévisions aux résultats passés."
+  ],
+  [
+   "Creative Pilot",
+   "Storyboard   →   Preview",
+   "Plan a story in Creative Pilot. Preview the scenes before exporting your work.",
+   "Prépare une histoire dans Creative Pilot. Vérifie les scènes avant l’exportation."
+  ],
+  [
+   "Social Hub",
+   "Connect • Share",
+   "Use Social Hub to connect with people. Check what you share and who can see it.",
+   "Utilise Social Hub pour rencontrer des gens. Vérifie ce que tu partages et avec qui."
+  ],
+  [
+   "TrustCloud",
+   "Recording • Evidence Vault",
+   "In Trust Cloud, review recordings and check saved backups. Only record with permission.",
+   "Dans TrustCloud, consulte les enregistrements et vérifie tes sauvegardes. Demande la permission avant de filmer."
+  ],
+  [
+   "Your first step",
+   "Search for Academy",
+   "Some tools are still in testing. For a first step, search for Academy and try the computer lesson.",
+   "Certains outils sont encore en test. Pour commencer, cherche Academy et essaie le cours d’informatique."
+  ]
  ],
- "computer":[
-  ["Inside a computer","01   /   Computer studies","Imagine drawing a cat on a computer. What happens when you move the mouse?","Imagine que tu dessines un chat sur un ordinateur. Que se passe-t-il quand tu bouges la souris ?"],
-  ["Input","Mouse   →   Movement","The mouse sends information about your movement. We call that input.","La souris envoie des informations sur ton mouvement. C’est une entrée."],
-  ["Processing","Movement   →   Line","The processor follows instructions to turn the movement into a line.","Le processeur suit des instructions pour transformer le mouvement en trait."],
-  ["Output","Line   →   Screen","The screen shows the line. That is output. Working memory holds the drawing while you edit.","L’écran montre le trait. C’est une sortie. La mémoire vive garde le dessin pendant les modifications."],
-  ["Save your work","Memory   →   Storage","Save the drawing to a drive. That keeps the file available even after the power goes off.","Enregistre le dessin sur un disque. Le fichier reste disponible après l’arrêt."],
-  ["Try it yourself","Microphone   •   Speaker","Now think about a phone. Which takes input, the microphone or the speaker? Pause and decide.","Pense au téléphone. Lequel reçoit une entrée, le micro ou le haut-parleur ? Fais une pause."],
-  ["Check your answer","Sound   →   Microphone","The microphone takes in sound. The speaker plays sound back. Try the quiz below.","Le micro reçoit le son. Le haut-parleur le reproduit. Essaie le quiz."]
+ "computer": [
+  [
+   "Inside a computer",
+   "01   /   Computer studies",
+   "Imagine drawing a cat on a computer. What happens when you move the mouse?",
+   "Imagine que tu dessines un chat sur un ordinateur. Que se passe-t-il quand tu bouges la souris ?"
+  ],
+  [
+   "Input",
+   "Mouse   →   Movement",
+   "The mouse sends information about your movement. We call that input.",
+   "La souris envoie des informations sur ton mouvement. C’est une entrée."
+  ],
+  [
+   "Processing",
+   "Movement   →   Line",
+   "The processor follows instructions to turn the movement into a line.",
+   "Le processeur suit des instructions pour transformer le mouvement en trait."
+  ],
+  [
+   "Output",
+   "Line   →   Screen",
+   "The screen shows the line. That is output. Working memory holds the drawing while you edit.",
+   "L’écran montre le trait. C’est une sortie. La mémoire vive garde le dessin pendant les modifications."
+  ],
+  [
+   "Save your work",
+   "Memory   →   Storage",
+   "Save the drawing to a drive. That keeps the file available even after the power goes off.",
+   "Enregistre le dessin sur un disque. Le fichier reste disponible après l’arrêt."
+  ],
+  [
+   "Try it yourself",
+   "Microphone   •   Speaker",
+   "Now think about a phone. Which takes input, the microphone or the speaker? Pause and decide.",
+   "Pense au téléphone. Lequel reçoit une entrée, le micro ou le haut-parleur ? Fais une pause."
+  ],
+  [
+   "Check your answer",
+   "Sound   →   Microphone",
+   "The microphone takes in sound. The speaker plays sound back. Try the quiz below.",
+   "Le micro reçoit le son. Le haut-parleur le reproduit. Essaie le quiz."
+  ]
  ],
- "machine":[
-  ["Teach a machine","02   /   AI studies","Can a computer guess a fruit from its weight? Let us train a small classifier.","Un ordinateur peut-il deviner un fruit à partir de son poids ? Entraînons un petit modèle."],
-  ["Training examples","Grape   5 g     •     Melon   900 g","Our grape weighs five grams. Our melon weighs nine hundred grams.","Notre grain de raisin pèse cinq grammes. Notre melon pèse neuf cents grammes."],
-  ["Feature and label","Weight   →   Fruit type","Weight is the feature we measure. Fruit type is the label we want to predict.","Le poids est la caractéristique mesurée. Le type de fruit est l’étiquette à prédire."],
-  ["A mystery fruit","400 g","A new fruit weighs four hundred grams. Which training weight is closer?","Un nouveau fruit pèse quatre cents grammes. Quel exemple est le plus proche ?"],
-  ["Compare distances","395 g   <   500 g","The gaps are three hundred and ninety five grams, and five hundred grams. The grape wins.","Les écarts sont de 395 et 500 grammes. Le raisin est le plus proche."],
-  ["A surprising guess","Nearest   ≠   Correct","A grape that heavy sounds unlikely. With only two examples, our model can get it wrong.","Un raisin aussi lourd semble improbable. Avec deux exemples seulement, le modèle peut se tromper."],
-  ["Your experiment","Set the melon to 600 g","In the lab, change the melon to six hundred grams. What happens to the prediction, and why?","Dans le laboratoire, règle le melon sur 600 grammes. Comment et pourquoi la prédiction change-t-elle ?"]
+ "machine": [
+  [
+   "Teach a machine",
+   "02   /   AI studies",
+   "Can a computer guess a fruit from its weight? Let us train a small classifier.",
+   "Un ordinateur peut-il deviner un fruit à partir de son poids ? Entraînons un petit modèle."
+  ],
+  [
+   "Training examples",
+   "Grape   5 g     •     Melon   900 g",
+   "Our grape weighs five grams. Our melon weighs nine hundred grams.",
+   "Notre grain de raisin pèse cinq grammes. Notre melon pèse neuf cents grammes."
+  ],
+  [
+   "Feature and label",
+   "Weight   →   Fruit type",
+   "Weight is the feature we measure. Fruit type is the label we want to predict.",
+   "Le poids est la caractéristique mesurée. Le type de fruit est l’étiquette à prédire."
+  ],
+  [
+   "A mystery fruit",
+   "400 g",
+   "A new fruit weighs four hundred grams. Which training weight is closer?",
+   "Un nouveau fruit pèse quatre cents grammes. Quel exemple est le plus proche ?"
+  ],
+  [
+   "Compare distances",
+   "395 g   <   500 g",
+   "The gaps are three hundred and ninety five grams, and five hundred grams. The grape wins.",
+   "Les écarts sont de 395 et 500 grammes. Le raisin est le plus proche."
+  ],
+  [
+   "A surprising guess",
+   "Nearest   ≠   Correct",
+   "A grape that heavy sounds unlikely. With only two examples, our model can get it wrong.",
+   "Un raisin aussi lourd semble improbable. Avec deux exemples seulement, le modèle peut se tromper."
+  ],
+  [
+   "Your experiment",
+   "Set the melon to 600 g",
+   "In the lab, change the melon to six hundred grams. What happens to the prediction, and why?",
+   "Dans le laboratoire, règle le melon sur 600 grammes. Comment et pourquoi la prédiction change-t-elle ?"
+  ]
  ],
- "median":[
-  ["Mean or median?","03   /   Data analytics","Three friends read two, three, and twenty five pages. What is a typical reading session?","Trois amis lisent deux, trois et vingt-cinq pages. Que représente une séance typique ?"],
-  ["Find the total","2   +   3   +   25   =   30","Add the pages. Two plus three plus twenty five makes thirty pages.","Additionne les pages. Deux plus trois plus vingt-cinq font trente pages."],
-  ["Calculate the mean","30   ÷   3   =   10","Divide by three readers. The mean is ten pages. But two readers read much less.","Divise par trois lecteurs. La moyenne est de dix pages. Deux lecteurs ont lu bien moins."],
-  ["Sort the numbers","2        3        25","Put the numbers in order. The middle value is three. That is the median.","Classe les nombres. La valeur centrale est trois. C’est la médiane."],
-  ["Change one value","2        3        55","What if the last reader read fifty five pages instead? Pause and work out both answers.","Et si le dernier ami avait lu cinquante-cinq pages ? Fais une pause et calcule les deux résultats."],
-  ["Compare","Mean   20     •     Median   3","The new mean is twenty. The median stays at three. One large value moved the mean.","La nouvelle moyenne vaut vingt. La médiane reste à trois. Une grande valeur a modifié la moyenne."],
-  ["Choose your measure","Typical   •   Total","The median describes the middle reader. To find the total, multiply the mean by the number of readers.","La médiane décrit le lecteur du milieu. Pour trouver le total, multiplie la moyenne par le nombre de lecteurs."]
+ "median": [
+  [
+   "Mean or median?",
+   "03   /   Data analytics",
+   "Three friends read two, three, and twenty five pages. What is a typical reading session?",
+   "Trois amis lisent deux, trois et vingt-cinq pages. Que représente une séance typique ?"
+  ],
+  [
+   "Find the total",
+   "2   +   3   +   25   =   30",
+   "Add the pages. Two plus three plus twenty five makes thirty pages.",
+   "Additionne les pages. Deux plus trois plus vingt-cinq font trente pages."
+  ],
+  [
+   "Calculate the mean",
+   "30   ÷   3   =   10",
+   "Divide by three readers. The mean is ten pages. But two readers read much less.",
+   "Divise par trois lecteurs. La moyenne est de dix pages. Deux lecteurs ont lu bien moins."
+  ],
+  [
+   "Sort the numbers",
+   "2        3        25",
+   "Put the numbers in order. The middle value is three. That is the median.",
+   "Classe les nombres. La valeur centrale est trois. C’est la médiane."
+  ],
+  [
+   "Change one value",
+   "2        3        55",
+   "What if the last reader read fifty five pages instead? Pause and work out both answers.",
+   "Et si le dernier ami avait lu cinquante-cinq pages ? Fais une pause et calcule les deux résultats."
+  ],
+  [
+   "Compare",
+   "Mean   20     •     Median   3",
+   "The new mean is twenty. The median stays at three. One large value moved the mean.",
+   "La nouvelle moyenne vaut vingt. La médiane reste à trois. Une grande valeur a modifié la moyenne."
+  ],
+  [
+   "Choose your measure",
+   "Typical   •   Total",
+   "The median describes the middle reader. To find the total, multiply the mean by the number of readers.",
+   "La médiane décrit le lecteur du milieu. Pour trouver le total, multiplie la moyenne par le nombre de lecteurs."
+  ]
+ ],
+ "algorithm": [
+  [
+   "Core concept",
+   "Think like a programmer",
+   "An algorithm is an ordered set of steps. A loop repeats a step. A condition chooses what happens next.",
+   "Un algorithme est une suite d’étapes. Une boucle répète une étape. Une condition détermine la suite."
+  ],
+  [
+   "Worked example",
+   "Think like a programmer",
+   "Start at 1. Repeat “add 2” three times. Trace the values on paper to get 1 → 3 → 5 → 7.",
+   "Pars de 1. Ajoute 2 trois fois. Note les valeurs sur papier pour obtenir 1 → 3 → 5 → 7."
+  ],
+  [
+   "Pause and try",
+   "Think like a programmer",
+   "Start at 0. Repeat “add 4” three times, then subtract 1. Write each value.",
+   "Pars de 0. Ajoute 4 trois fois puis retire 1. Note chaque valeur."
+  ],
+  [
+   "Your decision",
+   "Think like a programmer",
+   "Start at 2. Add 3 twice. Where do you finish?",
+   "Pars de 2 et ajoute 3 deux fois. Quel est le résultat ?"
+  ],
+  [
+   "Check your reasoning",
+   "Think like a programmer",
+   "First 2 + 3 = 5, then 5 + 3 = 8. Count the repetitions, not the starting value.",
+   "On obtient 2 + 3 = 5 puis 5 + 3 = 8. Compte les répétitions."
+  ]
+ ],
+ "phishing": [
+  [
+   "Core concept",
+   "Protect your accounts",
+   "Phishing messages try to rush you into sharing a secret. Keep passwords and login codes private. Check a request using a trusted route.",
+   "L’hameçonnage cherche à te faire révéler un secret dans l’urgence. Garde tes mots de passe et tes codes secrets. Vérifie chaque demande par un moyen sûr."
+  ],
+  [
+   "Worked example",
+   "Protect your accounts",
+   "A message promises free game coins for a login code. Close it and open the official game app yourself.",
+   "Un message promet des pièces de jeu en échange de ton code. Ferme le message et ouvre toi-même l’application officielle."
+  ],
+  [
+   "Pause and try",
+   "Protect your accounts",
+   "On paper invent a message with two warning signs. Never use real names or codes. Show a trusted adult how you would check it.",
+   "Sur papier, invente un message avec deux signes suspects. N’utilise aucun vrai nom ni code. Explique ta vérification à un adulte de confiance."
+  ],
+  [
+   "Your decision",
+   "Protect your accounts",
+   "A stranger asks for a login code. What should you do?",
+   "Un inconnu demande ton code de connexion. Que faire ?"
+  ],
+  [
+   "Check your reasoning",
+   "Protect your accounts",
+   "Even a convincing message can be fake. Never share a login code.",
+   "Même un message crédible peut être faux. Ne communique jamais ton code."
+  ]
+ ],
+ "fairness": [
+  [
+   "Core concept",
+   "Fair tests for AI",
+   "A model can memorise examples. Test it on fresh examples that represent the situations where it will be used. Check results for different groups.",
+   "Un modèle peut mémoriser les exemples. Teste-le sur de nouveaux cas représentatifs. Compare les résultats entre groupes."
+  ],
+  [
+   "Worked example",
+   "Fair tests for AI",
+   "A camera recognises 9 of 10 red bikes but only 2 of 10 blue bikes. A single overall score hides the gap.",
+   "Une caméra reconnaît 9 vélos rouges sur 10 mais seulement 2 bleus sur 10. Un score global masque cet écart."
+  ],
+  [
+   "Pause and try",
+   "Fair tests for AI",
+   "Draw two ten-square bars. Shade the correct answers for each colour. Plan a test with new photos under similar lighting.",
+   "Dessine deux barres de dix cases. Colorie les bonnes réponses par couleur. Prévois de nouvelles photos sous un éclairage comparable."
+  ],
+  [
+   "Your decision",
+   "Fair tests for AI",
+   "Which test tells us more about performance on new bikes?",
+   "Quel test évalue le mieux la reconnaissance de nouveaux vélos ?"
+  ],
+  [
+   "Check your reasoning",
+   "Fair tests for AI",
+   "New examples reveal errors that memorisation can hide. Investigate lighting and sample balance before drawing conclusions.",
+   "Les nouveaux cas révèlent des erreurs cachées. Vérifie la lumière et l’équilibre des exemples avant de conclure."
+  ]
+ ],
+ "verification": [
+  [
+   "Core concept",
+   "Check a generated answer",
+   "Generative AI predicts plausible content. It can invent facts. Give a clear task, audience and format, and check its claims against trusted sources.",
+   "Une IA générative produit un contenu plausible. Elle peut inventer des faits. Précise la tâche, le public et le format, puis vérifie les affirmations."
+  ],
+  [
+   "Worked example",
+   "Check a generated answer",
+   "Try a paper prompt asking for three facts about the Moon for a ten-year-old. If the answer says the Moon makes its own light, check a science textbook. Moonlight is reflected sunlight.",
+   "Sur papier, demande trois faits sur la Lune pour un enfant de dix ans. Si la réponse affirme que la Lune émet sa propre lumière, consulte un manuel. Elle reflète la lumière du Soleil."
+  ],
+  [
+   "Pause and try",
+   "Check a generated answer",
+   "Write a prompt for a two-line science poster. Underline the parts you would verify. Leave out personal details.",
+   "Écris une consigne pour une affiche scientifique en deux lignes. Souligne les faits à vérifier. Évite les détails personnels."
+  ],
+  [
+   "Your decision",
+   "Check a generated answer",
+   "How should you check a surprising claim?",
+   "Comment vérifier une affirmation surprenante ?"
+  ],
+  [
+   "Check your reasoning",
+   "Check a generated answer",
+   "Confident language is no guarantee of accuracy. Check the original source and date.",
+   "Un ton assuré ne garantit rien. Vérifie la source et sa date."
+  ]
+ ],
+ "cleaning": [
+  [
+   "Core concept",
+   "Clean a spreadsheet",
+   "Rows represent observations. Columns describe them. Check for missing values, inconsistent units and repeated records before doing arithmetic.",
+   "Une ligne représente une observation. Les colonnes la décrivent. Cherche les valeurs manquantes, les unités différentes et les doublons avant de calculer."
+  ],
+  [
+   "Worked example",
+   "Clean a spreadsheet",
+   "A shop lists sales of 4, blank and 8. The two known sales average 6. Treating the blank as zero would change the average to 4.",
+   "Les ventes indiquées sont 4, une case vide et 8. La moyenne des deux valeurs connues vaut 6. Remplacer la case vide par zéro donnerait 4."
+  ],
+  [
+   "Pause and try",
+   "Clean a spreadsheet",
+   "Make a table of three fictional orders. Copy one order twice. Which identifier would help find the duplicate?",
+   "Crée trois commandes fictives. Recopie une commande deux fois. Quel identifiant aiderait à repérer le doublon ?"
+  ],
+  [
+   "Your decision",
+   "Clean a spreadsheet",
+   "What does a blank sales cell mean without more information?",
+   "Que signifie une case de vente vide sans autre indication ?"
+  ],
+  [
+   "Check your reasoning",
+   "Clean a spreadsheet",
+   "Zero is a measured value. Check the source before replacing missing data.",
+   "Zéro est une valeur mesurée. Vérifie la source avant de remplacer une donnée absente."
+  ]
+ ],
+ "forecast": [
+  [
+   "Core concept",
+   "From charts to forecasts",
+   "Use bars to compare categories and a line for change over time. A trend model fits past observations and estimates what might happen next.",
+   "Utilise des barres pour comparer des catégories et une courbe pour suivre une évolution. Un modèle de tendance estime la suite à partir du passé."
+  ],
+  [
+   "Worked example",
+   "From charts to forecasts",
+   "Weekly orders rise from 10 to 12 to 14. Continuing the pattern gives 16, but a holiday could change demand.",
+   "Les commandes hebdomadaires passent de 10 à 12 puis 14. Si la tendance continue, on attend 16, mais des vacances pourraient modifier la demande."
+  ],
+  [
+   "Pause and try",
+   "From charts to forecasts",
+   "Draw a line through the orders. Mark the next point with a dotted line. Try the Business Analysis sample and compare its model errors.",
+   "Trace la courbe. Ajoute le prochain point en pointillés. Compare les erreurs des modèles dans Business Analysis."
+  ],
+  [
+   "Your decision",
+   "From charts to forecasts",
+   "What does the value 16 represent?",
+   "Que représente la valeur 16 ?"
+  ],
+  [
+   "Check your reasoning",
+   "From charts to forecasts",
+   "A forecast depends on assumptions. Compare it with actual results when they arrive.",
+   "Une prévision dépend des hypothèses. Compare-la aux résultats réels dès leur arrivée."
+  ]
+ ],
+ "conversion": [
+  [
+   "Core concept",
+   "Compare conversion rates",
+   "A conversion rate shows the fraction of visits that led to a chosen action. Divide actions by visits and multiply by 100. Count at most one action per visit.",
+   "Le taux de conversion indique la part des visites qui aboutissent à une action. Divise les actions par les visites puis multiplie par 100. Compte une action au maximum par visite."
+  ],
+  [
+   "Worked example",
+   "Compare conversion rates",
+   "A club gets 12 sign-ups from 60 visits. A second gets 15 from 100. The first converts 20% and the second 15%, even though the second has more sign-ups.",
+   "Un club obtient 12 inscriptions en 60 visites. Un autre en obtient 15 en 100 visites. Le premier atteint 20 % et le second 15 %, même si le second a plus d’inscriptions."
+  ],
+  [
+   "Pause and try",
+   "Compare conversion rates",
+   "In the lab, compare 8 sign-ups from 40 visits with 12 from 80. Decide which club has the higher rate and which gained more people.",
+   "Compare 8 inscriptions en 40 visites et 12 en 80. Quel club a le meilleur taux ? Lequel a gagné le plus de membres ?"
+  ],
+  [
+   "Your decision",
+   "Compare conversion rates",
+   "What percentage is 9 sign-ups from 30 visits?",
+   "Quel pourcentage représentent 9 inscriptions en 30 visites ?"
+  ],
+  [
+   "Check your reasoning",
+   "Compare conversion rates",
+   "Nine divided by thirty is 0.3. Multiply by 100 to get 30%.",
+   "Neuf divisé par trente donne 0,3. Multiplie par 100 pour obtenir 30 %."
+  ]
+ ],
+ "errors": [
+  [
+   "Core concept",
+   "Measure prediction errors",
+   "Subtract an actual result from a prediction and take the absolute value. Average these distances to get the mean absolute error, or MAE.",
+   "Calcule la différence entre chaque prévision et la réalité. Prends la valeur absolue de chaque écart, puis la moyenne pour obtenir l’erreur absolue moyenne."
+  ],
+  [
+   "Worked example",
+   "Measure prediction errors",
+   "A shop predicts 12 and 18 orders. It receives 10 and 22. The absolute errors are 2 and 4, so the MAE is 3 orders.",
+   "Une boutique prévoit 12 et 18 commandes. Elle en reçoit 10 et 22. Les écarts absolus sont 2 et 4. La moyenne est donc de 3 commandes."
+  ],
+  [
+   "Pause and try",
+   "Measure prediction errors",
+   "In the lab, change a prediction from 12 to 8. Why does the error stay the same? Try matching both actual values.",
+   "Remplace la prévision de 12 par 8. Pourquoi l’erreur reste-t-elle identique ? Essaie de retrouver les deux valeurs réelles."
+  ],
+  [
+   "Your decision",
+   "Measure prediction errors",
+   "What is the MAE for absolute errors of 1 and 5?",
+   "Quelle est la moyenne des erreurs absolues 1 et 5 ?"
+  ],
+  [
+   "Check your reasoning",
+   "Measure prediction errors",
+   "Add the two distances and divide by two. Signs cannot cancel each other.",
+   "Additionne les distances et divise par deux. Les signes ne peuvent pas se compenser."
+  ]
+ ],
+ "precision": [
+  [
+   "Core concept",
+   "Check a classifier",
+   "A spam filter can miss spam or flag an ordinary message. Precision asks how many flagged messages really were spam. Recall asks how much of all spam the filter found.",
+   "Un filtre peut manquer des courriers indésirables ou signaler un message normal. La précision mesure la part des signalements corrects. Le rappel mesure la part des indésirables trouvés."
+  ],
+  [
+   "Worked example",
+   "Check a classifier",
+   "A filter flags 10 messages. Eight are spam and two are ordinary. It misses four other spam messages. Precision is 8 out of 10. Recall is 8 out of 12.",
+   "Sur 10 messages signalés, 8 sont indésirables. Le filtre manque 4 autres indésirables. La précision vaut 8 sur 10. Le rappel vaut 8 sur 12."
+  ],
+  [
+   "Pause and try",
+   "Check a classifier",
+   "Set missed spam to zero and keep the other values fixed. Which percentage changes? Think about why a human review might help.",
+   "Mets le nombre de messages manqués à zéro. Quel taux change ? Pourquoi une vérification humaine serait-elle utile ?"
+  ],
+  [
+   "Your decision",
+   "Check a classifier",
+   "Which measure asks how much of all spam was found?",
+   "Quelle mesure indique la part des indésirables trouvés ?"
+  ],
+  [
+   "Check your reasoning",
+   "Check a classifier",
+   "Recall divides correctly flagged spam by all actual spam, including missed messages.",
+   "Le rappel divise les indésirables trouvés par tous les indésirables, y compris les messages manqués."
+  ]
+ ],
+ "joins": [
+  [
+   "The revenue audit",
+   "SQL • Cardinality",
+   "Your sales dashboard doubles revenue after a join. How can you trace the error without losing valid sales?",
+   "Le chiffre d’affaires double après une jointure. Comment détecter l’erreur sans perdre de ventes ?"
+  ],
+  [
+   "Define the grain",
+   "Orders · 1 row per order",
+   "Start by naming the grain of each table. Orders has one row per order. Items has one row per product line.",
+   "Définissez la granularité. Commandes contient une ligne par commande. Articles contient une ligne par produit commandé."
+  ],
+  [
+   "Inspect the keys",
+   "A · £80 × 3     B · £40 × 1",
+   "Order A is worth eighty pounds and has three lines. Order B is worth forty pounds and has just one.",
+   "La commande A vaut 80 livres pour trois lignes. La commande B vaut 40 livres pour une seule ligne."
+  ],
+  [
+   "Trace the join",
+   "80 + 80 + 80 + 40 = 280",
+   "Join on order number and sum the order totals. You get two hundred and eighty pounds. The true total is one hundred and twenty.",
+   "La somme après jointure atteint 280 livres. Le montant réel est de 120 livres."
+  ],
+  [
+   "Avoid a false fix",
+   "SUM(DISTINCT total)",
+   "Removing duplicate amounts looks tempting. But two different orders can have the same price. That shortcut loses money.",
+   "Supprimer les montants identiques semble tentant. Deux commandes différentes peuvent avoir le même prix. Ce raccourci fausse le total."
+  ],
+  [
+   "Aggregate first",
+   "GROUP BY order_id",
+   "Group item rows by order number before joining. Then use a left join from orders so that orders without lines remain visible.",
+   "Regroupez les articles par commande avant la jointure. Une jointure gauche conserve même les commandes sans article."
+  ],
+  [
+   "Reconcile the result",
+   "Rows · Unique keys · Total",
+   "Check the row count, distinct order count and total against the source. In the lab, give both orders the same price and test your fix.",
+   "Vérifiez le nombre de lignes, les clés distinctes et le total. Dans le laboratoire, donnez le même prix aux deux commandes."
+  ]
+ ],
+ "threshold": [
+  [
+   "Choose a threshold",
+   "AI • Decision costs",
+   "A fraud model produces a score. Your team needs a rule for deciding which orders deserve manual review.",
+   "Un modèle produit un score de fraude. Votre équipe doit décider quelles commandes examiner."
+  ],
+  [
+   "Define the cost",
+   "False alarm £3 · Miss £40",
+   "An unnecessary review costs three pounds. Missing a fraudulent order costs forty. These are illustrative costs.",
+   "Un contrôle inutile coûte trois livres. Une fraude manquée coûte quarante livres. Ces coûts sont fictifs."
+  ],
+  [
+   "Compare one cohort",
+   "Same 1,000 orders",
+   "Run both thresholds on the same thousand labelled orders. Keep these observations separate from model training.",
+   "Testez les deux seuils sur les mêmes mille commandes étiquetées, distinctes des données d’entraînement."
+  ],
+  [
+   "Lower threshold",
+   "60 false alarms · 2 misses",
+   "The lower threshold creates sixty false alarms and misses two cases. Multiply each count by its cost. The total is two hundred and sixty pounds.",
+   "Le seuil bas donne 60 fausses alertes et deux fraudes manquées. Le coût total atteint 260 livres."
+  ],
+  [
+   "Higher threshold",
+   "10 false alarms · 8 misses",
+   "At the higher threshold, ten false alarms and eight missed cases cost three hundred and fifty pounds. Fewer alerts can cost more.",
+   "Au seuil haut, dix fausses alertes et huit fraudes manquées coûtent 350 livres. Moins d’alertes peut coûter plus cher."
+  ],
+  [
+   "Stress test",
+   "150 ÷ 6 = £25",
+   "The lower threshold adds fifty false alarms to prevent six misses. At twenty five pounds per miss, the two policies break even.",
+   "Le seuil bas ajoute 50 fausses alertes et évite six fraudes manquées. À 25 livres par fraude manquée, les coûts sont égaux."
+  ],
+  [
+   "Validate before rollout",
+   "Capacity · Drift · Fairness",
+   "Check review capacity and error rates across groups. Validate your chosen rule on a fresh time period. Then change the cost assumptions in the lab.",
+   "Vérifiez la capacité et les erreurs par groupe. Validez la règle sur une nouvelle période, puis modifiez les coûts dans le laboratoire."
+  ]
+ ],
+ "experiment": [
+  [
+   "A controlled experiment",
+   "Analytics • Incremental value",
+   "A retailer wants to replace its checkout page. More signups alone cannot tell you whether the new design helped.",
+   "Un commerçant veut changer sa page de paiement. Le nombre d’inscriptions seul ne suffit pas pour juger son effet."
+  ],
+  [
+   "Define the test",
+   "Randomise by visitor",
+   "Randomly assign visitors to one design. Keep returning visitors in the same group and count each person once.",
+   "Attribuez une version au hasard à chaque visiteur. Gardez cette version à chaque retour et comptez chaque personne une seule fois."
+  ],
+  [
+   "Measure conversion",
+   "Control 80/1,000 · Test 100/1,000",
+   "Eighty of a thousand control visitors convert. A hundred of a thousand convert on the new page. Compare eight percent with ten percent.",
+   "Le groupe témoin compte 80 conversions sur 1 000, contre 100 sur 1 000 avec la nouvelle page. Comparez 8 % et 10 %."
+  ],
+  [
+   "Separate two effects",
+   "2 points · 25% relative lift",
+   "The absolute gain is two percentage points. Divide two by the original eight for a relative lift of twenty five percent.",
+   "Le gain absolu est de deux points. Divisez deux par huit pour obtenir une hausse relative de 25 %."
+  ],
+  [
+   "Quantify uncertainty",
+   "SE ≈ 1.28 percentage points",
+   "For independent visitors, add each rate times its complement divided by its sample size. The square root gives the standard error.",
+   "Pour des visiteurs indépendants, additionnez chaque taux multiplié par son complément et divisé par son effectif. Prenez la racine carrée."
+  ],
+  [
+   "Read the interval",
+   "95% interval ≈ −0.51 to +4.51 points",
+   "Take the difference, plus or minus one point nine six standard errors. This approximate interval includes zero. The result is inconclusive.",
+   "Ajoutez et retranchez 1,96 erreur type à la différence. Cet intervalle approximatif contient zéro. Le résultat reste incertain."
+  ],
+  [
+   "Make a decision",
+   "Plan · Measure · Review",
+   "Set the sample size and stopping rule before testing. Check refunds and page speed too. In the lab, increase conversions and inspect the interval.",
+   "Fixez au préalable la taille et la règle d’arrêt. Surveillez les remboursements et la vitesse. Modifiez les conversions et observez l’intervalle."
+  ]
  ]
 }

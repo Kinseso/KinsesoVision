@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.367
+A fraud model produces a score. Your team needs a rule for deciding which orders deserve manual review.
+
+00:00:07.367 --> 00:00:15.167
+An unnecessary review costs three pounds. Missing a fraudulent order costs forty. These are illustrative costs.
+
+00:00:15.167 --> 00:00:23.067
+Run both thresholds on the same thousand labelled orders. Keep these observations separate from model training.
+
+00:00:23.067 --> 00:00:33.667
+The lower threshold creates sixty false alarms and misses two cases. Multiply each count by its cost. The total is two hundred and sixty pounds.
+
+00:00:33.667 --> 00:00:42.467
+At the higher threshold, ten false alarms and eight missed cases cost three hundred and fifty pounds. Fewer alerts can cost more.
+
+00:00:42.467 --> 00:00:51.600
+The lower threshold adds fifty false alarms to prevent six misses. At twenty five pounds per miss, the two policies break even.
+
+00:00:51.600 --> 00:01:01.867
+Check review capacity and error rates across groups. Validate your chosen rule on a fresh time period. Then change the cost assumptions in the lab.

@@ -34,11 +34,29 @@ try:
   def login(who):
    ctx=b.new_context(viewport={'width':390,'height':844})
    req=ctx.request
-   csrf=req.get(url+'/api/auth/csrf').json()['csrfToken']
+   page=ctx.new_page()
+   staff=who=="admin"
+   def fill(path):
+    page.goto(url+path,wait_until="networkidle")
+    assert bool(page.locator('input[name=otp]').count())==(path=="/login/staff")
+    page.locator('input[name=email]').fill(who.upper()+uid+'@example.invalid')
+    if who=='free': page.locator('#password').evaluate('(el,value)=>{el.value=value}',pw)
+    else: page.locator('#password').fill(pw)
+   fill("/login")
+   if staff:
+    page.locator('form button[type=submit]').click()
+    page.locator('form [role=alert]').wait_for()
+    assert not req.get(url+'/api/auth/session').json().get("user")
+    fill("/login/staff")
    mac=hmac.digest(key,struct.pack('>Q',int(time.time()/30)),'sha1')
    k=mac[-1]&15
    otp=str((int.from_bytes(mac[k:k+4],'big')&0x7fffffff)%1000000).zfill(6)
-   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,otp=otp if who=='admin' else '',csrfToken=csrf,json='true'))
+   if staff: page.locator('input[name=otp]').fill(otp)
+   page.locator('form button[type=submit]').click()
+   page.wait_for_url(url+"/",timeout=12000)
+   page.reload(wait_until="networkidle")
+   assert bool(req.get(url+'/api/auth/session').json()['user']['staffVerified'])==staff
+   page.close()
    assert req.get(url+'/api/auth/session').json().get('user',{}).get('email')==who+uid+'@example.invalid',who
    return ctx
   author,helper,viewer=login('free'),login('paid'),login('agencyone')
