@@ -155,7 +155,7 @@ export const authOptions: AuthOptions = {
   },
 
   callbacks: {
-    async jwt({token,user}){
+    async jwt({token,user,trigger,session}){
       if(user){
         token.accessRevision=(user as any).accessRevision
         token.version=(user as any).credentialVersion
@@ -182,19 +182,37 @@ export const authOptions: AuthOptions = {
         if(token.accessMode==="admin"&&(!staff||!administrator(staff.ref,access)))return null as any
         const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
+        // Session updates carry untrusted input. Only a validated enrolment can switch.
+        if(trigger==="update"&&staff&&session?.action==="switchRole"&&session.owner===token.sub){
+          const target=session.target
+          const canAdmin=administrator(staff.ref,access)
+          if(target!=="member"&&target!=="staff"&&!(target==="admin"&&canAdmin))return token
+          const current=token.memberStamp?"member":token.accessMode??(canAdmin?"admin":"staff")
+          if(current===target)return token
+          if(target==="admin"||current==="member"){
+            if(typeof session.otp!=="string"||!await allowAttempt("roleSwitch",token.sub,undefined))return token
+            const step=matchingStep(staff.key,session.otp,now)
+            if(step===null||!await consumeStep(staff.ref,step))return token
+          }
+          const stamp=version(staff.ref+staff.key)
+          token.accessMode=target
+          token.memberStamp=target==="member"?stamp:null
+          token.staffStamp=target==="member"?null:stamp
+          if(current==="member")token.staffUntil=now+1800000
+        }
       }
       return token
     },
     async session({session,token}) { if(session.user && token.sub){
-      const access=token.staffStamp?await member(reference(token.sub)!):undefined
-      const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?await staffKey(token.sub,access):null
+      const access=(token.staffStamp||token.memberStamp)?await member(reference(token.sub)!):undefined
+      const staff=(token.memberStamp||token.staffStamp&&Number(token.staffUntil)>Date.now())?await staffKey(token.sub,access):null
       // Pre-selection staff tokens retain their original short expiry and permissions.
       const legacy=token.accessMode===undefined
       const staffVerified=!!staff&&(legacy||token.accessMode==="staff"||token.accessMode==="admin")&&token.staffStamp===version(staff.ref+staff.key)
       const adminVerified=staffVerified&&(legacy||token.accessMode==="admin")&&administrator(staff.ref,access)
       const enrolledMember=!!token.memberStamp&&token.accessMode==="member"&&!token.staffStamp
       const chiefVerified=adminVerified&&(access?.mode==="chief"||staff.ref===process.env.KINSESO_CHIEF_REF)
-       Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,enrolledMember,chiefVerified,
+       Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,enrolledMember,chiefVerified,canAdmin:!!staff&&administrator(staff.ref,access),
          managedStaff:staffVerified&&!!access&&["invited","admin","chief"].includes(access.mode),
          ...(adminVerified?{roleRevision:access?.revision||0}:{})})
     } return session } },

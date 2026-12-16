@@ -128,7 +128,7 @@ export default function AccountForm({register,recovery=false,staff=false}: {regi
         </label>
         <p className="text-sm text-zinc-300">Member opens your personal account. Staff opens the support desk. Administrator adds management tools only for authorised administrators.</p>
         <label>Authenticator code<input className={inputStyle} name="otp" required pattern="[0-9]{6}" autoComplete="one-time-code" inputMode="numeric" maxLength={6}/></label>
-        <small>This account requires two-step verification. Enter your email, password and a fresh six-digit code from your authenticator app. Staff and administrator sessions last 30 minutes. To switch roles, sign out and use a new code.</small>
+        <small>This account requires two-step verification. Enter your email, password and a fresh six-digit code from your authenticator app. Staff and administrator sessions last 30 minutes. Select your name after signing in to switch roles.</small>
       </div>}
       {register && <div>
         <PasswordField label="Confirm password" value={confirmation} change={setConfirmation} register confirm invalid={!!confirmation && mismatch}/>

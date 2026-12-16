@@ -67,10 +67,44 @@ try:
     assert req.get(url+"/api/v1/support").json()["staff"]==(mode!="member")
     if mode!="admin": assert req.get(url+"/api/v1/control").status==403
     if mode=="member":
-     page.locator('header details summary').filter(has_text="Fixture").first.click()
-     page.get_by_text("Sign out and switch role",exact=True).click()
-     page.wait_for_url(url+"/login/staff",timeout=12000)
-     assert not req.get(url+'/api/auth/session').json().get("user")
+     def choose(label):
+      page.locator('header details summary').filter(has_text="Fixture").first.click()
+      menu=page.get_by_role("region",name="Switch role")
+      menu.get_by_role("button",name=label,exact=True).click()
+      return menu
+     def submit(menu,label,value):
+      menu.get_by_label("Fresh authenticator code").fill(value)
+      menu.get_by_role("button",name="Switch to "+label,exact=True).click()
+     def elevate(label,offset):
+      menu=choose(label)
+      if not offset:
+       submit(menu,label,otp)
+       menu.get_by_role("alert").wait_for()
+       assert not req.get(url+"/api/v1/support").json()["staff"]
+      mac=hmac.digest(key,struct.pack(">Q",int(time.time()/30)+offset),"sha1")
+      pos=mac[-1]&15
+      fresh=str((int.from_bytes(mac[pos:pos+4],"big")&0x7fffffff)%1000000).zfill(6)
+      submit(menu,label,fresh)
+      page.wait_for_url(url+"/admin",wait_until="networkidle",timeout=15000)
+      current=req.get(url+"/api/auth/session").json()["user"]
+      assert current["id"]==uid and current["staffVerified"]
+      assert current["adminVerified"]==(label=="Administrator")
+     elevate("Staff",0)
+     assert req.get(url+"/api/v1/control").status==403
+     assert req.get(url+"/api/v1/support").json()["staff"]
+     choose("Member")
+     page.wait_for_url(url+"/",wait_until="networkidle",timeout=15000)
+     assert not req.get(url+"/api/v1/support").json()["staff"]
+     assert req.get(url+"/api/auth/session").json()["user"]["id"]==uid
+     page.set_viewport_size({"width":1280,"height":800})
+     elevate("Administrator",1)
+     print("Mobile staff, replay denial, member downgrade and desktop administrator switch passed")
+   else:
+    assert page.locator('header [aria-label="Switch role"]').count()==0
+    csrf=req.get(url+"/api/auth/csrf").json()["csrfToken"]
+    result=req.post(url+"/api/auth/session",data={"csrfToken":csrf,"data":{"action":"switchRole","target":"admin","owner":identity["id"],"adminVerified":True,"otp":"123456"}})
+    assert result.ok and not result.json()["user"]["staffVerified"]
+    assert req.get(url+"/api/v1/control").status==403
    page.close()
    return ctx
   author,helper,viewer=login('free'),login('paid'),login('agencyone')
@@ -104,9 +138,7 @@ try:
   assert activity(author)==dict(published=1,engaged=1,shares=0,helpful=0)
   assert activity(helper)["helpful"]==1 and not any(activity(viewer).values())
   print("Day-one activity, deduplication and private counts passed")
-  login("admin","member").close()
-  login("admin","staff").close()
-  admin=login("admin","admin")
+  admin=login("admin","member")
   def permission(ctx,body):
    return ctx.request.post(url+"/api/v1/control",headers={"origin":url},data=body)
   target="delegate"+uid+"@example.invalid"

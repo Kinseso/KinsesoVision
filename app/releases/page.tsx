@@ -6,6 +6,7 @@ export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Switch roles from your name</h2><p>Enrolled team members can select their name to move between assigned roles without signing out. Use a fresh authenticator code for higher access. Select Member to return to your personal account.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Account closure and creator activity</h2><p>Eligible members can close sign-in and request erasure from Privacy and access. Remaining records require review. Your private creator activity summary starts at zero with no follower threshold. Cash rewards remain unavailable.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Privacy settings</h2><p>Account deletion requests now ask for confirmation before submission for manual review. Private settings and staff sign-in cannot be embedded in other pages.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Choose how you sign in</h2><p>Enrolled team members can use their personal account or choose an assigned work role during verification. Use the account menu to sign out and switch roles.</p></article>
