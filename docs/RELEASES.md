@@ -158,3 +158,7 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 39 • 16 December 2026
 
 [Live notes](https://www.kinsesogroups.co.uk/releases). Development e36b37f, production 831c58d, rollback rollback/pre-academy-a2d4807. Separate personal and staff login forms, password manager handling, updated introduction and 15 bilingual captioned video classes with local attendance. See master tracker for test evidence and remaining device checks.
+
+## Beta 40 • 16 December 2026
+
+[Live notes](https://www.kinsesogroups.co.uk/releases). Development 1be611a, production da5a775. Verified passwords for enrolled accounts now lead to separate two-step verification. Rollback rollback/pre-signin-831c58d.

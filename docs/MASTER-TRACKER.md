@@ -2,6 +2,13 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 40 • 16 December 2026
+
+- **Sign-in correction** • A valid password for an MFA account previously produced the same rejection as invalid credentials on personal login. Only after password verification does the server now signal that an authenticator is required. The browser opens the separate form without transferring credentials or issuing a session. An invalid password retains a generic response. No change to role assignment, timeouts, code reuse protection, throttling or database schema.
+- **Verification** • [Development 1be611a](https://github.com/Kinseso/KinsesoVision/actions/runs/49716324217) passed 279 tests, [protected preview](https://kinseso-vision-ieuagbga9-kingsley-iziegbe-agbeso-s-projects.vercel.app) matched both forms and revision. Production candidate passed 244 tests. Both optimised builds passed isolated PostgreSQL browser tests for personal sign-in, the MFA redirect without a session, fresh-code login and session persistence. No customer password or token used. Specific customer outcome remains unverified pending device retry.
+- **Rollback** • rollback/pre-signin-831c58d. No new paid services or live checkout changes.
+- **Live** • [Production da5a775](https://github.com/Kinseso/KinsesoVision/actions/runs/49716615636) passed CI. [Vercel deployment](https://kinseso-vision-mymi1jxhr-kingsley-iziegbe-agbeso-s-projects.vercel.app) ready. Canonical domain returned the correct revision, 56 directory pages and closed checkout. Read-only login, registration and verification checks passed at 320, 390 and 1366 px.
+
 ## Beta 39 • 16 December 2026
 
 - **Release** • [Development e36b37f](https://github.com/Kinseso/KinsesoVision/actions/runs/49713358421) passed 279 tests and an optimised build. [Protected preview](https://kinseso-vision-o21vb4f1c-kingsley-iziegbe-agbeso-s-projects.vercel.app) returned the expected revision, Academy and both sign-in forms. [Production 831c58d](https://kinseso-vision-jlfq8n34f-kingsley-iziegbe-agbeso-s-projects.vercel.app) built locally with 244 tests. Rollback tag `rollback/pre-academy-a2d4807`. No schema or data migration.
