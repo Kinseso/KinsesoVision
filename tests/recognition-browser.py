@@ -236,6 +236,20 @@ try:
   page.get_by_text("Scenario · 14",exact=True).wait_for()
   assert not errors
   print("Signed-in Academy quiz and Business Analysis forecast passed")
+  page.goto(url+"/trust/app/settings",wait_until="networkidle")
+  remove=page.get_by_role("button",name="Request account deletion")
+  remove.wait_for()
+  sends=[]
+  page.on("request",lambda req:sends.append(req.method) if req.url.endswith("/settings") and req.method!="GET" else None)
+  page.once("dialog",lambda d:d.dismiss())
+  remove.click()
+  assert not sends
+  page.once("dialog",lambda d:d.accept())
+  remove.click()
+  page.get_by_text("Deletion request logged for manual review",exact=False).wait_for()
+  assert sends==["POST"]
+  assert helper.request.get(url+"/api/auth/session").json().get("user")
+  print("Private settings cancellation, single POST and continuing access passed")
   assert page.goto(url+"/trust/creators?view=earnings").ok
   panel=page.get_by_role('region',name='My helpful replies')
   panel.wait_for()

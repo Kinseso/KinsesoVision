@@ -973,13 +973,11 @@ function MemberView({ page: p }: { page: string }) {
                     <button
                       type="button"
                       className="danger"
-                      onClick={() =>
-                        act(
-                          "settings",
-                          { delete: true },
-                          "Deletion request logged for manual review",
-                        )
-                      }
+                      onClick={() => {
+                        if (window.confirm("Send an account deletion request for manual review? No files will be deleted now.")) {
+                          void act("settings", { delete: true }, "POST", "Deletion request logged for manual review")
+                        }
+                      }}
                     >
                       Request account deletion
                     </button>
