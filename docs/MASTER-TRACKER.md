@@ -2,6 +2,10 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## R2 development pilot
+
+Owner reports activation and creation of kinseso-development. Five storage tests and one minute of synthetic camera interruption and recovery passed locally with mock transport. No Cloudflare requests. The development target permits the pinned WebM probe only. Confirm private settings, jurisdiction, retention and authorised usage before a real signed write and restore with separate scoped keys. Keep customer media disconnected. No verified 5 GB application limit yet.
+
 ## Beta 43 • 16 December 2026
 
 - **Live verification** • [Beta 43](https://www.kinsesogroups.co.uk/releases) bf83cc8 ready, both GitHub checks passed. 56/56 live destinations reachable, control API denied anonymous access, public authentication forms passed three viewport widths. See the [release log](RELEASES.md) for deployment URLs and rollback.

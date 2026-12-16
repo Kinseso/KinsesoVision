@@ -3,6 +3,8 @@ import { AwsClient } from "aws4fetch"
 import {createHash,createHmac,randomBytes,createCipheriv,createDecipheriv,hkdfSync} from "node:crypto"
 
 const digest=b=>createHash("sha256").update(b).digest("hex")
+export const probeHash="1fe921c8dd233d537efa1809dba5d98c3886cd2196641a2f5e9bee3fe1061cc0"
+export const probeOwner="synthetic-recording-probe-v1"
 const maxBytes=4_000_000
 function requireValid(condition){
   if(!condition)throw Error("Private storage validation failed")
@@ -11,8 +13,9 @@ export function privateMedia(config,transport=fetch){
   const {account,bucket,scope,writer,reader,master}=config
   requireValid(config.stage==="synthetic-preview" && config.approved===true)
   requireValid(typeof account==="string" && /^[a-f0-9]{32}$/.test(account))
-  requireValid(["evidence","creative","broadcast"].includes(scope))
-  requireValid(bucket==="kinseso-preview-"+scope && Buffer.isBuffer(master)&&master.length===32)
+  if(scope==="probe")requireValid(bucket==="kinseso-development")
+  else requireValid(["evidence","creative","broadcast"].includes(scope)&&bucket==="kinseso-preview-"+scope)
+  requireValid(Buffer.isBuffer(master)&&master.length===32)
   requireValid(writer?.accessKeyId!==reader?.accessKeyId && writer?.secretAccessKey!==reader?.secretAccessKey)
   function client(keys){
     requireValid(keys?.accessKeyId && keys?.secretAccessKey)
@@ -25,6 +28,7 @@ export function privateMedia(config,transport=fetch){
   function location(owner,hash){
     requireValid(typeof owner==="string" && owner.length>0 && owner.length<=128 &&
       typeof hash==="string" && /^[a-f0-9]{64}$/.test(hash))
+    if(scope==="probe")requireValid(owner===probeOwner&&hash===probeHash)
     const path=createHmac("sha256",index).update(JSON.stringify([owner,hash])).digest("hex")
     return new URL("https://"+account+".r2.cloudflarestorage.com/"+bucket+"/v1/"+path)
   }

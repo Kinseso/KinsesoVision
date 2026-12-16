@@ -83,3 +83,20 @@ test("pinned synthetic WebM canary survives an independent restore without expos
   assert.deepEqual(calls,["PUT","GET","PUT","GET","GET"])
   assert.equal([...objects.values()][0].length,20551)
 })
+
+test("development bucket accepts only the pinned synthetic recording",async()=>{
+  const {verifyFixture}=await import("./verify.mjs")
+  const {probeHash,probeOwner}=await import("./storage.mjs")
+  const {transport,objects,calls}=fixture()
+  const options={...config,bucket:"kinseso-development",scope:"probe"}
+  for(const scope of ["creative","broadcast","evidence"])
+    assert.throws(()=>privateMedia({...options,scope},transport))
+  assert.throws(()=>privateMedia({...options,bucket:config.bucket},transport))
+  const probe=privateMedia(options,transport)
+  await assert.rejects(probe.save(probeOwner,sample,hash))
+  await assert.rejects(probe.restore("other",probeHash))
+  assert.equal(calls.length,0)
+  assert.equal((await verifyFixture(options,transport)).restored,true)
+  assert.equal(objects.size,1)
+  assert.match([...objects.keys()][0],/\/kinseso-development\/v1\//)
+})

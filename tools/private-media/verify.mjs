@@ -1,5 +1,5 @@
 // Explicit operator-only canary. Never read camera recordings or user files.
-import {privateMedia} from "./storage.mjs"
+import {privateMedia,probeHash,probeOwner} from "./storage.mjs"
 import {readFile} from "node:fs/promises"
 import {createHash} from "node:crypto"
 import {pathToFileURL} from "node:url"
@@ -7,10 +7,10 @@ import {pathToFileURL} from "node:url"
 export async function verifyFixture(options,transport){
   const storage=privateMedia(options,transport)
   const fixture=await readFile(new URL("../../public/trustcloud-demo.webm",import.meta.url))
-  const expected="1fe921c8dd233d537efa1809dba5d98c3886cd2196641a2f5e9bee3fe1061cc0"
+  const expected=probeHash
   if(fixture.length!==20523||createHash("sha256").update(fixture).digest("hex")!==expected)
     throw Error("Synthetic input changed")
-  const owner="synthetic-recording-probe-v1"
+  const owner=probeOwner
   const initial=await storage.save(owner,fixture,expected)
   const duplicate=await storage.save(owner,fixture,expected)
   if(!duplicate.duplicate)throw Error("Conditional creation unsupported")
@@ -28,8 +28,9 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   }else{
     try{
       if(!/^[a-f0-9]{64}$/.test(env.R2_PILOT_MASTER_HEX||""))throw Error()
+      const bucket=env.R2_PILOT_BUCKET??"kinseso-preview-evidence"
       const result=await verifyFixture({
-        stage:"synthetic-preview",approved:true,scope:"evidence",bucket:"kinseso-preview-evidence",
+        stage:"synthetic-preview",approved:true,scope:bucket==="kinseso-development"?"probe":"evidence",bucket,
         account:env.R2_PILOT_ACCOUNT,master:Buffer.from(env.R2_PILOT_MASTER_HEX,"hex"),
         writer:{accessKeyId:env.R2_PILOT_WRITE_ID,secretAccessKey:env.R2_PILOT_WRITE_SECRET},
         reader:{accessKeyId:env.R2_PILOT_READ_ID,secretAccessKey:env.R2_PILOT_READ_SECRET}
