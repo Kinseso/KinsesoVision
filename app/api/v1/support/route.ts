@@ -30,7 +30,8 @@ async function handle(req:NextRequest){
    if(item&&await enrolled(item)){staffKeys.push(item.ref);primaryReady=true}
   }catch{return fail("Support unavailable.",503)}
  }
- const staff=!!ref&&(staffKeys.includes(ref)||(session?.user as {managedStaff?:boolean})?.managedStaff===true)
+ const personal=(session?.user as {enrolledMember?:boolean})?.enrolledMember===true
+ const staff=!personal&&!!ref&&(staffKeys.includes(ref)||(session?.user as {managedStaff?:boolean})?.managedStaff===true)
  if(staff&&(session?.user as {staffVerified?:boolean})?.staffVerified!==true)return fail("Sign in again using your staff authenticator.",403)
  let ready=false
  try{

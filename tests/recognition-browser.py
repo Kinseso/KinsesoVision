@@ -14,12 +14,12 @@ prisma("push","--skip-generate")
 uid=secrets.token_hex(12)
 ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
 key=secrets.token_bytes(20)
-env.update(SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
+env.update(ACCOUNT_ORIGIN=url,SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,KINSESO_CHIEF_REF=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
 pw=secrets.token_hex(16)
 env.update(QA_PASSWORD=pw,QA_ID=uid)
 seed='''const db=new (require("@prisma/client").PrismaClient)()
 const id=process.env.QA_ID
-;(async()=>{for(let prefix of ['admin','free','paid','agencyone'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
+;(async()=>{for(let prefix of ['admin','free','paid','agencyone','delegate'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
 await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',status:'active',stripeSubscriptionId:'sub_'+id,accessUntil:new Date(Date.now()+86400000)}})})().finally(()=>db.$disconnect())'''
 subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 del env['QA_PASSWORD']
@@ -28,7 +28,7 @@ try:
  time.sleep(3)
  with sync_playwright() as p:
   b=p.chromium.launch(executable_path='/usr/bin/chromium')
-  def login(who):
+  def login(who,mode="member"):
    ctx=b.new_context(viewport={'width':390,'height':844})
    req=ctx.request
    page=ctx.new_page()
@@ -47,16 +47,31 @@ try:
     assert page.locator('[name=otp]').is_visible()
     assert not req.get(url+'/api/auth/session').json().get("user")
     fill("/login/staff")
-   mac=hmac.digest(key,struct.pack('>Q',int(time.time()/30)),'sha1')
+   if staff:
+    assert page.locator('[name=accessMode]').input_value()=="member"
+    page.locator('[name=accessMode]').select_option(mode)
+   step=int(time.time()/30)+{"member":-1,"staff":0,"admin":1}[mode]
+   mac=hmac.digest(key,struct.pack('>Q',step),'sha1')
    k=mac[-1]&15
    otp=str((int.from_bytes(mac[k:k+4],'big')&0x7fffffff)%1000000).zfill(6)
    if staff: page.locator('input[name=otp]').fill(otp)
    page.locator('form button[type=submit]').click()
-   page.wait_for_url(url+"/",timeout=12000)
+   page.wait_for_url(url+("/" if mode=="member" else "/admin"),timeout=15000)
    page.reload(wait_until="networkidle")
-   assert bool(req.get(url+'/api/auth/session').json()['user']['staffVerified'])==staff
+   identity=req.get(url+'/api/auth/session').json()['user']
+   assert identity.get('email')==who+uid+'@example.invalid',who
+   assert identity['staffVerified']==(mode!="member")
+   assert identity['adminVerified']==(mode=="admin")
+   if staff:
+    assert identity['id']==uid
+    assert req.get(url+"/api/v1/support").json()["staff"]==(mode!="member")
+    if mode!="admin": assert req.get(url+"/api/v1/control").status==403
+    if mode=="member":
+     page.locator('header details summary').filter(has_text="Fixture").first.click()
+     page.get_by_text("Sign out and switch role",exact=True).click()
+     page.wait_for_url(url+"/login/staff",timeout=12000)
+     assert not req.get(url+'/api/auth/session').json().get("user")
    page.close()
-   assert req.get(url+'/api/auth/session').json().get('user',{}).get('email')==who+uid+'@example.invalid',who
    return ctx
   author,helper,viewer=login('free'),login('paid'),login('agencyone')
   def send(ctx,path,body):
@@ -78,7 +93,53 @@ try:
    send(author,path+"/helpful",dict(reply=reply))
   assert summary(author)["authors"]==summary(viewer)["authors"]==0
   assert summary(helper)["authors"]==summary(helper)["replies"]==1
-  admin=login("admin")
+  login("admin","member").close()
+  login("admin","staff").close()
+  admin=login("admin","admin")
+  def permission(ctx,body):
+   return ctx.request.post(url+"/api/v1/control",headers={"origin":url},data=body)
+  target="delegate"+uid+"@example.invalid"
+  def approve(action,expected=200):
+   record=permission(admin,dict(action="lookup",email=target)).json()
+   request=dict(action=action,email=target,ref=record["ref"],revision=record["revision"])
+   review=permission(admin,request)
+   assert review.ok
+   signed=dict(request,**review.json(),confirm=action.upper())
+   if action=="invite":
+    assert permission(admin,dict(signed,action="chief",confirm="CHIEF")).status==403
+   assert permission(admin,signed).status==expected,action
+   if action=="invite": assert permission(admin,signed).status==409
+  approve("invite")
+  approve("chief",409)
+  delegate=login("delegate")
+  def setup(data):
+   return delegate.request.post(url+"/api/v1/staff-setup",headers={"origin":url},data=dict(data,password=pw)).json()
+  secret=base64.b32decode(setup({"action":"start"})["key"])
+  def code(offset):
+   mac=hmac.digest(secret,struct.pack(">Q",int(time.time()/30)+offset),"sha1")
+   k=mac[-1]&15
+   return str((int.from_bytes(mac[k:k+4],"big")&0x7fffffff)%1000000).zfill(6)
+  assert "activated" in setup(dict(action="confirm",otp=code(-1)))["message"]
+  def enter(offset,chief):
+   req=delegate.request
+   csrf=req.get(url+"/api/auth/csrf").json()["csrfToken"]
+   req.post(url+"/api/auth/callback/credentials",form=dict(email=target,password=pw,otp=code(offset),accessMode="admin",staffLogin="yes",csrfToken=csrf,json="true"))
+   identity=req.get(url+"/api/auth/session").json()["user"]
+   assert identity["adminVerified"] and identity["chiefVerified"]==chief
+  approve("admin")
+  enter(0,False)
+  assert permission(delegate,dict(action="lookup",email=target)).status==403
+  approve("chief")
+  assert not delegate.request.get(url+"/api/auth/session").json().get("user")
+  enter(1,True)
+  owner=permission(delegate,dict(action="lookup",email="admin"+uid+"@example.invalid")).json()
+  assert owner["mode"]=="protected"
+  assert permission(delegate,dict(owner,action="suspend")).status==403
+  approve("revoke")
+  assert not delegate.request.get(url+"/api/auth/session").json().get("user")
+  delegate.close()
+  print("Chief review, signed confirmation, replay rejection, MFA enrolment, promotion, owner protection and revocation passed")
+  print("Same account in three verified modes, support isolation, switch and administrator denial passed")
   guest=b.new_context()
   review=guest.new_page()
   review.goto(url+"/founder",wait_until="networkidle")
@@ -128,6 +189,24 @@ try:
   assert dashboard.evaluate("document.documentElement.scrollWidth<=innerWidth")
   print("MFA review, aggregate counts, non-admin denial and closed Stripe fallback passed")
 
+  # Real disposable administrator session. Simulate a failed check without
+  # replacing any valid session response with artificial privileges.
+  inbox_heading=dashboard.get_by_role("heading",name="Customer support",exact=True)
+  inbox_heading.wait_for()
+  dashboard.evaluate("window.dispatchEvent(new Event('pagehide'))")
+  dashboard.get_by_text("Checking staff access",exact=True).wait_for()
+  assert not inbox_heading.is_visible()
+  dashboard.route("**/api/auth/session",lambda r:r.abort(),times=1)
+  with dashboard.expect_event("requestfailed",predicate=lambda r:r.url.endswith("/api/auth/session")):
+   dashboard.evaluate("window.dispatchEvent(new Event('pageshow'))")
+  assert not inbox_heading.is_visible()
+  dashboard.evaluate("window.dispatchEvent(new Event('pageshow'))")
+  inbox_heading.wait_for()
+  admin.clear_cookies()
+  dashboard.evaluate("window.dispatchEvent(new Event('pageshow'))")
+  dashboard.get_by_role("heading",name="Staff access required").wait_for()
+  assert not inbox_heading.is_visible()
+  print("Staff panels hidden during failure, verified on return and removed on sign-out")
   dashboard.close()
   page=helper.new_page()
   page.set_default_timeout(16000)
@@ -141,6 +220,20 @@ try:
   page.get_by_text("Scenario · 14",exact=True).wait_for()
   assert not errors
   print("Signed-in Academy quiz and Business Analysis forecast passed")
+  page.goto(url+"/trust/app/settings",wait_until="networkidle")
+  remove=page.get_by_role("button",name="Request account deletion")
+  remove.wait_for()
+  sends=[]
+  page.on("request",lambda req:sends.append(req.method) if req.url.endswith("/settings") and req.method!="GET" else None)
+  page.once("dialog",lambda d:d.dismiss())
+  remove.click()
+  assert not sends
+  page.once("dialog",lambda d:d.accept())
+  remove.click()
+  page.get_by_text("Deletion request logged for manual review",exact=False).wait_for()
+  assert sends==["POST"]
+  assert helper.request.get(url+"/api/auth/session").json().get("user")
+  print("Private settings cancellation, single POST and continuing access passed")
   assert page.goto(url+"/trust/creators?view=earnings").ok
   panel=page.get_by_role('region',name='My helpful replies')
   panel.wait_for()

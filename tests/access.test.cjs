@@ -83,6 +83,11 @@ test("Sign-in distinguishes throttling and outages while keeping invalid account
  assert.equal(await login(),null)
  row={id:"local",password:await require("bcrypt").hash(credentials.password,4)}
  assert.equal((await login()).id,"local")
+ for(const accessMode of ["staff","admin","bogus"]){
+  credentials.accessMode=accessMode
+  assert.equal(await login(),null)
+ }
+ delete credentials.accessMode
  credentials.password="incorrect"
  assert.equal(await login(),null)
  prisma.user.findFirst=async()=>{throw Error("private database details")}
@@ -97,21 +102,38 @@ test("Staff login requires a fresh code and expires the elevated session",async(
  const row={id,password:await require("bcrypt").hash("example",4)}
  const prisma={user:{findFirst:async()=>row,findUnique:async()=>row},$executeRaw:async()=>{},$queryRaw:async()=>{if(used)return [];used=true;return [{ref}]}}
  new Function("exports","require","process","Date",code)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
- const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
+ const login=(otp,accessMode)=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp,accessMode},{headers:{}})
  await assert.rejects(login(""),/^Error: SecondFactorRequired$/)
  assert.equal(await api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"wrong"},{headers:{}}),null)
- const user=await login("287082")
- assert.equal(user.id,id)
- assert.equal(await login("287082"),null)
+ assert.equal(await login("287082","admin"),null)
  const jwt=api.authOptions.callbacks.jwt
- const token=await jwt({user,token:{sub:id}})
- assert.ok(await jwt({token}))
- const role=async()=> (await api.authOptions.callbacks.session({token,session:{user:{}}})).user
- assert.equal((await role()).adminVerified,false)
+ const role=async token=>(await api.authOptions.callbacks.session({token,session:{user:{}}})).user
  env.KINSESO_ADMIN_REFS=ref
- assert.equal((await role()).adminVerified,true)
+ // Simulate independent sign-ins with fresh authenticator steps.
+ const start=async mode=>{
+  used=false
+  const user=await login("287082",mode)
+  assert.equal(user.id,id)
+  assert.equal(await login("287082",mode),null)
+  return jwt({user,token:{sub:id}})
+ }
+ const personal=await start(undefined)
+ const staff=await start("staff")
+ const token=await start("admin")
+ for(const [t,work,admin] of [[personal,false,false],[staff,true,false],[token,true,true]]){
+  const checked=await jwt({token:t,trigger:"update",session:{accessMode:"admin",adminVerified:true}})
+  const user=await role(checked)
+  assert.equal(user.staffVerified,work)
+  assert.equal(user.adminVerified,admin)
+  assert.equal(user.enrolledMember,!work)
+ }
+ env.KINSESO_ADMIN_REFS=""
+ assert.equal(await jwt({token}),null)
+ env.KINSESO_ADMIN_REFS=ref
  now+=1800000
- assert.equal((await role()).adminVerified,false)
+ assert.equal((await role(token)).adminVerified,false)
+ assert.ok(await jwt({token:personal}))
+ assert.equal(await jwt({token:staff}),null)
  assert.equal(await jwt({token}),null)
 })
 test("Support refuses stale resolutions and staff replies from customer sessions",async()=>{
@@ -142,7 +164,7 @@ test("Invited staff retain normal access until confirmation, then need a new OTP
  $queryRaw:async sql=>{if(sql[0].startsWith("SELECT"))return stamp?[{stamp}]:[]
  if(used)return [];used=true;return [{}]}}
  new Function("exports","require","process","Date",code)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
- const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
+ const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp,accessMode:otp?"staff":"member"},{headers:{}})
  env.SUPPORT_INVITE=JSON.stringify({ref:api.reference(row.id),key:"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})
  const user=await login("")
  const token=await api.authOptions.callbacks.jwt({user,token:{sub:row.id}})
@@ -208,10 +230,10 @@ test("Suspension and changed access revision invalidate member sessions",async()
 test("Account control denies support-only staff and protects the administrator from self suspension",async()=>{
  const code=ts.transpileModule(fs.readFileSync("app/api/v1/control/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const api={},user={id:"owner",adminVerified:false}
- const mocks={"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{}}
+ const mocks={"@/app/lib/accountLimits":{allowAttempt:async()=>true},"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{}}
  new Function("exports","require",code)(api,k=>mocks[k]||require(k))
  const post=()=>api.POST(new Request("https://example.org/api/v1/control",{method:"POST",headers:{origin:"https://example.org","content-type":"application/json"},body:JSON.stringify({email:"test@example.org",ref:"owner",action:"suspend"})}))
  assert.equal((await post()).status,403)
- user.adminVerified=true
+ user.adminVerified=true;user.chiefVerified=true
  assert.equal((await post()).status,403)
 })

@@ -7,6 +7,9 @@ import {createHash,createHmac,timingSafeEqual} from "node:crypto"
 import bcrypt from "bcrypt"
 
 class SecondFactorRequired extends Error {}
+function administrator(ref:string,access?:Role){
+  return access?.mode==="admin"||access?.mode==="chief"||!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===ref)
+}
 const version=(s:string)=>createHash("sha256").update(s).digest("hex")
 export function invite(){
  const raw=process.env.SUPPORT_INVITE
@@ -82,7 +85,7 @@ export const authOptions: AuthOptions = {
 
       credentials: {
         email: {},
-        password: {}, otp: {}, staffLogin: {}
+        password: {}, otp: {}, staffLogin: {}, accessMode: {}
       },
 
       async authorize(credentials,req) {
@@ -117,15 +120,20 @@ export const authOptions: AuthOptions = {
         const access=await member(reference(user.id)!)
         if(access?.mode==="suspended")return null
         const staff=await staffKey(user.id,access)
-        if(credentials.staffLogin==="yes"&&!staff)return null
+        const mode=credentials.accessMode??"member"
+        if(mode!=="member"&&mode!=="staff"&&mode!=="admin")return null
+        if(!staff&&(credentials.staffLogin==="yes"||mode!=="member"))return null
         if(staff){
           // Only after password verification. Never issue a session for this transition.
           if(!credentials.otp)throw new SecondFactorRequired("SecondFactorRequired")
           const step=matchingStep(staff.key,String(credentials.otp||""),Date.now())
           if(step===null||!await consumeStep(staff.ref,step))return null
         }
+        if(mode==="admin"&&(!staff||!administrator(staff.ref,access)))return null
+        const stamp=staff?version(staff.ref+staff.key):null
         return {
-          accessRevision:access?.revision||0,staffStamp:staff?version(staff.ref+staff.key):null,
+          accessRevision:access?.revision||0,accessMode:mode,
+          memberStamp:mode==="member"?stamp:null,staffStamp:mode==="member"?null:stamp,
           id: user.id,
           email: user.email,
           name: user.name, credentialVersion:version(user.password)
@@ -151,6 +159,8 @@ export const authOptions: AuthOptions = {
       if(user){
         token.accessRevision=(user as any).accessRevision
         token.version=(user as any).credentialVersion
+        token.accessMode=(user as any).accessMode
+        token.memberStamp=(user as any).memberStamp
         token.staffStamp=(user as any).staffStamp
         token.signedInAt=Date.now()
         token.staffUntil=Date.now()+1800000
@@ -165,7 +175,11 @@ export const authOptions: AuthOptions = {
         const access=await member(reference(token.sub)!)
         if(access?.mode==="suspended"||(token.accessRevision??0)!==(access?.revision||0))return null as any
         const staff=await staffKey(token.sub,access)
-        if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>Date.now()):!!token.staffStamp)return null as any
+        // A member session remains bound to its enrolment without granting staff rights.
+        if(token.memberStamp){
+          if(token.accessMode!=="member"||token.staffStamp||!staff||token.memberStamp!==version(staff.ref+staff.key))return null as any
+        }else if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>now):!!token.staffStamp)return null as any
+        if(token.accessMode==="admin"&&(!staff||!administrator(staff.ref,access)))return null as any
         const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
       }
@@ -174,9 +188,15 @@ export const authOptions: AuthOptions = {
     async session({session,token}) { if(session.user && token.sub){
       const access=token.staffStamp?await member(reference(token.sub)!):undefined
       const staff=token.staffStamp&&Number(token.staffUntil)>Date.now()?await staffKey(token.sub,access):null
-      const staffVerified=!!staff&&token.staffStamp===version(staff.ref+staff.key)
-      const adminVerified=staffVerified&&!!staff&&!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===staff.ref)
-      Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,managedStaff:staffVerified&&access?.mode==="invited"})
+      // Pre-selection staff tokens retain their original short expiry and permissions.
+      const legacy=token.accessMode===undefined
+      const staffVerified=!!staff&&(legacy||token.accessMode==="staff"||token.accessMode==="admin")&&token.staffStamp===version(staff.ref+staff.key)
+      const adminVerified=staffVerified&&(legacy||token.accessMode==="admin")&&administrator(staff.ref,access)
+      const enrolledMember=!!token.memberStamp&&token.accessMode==="member"&&!token.staffStamp
+      const chiefVerified=adminVerified&&(access?.mode==="chief"||staff.ref===process.env.KINSESO_CHIEF_REF)
+       Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,enrolledMember,chiefVerified,
+         managedStaff:staffVerified&&!!access&&["invited","admin","chief"].includes(access.mode),
+         ...(adminVerified?{roleRevision:access?.revision||0}:{})})
     } return session } },
   secret: process.env.VERCEL_ENV==="preview" ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 

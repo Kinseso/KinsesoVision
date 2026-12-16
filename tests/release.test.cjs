@@ -93,7 +93,7 @@ test("release audit includes exactly the public menu",()=>{
  assert.deepEqual(require("../scripts/public-menu.json"),expected)
 })
 test("staff enrolment and admin pages deny framing and suppress referrers",()=>{
- for(const path of ["/staff-setup","/admin","/admin/settings"]){
+ for(const path of ["/staff-setup","/admin","/admin/settings","/login/staff","/trust/app/settings"]){
   const h=check(prod,path).headers
   assert.equal(h.get("x-frame-options"),"DENY")
   assert.match(h.get("content-security-policy"),/frame-ancestors 'none'/)
