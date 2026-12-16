@@ -45,7 +45,9 @@ try:
    fill("/login")
    if staff:
     page.locator('form button[type=submit]').click()
-    page.locator('form [role=alert]').wait_for()
+    page.wait_for_url(url+"/login/staff",timeout=12000)
+    assert page.locator('#password').input_value()==""
+    assert page.locator('[name=otp]').is_visible()
     assert not req.get(url+'/api/auth/session').json().get("user")
     fill("/login/staff")
    mac=hmac.digest(key,struct.pack('>Q',int(time.time()/30)),'sha1')

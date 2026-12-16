@@ -98,7 +98,8 @@ test("Staff login requires a fresh code and expires the elevated session",async(
  const prisma={user:{findFirst:async()=>row,findUnique:async()=>row},$executeRaw:async()=>{},$queryRaw:async()=>{if(used)return [];used=true;return [{ref}]}}
  new Function("exports","require","process","Date",code)(api,k=>k==="./roles"?{member:async()=>undefined,staffInvite:()=>null}:k==="./accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma}:require(k),{env},{now:()=>now})
  const login=otp=>api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"example",otp},{headers:{}})
- assert.equal(await login(""),null)
+ await assert.rejects(login(""),/^Error: SecondFactorRequired$/)
+ assert.equal(await api.authOptions.providers[0].options.authorize({email:"a@example.invalid",password:"wrong"},{headers:{}}),null)
  const user=await login("287082")
  assert.equal(user.id,id)
  assert.equal(await login("287082"),null)
@@ -149,7 +150,7 @@ test("Invited staff retain normal access until confirmation, then need a new OTP
  assert.equal(await api.activate(api.invite(),"111111"),false)
  assert.equal(await api.activate(api.invite(),"287082"),true)
  assert.equal(await api.authOptions.callbacks.jwt({token}),null)
- assert.equal(await login(""),null)
+ await assert.rejects(login(""),/^Error: SecondFactorRequired$/)
  assert.equal(await login("287082"),null)
  now=60000;used=false
  assert.ok((await login("359152")).staffStamp)
