@@ -2,6 +2,12 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 44 • Public search and website review
+
+- Live ea4be4d. Public robots.txt now points to the eight-page sitemap. About and pilot privacy information have dedicated titles and canonical URLs. The home page links to both and to contact options. Preview disallows crawlers. No changes to permissions or checkout.
+- Development 281 tests and production 246 tests passed. Both builds, local account fixtures, release smoke, migration checks and live browser checks at 320 and 1366 pixels passed. All 56 directory links loaded. No npm advisories reported. Live admin API denied anonymous access. HTTPS, noindex and private caching checked. Vercel vulnerability inventory unavailable (404). No external clearance claimed.
+- Forcepoint Unknown observed on an organisation's block page. [Review draft](URL-REVIEW.md) prepared only. Pending owner submission, category decision and network-specific retest. Google and Bing require owner sign-in and property verification before sitemap submission. Confirm legal operator, controller contact, retention and lawful bases before commercial launch. No advertising spend.
+
 ## R2 development pilot
 
 [Approved GitHub run 49788771219](https://github.com/Kinseso/KinsesoVision/actions/runs/49788771219) on 0cdf20f passed after the owner updated both secrets. Six local storage tests and a real signed R2 development probe passed. The 20,523-byte synthetic WebM was encrypted, conditionally stored and restored using separate reader credentials. The duplicate write was blocked. SHA-256 and byte comparison passed. One encrypted test object remains. No production release or customer media. Actual billing unverified.
