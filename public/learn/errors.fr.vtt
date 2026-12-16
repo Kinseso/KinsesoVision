@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.100
+Calcule la différence entre chaque prévision et la réalité. Prends la valeur absolue de chaque écart, puis la moyenne pour obtenir l’erreur absolue moyenne.
+
+00:00:10.100 --> 00:00:20.133
+Une boutique prévoit 12 et 18 commandes. Elle en reçoit 10 et 22. Les écarts absolus sont 2 et 4. La moyenne est donc de 3 commandes.
+
+00:00:20.133 --> 00:00:28.433
+Remplace la prévision de 12 par 8. Pourquoi l’erreur reste-t-elle identique ? Essaie de retrouver les deux valeurs réelles.
+
+00:00:28.433 --> 00:00:32.700
+Quelle est la moyenne des erreurs absolues 1 et 5 ?
+
+00:00:32.700 --> 00:00:38.433
+Additionne les distances et divise par deux. Les signes ne peuvent pas se compenser.

@@ -1,6 +1,9 @@
 "use client"
 import {Practice,Completion} from "./Practice"
 import {completed} from "./challenges"
+import Professional,{names} from "./Professional"
+import Register from "./Register"
+import {foundation} from "./attendance"
 import Film from "./Film"
 import {useEffect,useState} from "react"
 import {en,fr,correct,classify,lookup,calculate} from "./course"
@@ -46,7 +49,8 @@ export default function Academy(){
   try{if(ids.length)localStorage.setItem(key+".practice",JSON.stringify(ids));else localStorage.removeItem(key+".practice")}catch{save(false)}
  }
  const course=f?fr:en, lesson=course[i]
- function go(id:number){select(id);pick(-1)}
+ const [pro,choose]=useState<number|null>(null)
+ function go(id:number){choose(null);select(id);pick(-1)}
  useEffect(()=>{
   try{
    const values=JSON.parse(localStorage.getItem(key)||"[]")
@@ -72,10 +76,17 @@ export default function Academy(){
    <p className="text-sm">{local?(f?"Progrès partagés dans ce navigateur uniquement.":"Progress is shared on this browser only."):(f?"Progrès temporaires.":"Temporary progress.")} {(passed.length>0||tasks.length>0)&&<button className="underline p-2" onClick={()=>{if(confirm(f?"Effacer les progrès de ce navigateur ?":"Clear this browser’s progress?")){update([]);practice([]);go(0)}}}>{f?"Effacer":"Clear progress"}</button>}</p>
    <p>{f?"Défis réussis":"Challenges passed"} · {tasks.length} / {course.length}</p>
    {earned&&<a href="#completion" className="block text-teal-200 underline">{f?"Mon certificat":"My certificate"} ↓</a>}
+   <Register f={f}/>
   </header>
   <section className={box}>
+   <h2 className="text-xl font-bold text-amber-200">{f?"Parcours professionnel":"Professional track"}</h2>
+   <p>{f?"Trois études de cas vidéo. Réussissez les trois ateliers pour obtenir un certificat distinct.":"Three video case studies. Solve all three labs for a separate self-study certificate."}</p>
+   <div className="grid sm:grid-cols-3 gap-3">{names[Number(f)].map((title,n)=><a href="#lesson" key={n} aria-current={pro===n?"step":undefined} onClick={()=>choose(n)} className="rounded-xl p-4 bg-amber-100 text-slate-950 font-semibold">▶ {title}</a>)}</div>
+   {pro!==null&&<a href="#lesson" className="block underline" onClick={()=>go(i)}>{f?"Reprendre les bases":"Resume foundations"}</a>}
+  </section>
+  <section className={box}>
    <h2 className="text-xl font-bold">{f?"Leçons vidéo":"Video lessons"}</h2>
-   <div className="flex flex-wrap gap-3">{[0,3,7].map(n=><a key={n} className="bg-indigo-950 text-teal-100 p-3 rounded-xl underline" href="#lesson" onClick={()=>go(n)}>▶ {course[n][0]}</a>)}</div>
+   <div className="flex flex-wrap gap-3">{foundation.map((_,n)=><a key={n} className="bg-indigo-950 text-teal-100 p-3 rounded-xl underline" href="#lesson" onClick={()=>go(n)}>▶ {course[n][0]}</a>)}</div>
   </section>
   <section className={box}>
    <h2 className="text-xl font-bold">{f?"Tuteur local":"Local study tutor"}</h2>
@@ -92,12 +103,13 @@ export default function Academy(){
      <summary className="cursor-pointer p-2 font-semibold"><Icon className="inline mr-2 text-teal-200"/>{(f?["Informatique","Intelligence artificielle","Analyse de données","Projets pratiques"]:["Computer studies","AI studies","Data analytics","Applied projects"])[k]}</summary>
      {course.slice(k*3,k*3+3).map(([title],n)=>{
       const id=k*3+n
-      return <a key={id} href="#lesson" aria-current={id===i?"step":undefined} className={"block rounded-xl p-3 "+(id===i?"bg-indigo-800":"hover:bg-slate-800")} onClick={()=>go(id)}>{id+1}. {title} {!unfinished(id)&&<CheckCircle2 aria-label={f?"Réussi":"Passed"} size={18} className="inline text-teal-200"/>}</a>
+      return <a key={id} href="#lesson" aria-current={pro===null&&id===i?"step":undefined} className={"block rounded-xl p-3 "+(id===i?"bg-indigo-800":"hover:bg-slate-800")} onClick={()=>go(id)}>{id+1}. {title} {!unfinished(id)&&<CheckCircle2 aria-label={f?"Réussi":"Passed"} size={18} className="inline text-teal-200"/>}</a>
      })}
     </details>)}</nav>
-   <article id="lesson" tabIndex={-1} className="space-y-5 min-w-0 scroll-mt-24" key={i}>
+   <article id="lesson" tabIndex={-1} className="space-y-5 min-w-0 scroll-mt-24" key={pro===null?i:"pro"+pro}>
+    {pro!==null?<Professional i={pro} f={f}/>:<>
     <p className="text-teal-200">{f?"LEÇON":"LESSON"} {i+1} / {course.length}</p><h2 className="text-3xl font-bold">{lesson[0]}</h2>
-    {(i===0||i===3||i===7)&&<Film id={i===0?"computer":i===3?"machine":"median"} f={f}/>}
+    <Film id={foundation[i]} f={f}/>
     <p className="text-lg leading-relaxed">{lesson[1]}</p>
     {[f?"Exemple":"Worked example",f?"À toi de jouer":"Try it yourself"].map((label,n)=><section key={n} className={n?"rounded-2xl p-5 bg-teal-950":"rounded-2xl p-5 bg-indigo-950"}><h3 className="font-bold mb-2">{label}</h3>{lesson[2+n]}</section>)}
     {i>=9&&<Project id={i} f={f}/>}
@@ -110,6 +122,7 @@ export default function Academy(){
      <p role="status">{choice!==-1&&(choice===correct[i]?(f?"Bravo ! ":"Correct! ")+lesson[6]:f?"Relis l’exemple et réessaie.":"Review the example and try again.")}</p>
      {earned?<p>{f?"Bravo, tu as terminé les quatre parcours !":"You completed all four paths!"}</p>:<a href="#lesson" className="inline-block underline py-2" onClick={()=>go(correct.map((_,j)=>(i+1+j)%course.length).find(unfinished)??0)}>{f?"Leçon à terminer":"Next unfinished lesson"} →</a>}
     </section>
+    </>}
    </article>
   </div>
   {earned&&<Completion f={f}/>}

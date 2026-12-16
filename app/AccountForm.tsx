@@ -33,7 +33,7 @@ function PasswordField({label, value, change, register, confirm = false, invalid
   </div>;
 }
 
-export default function AccountForm({register,recovery=false}: {register: boolean;recovery?:boolean}) {
+export default function AccountForm({register,recovery=false,staff=false}: {register: boolean;recovery?:boolean;staff?:boolean}) {
   const router = useRouter();
   const [password,setPassword] = useState("");
   const [confirmation,setConfirmation] = useState("");
@@ -48,13 +48,16 @@ export default function AccountForm({register,recovery=false}: {register: boolea
     if (busy || blocked) return;
     const fields = new FormData(event.currentTarget);
     const email = String(fields.get("email")).trim();
+    // Password managers can fill the DOM without dispatching a React change.
+    const entered = String(fields.get("password") ?? "");
+    if(register && entered !== fields.get("confirmation"))return setError("Passwords do not match.");
     setError("");
     setBusy(true);
     try {
       if (register) {
         const response = await fetch(recovery?"/api/auth/access":"/api/auth/register", {
           method:"POST", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({mode:"register",name:fields.get("name"),email,password})
+          body:JSON.stringify({mode:"register",name:fields.get("name"),email,password:entered})
         });
         if(recovery){
           const data=await response.json()
@@ -70,12 +73,12 @@ export default function AccountForm({register,recovery=false}: {register: boolea
         }
       }
       {
-        const result = await signIn("credentials",{email,password,otp:String(fields.get("otp")||""),redirect:false});
+        const result = await signIn("credentials",{email,password:entered,...(staff?{otp:String(fields.get("otp")||""),staffLogin:"yes"}:{}),redirect:false});
         if (!result?.ok || result.error) {
           if(result?.error==="LoginBusy")return setError("Too many attempts. Wait 15 minutes before trying again.")
           if(!result || result.error!=="CredentialsSignin")return setError("Sign-in is temporarily unavailable. Please try later or contact Account support.")
           if(register){router.push("/login");return;}
-          setError("Check the email and password you registered here. Preview and live accounts are separate.");
+          setError(staff?"Check your credentials and use a fresh authenticator code.":recovery?"Check your email and password. If you just registered, confirm your email first. Already confirmed? Use Forgot password below.":"Check the email and password you registered here. Preview and live accounts are separate.");
           return;
         }
         let destination="/"
@@ -93,14 +96,14 @@ export default function AccountForm({register,recovery=false}: {register: boolea
   return <main className="min-h-screen flex items-center justify-center bg-black text-white p-4">
     <form onSubmit={submit} method="post" onInput={()=>{setError("");showNotice("")}}
       className="bg-zinc-900 border border-zinc-800 p-6 sm:p-8 rounded-2xl space-y-4 w-full max-w-md">
-      <h1 className="text-2xl font-bold">{register ? "Create Account" : "Login"}</h1>
+      <h1 className="text-2xl font-bold">{register ? "Create Account" : staff ? "Staff sign-in" : "Login"}</h1>
       {register&&recovery&&<p className="text-sm text-teal-200">Enter your details first. We’ll email you a link to confirm your address before you can sign in.</p>}
       {!recovery&&<p className="text-sm text-amber-200">Beta testing only. Email verification and password reset are unavailable. Use a unique test password and keep it in your password manager.</p>}
       {register && <label className="block text-sm">Name
         <input name="name" required autoComplete="name" maxLength={100} className={inputStyle+" mt-1.5"}/>
       </label>}
       <label className="block text-sm">Email
-        <input name="email" required autoComplete="email" type="email" className={inputStyle+" mt-1.5"}/>
+        <input name="email" required autoCapitalize="none" spellCheck={false} autoComplete={register?"email":"username"} type="email" className={inputStyle+" mt-1.5"}/>
       </label>
       <div>
         <PasswordField label="Password" value={password} change={setPassword} register={register} invalid={register && tooLong}/>
@@ -108,10 +111,10 @@ export default function AccountForm({register,recovery=false}: {register: boolea
           {tooLong ? "Password exceeds 72 bytes. Please shorten it." : "Use at least 12 characters."}
         </p>}
       </div>
-      {!register&&<details><summary>Staff sign-in</summary>
-        <label>Authenticator code<input className={inputStyle} name="otp" autoComplete="one-time-code" inputMode="numeric" maxLength={6}/></label>
+      {staff&&<div>
+        <label>Authenticator code<input className={inputStyle} name="otp" required pattern="[0-9]{6}" autoComplete="one-time-code" inputMode="numeric" maxLength={6}/></label>
         <small>Staff sessions last 30 minutes.</small>
-      </details>}
+      </div>}
       {register && <div>
         <PasswordField label="Confirm password" value={confirmation} change={setConfirmation} register confirm invalid={!!confirmation && mismatch}/>
         <p id="confirmation-hint" aria-live="polite" className={"mt-1 text-sm "+(mismatch?"text-rose-300":"text-emerald-300")}>
@@ -123,9 +126,9 @@ export default function AccountForm({register,recovery=false}: {register: boolea
       <button type="submit" disabled={busy || blocked} className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
         {register ? (busy ? "Creating..." : "Register") : (busy ? "Signing in..." : "Login")}
       </button>
-      {!register && recovery && <a className="block text-teal-300" href="/access">Forgot password?</a>}<p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
+      {!register && recovery && <a className="block text-teal-300" href="/access">Forgot password?</a>}{!staff&&<p className="text-sm text-zinc-300">{register ? "Already have an account? " : "No account? "}
         <a className="text-blue-300 underline" href={register?"/login":"/register"}>{register?"Login":"Register"}</a>
-      </p>
+      </p>}
     </form>
   </main>;
 }

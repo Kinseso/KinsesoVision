@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.633
+Le chiffre d’affaires double après une jointure. Comment détecter l’erreur sans perdre de ventes ?
+
+00:00:07.633 --> 00:00:15.700
+Définissez la granularité. Commandes contient une ligne par commande. Articles contient une ligne par produit commandé.
+
+00:00:15.700 --> 00:00:23.000
+La commande A vaut 80 livres pour trois lignes. La commande B vaut 40 livres pour une seule ligne.
+
+00:00:23.000 --> 00:00:31.867
+La somme après jointure atteint 280 livres. Le montant réel est de 120 livres.
+
+00:00:31.867 --> 00:00:39.900
+Supprimer les montants identiques semble tentant. Deux commandes différentes peuvent avoir le même prix. Ce raccourci fausse le total.
+
+00:00:39.900 --> 00:00:49.000
+Regroupez les articles par commande avant la jointure. Une jointure gauche conserve même les commandes sans article.
+
+00:00:49.000 --> 00:00:58.300
+Vérifiez le nombre de lignes, les clés distinctes et le total. Dans le laboratoire, donnez le même prix aux deux commandes.

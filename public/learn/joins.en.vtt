@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.633
+Your sales dashboard doubles revenue after a join. How can you trace the error without losing valid sales?
+
+00:00:07.633 --> 00:00:15.700
+Start by naming the grain of each table. Orders has one row per order. Items has one row per product line.
+
+00:00:15.700 --> 00:00:23.000
+Order A is worth eighty pounds and has three lines. Order B is worth forty pounds and has just one.
+
+00:00:23.000 --> 00:00:31.867
+Join on order number and sum the order totals. You get two hundred and eighty pounds. The true total is one hundred and twenty.
+
+00:00:31.867 --> 00:00:39.900
+Removing duplicate amounts looks tempting. But two different orders can have the same price. That shortcut loses money.
+
+00:00:39.900 --> 00:00:49.000
+Group item rows by order number before joining. Then use a left join from orders so that orders without lines remain visible.
+
+00:00:49.000 --> 00:00:58.300
+Check the row count, distinct order count and total against the source. In the lab, give both orders the same price and test your fix.

@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.500
+An algorithm is an ordered set of steps. A loop repeats a step. A condition chooses what happens next.
+
+00:00:07.500 --> 00:00:15.667
+Start at 1. Repeat “add 2” three times. Trace the values on paper to get 1 → 3 → 5 → 7.
+
+00:00:15.667 --> 00:00:22.000
+Start at 0. Repeat “add 4” three times, then subtract 1. Write each value.
+
+00:00:22.000 --> 00:00:25.633
+Start at 2. Add 3 twice. Where do you finish?
+
+00:00:25.633 --> 00:00:33.567
+First 2 + 3 = 5, then 5 + 3 = 8. Count the repetitions, not the starting value.

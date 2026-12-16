@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:12.233
+A spam filter can miss spam or flag an ordinary message. Precision asks how many flagged messages really were spam. Recall asks how much of all spam the filter found.
+
+00:00:12.233 --> 00:00:24.000
+A filter flags 10 messages. Eight are spam and two are ordinary. It misses four other spam messages. Precision is 8 out of 10. Recall is 8 out of 12.
+
+00:00:24.000 --> 00:00:32.867
+Set missed spam to zero and keep the other values fixed. Which percentage changes? Think about why a human review might help.
+
+00:00:32.867 --> 00:00:36.600
+Which measure asks how much of all spam was found?
+
+00:00:36.600 --> 00:00:43.133
+Recall divides correctly flagged spam by all actual spam, including missed messages.

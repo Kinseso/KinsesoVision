@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.400
+Use bars to compare categories and a line for change over time. A trend model fits past observations and estimates what might happen next.
+
+00:00:10.400 --> 00:00:18.833
+Weekly orders rise from 10 to 12 to 14. Continuing the pattern gives 16, but a holiday could change demand.
+
+00:00:18.833 --> 00:00:28.167
+Draw a line through the orders. Mark the next point with a dotted line. Try the Business Analysis sample and compare its model errors.
+
+00:00:28.167 --> 00:00:31.167
+What does the value 16 represent?
+
+00:00:31.167 --> 00:00:36.967
+A forecast depends on assumptions. Compare it with actual results when they arrive.

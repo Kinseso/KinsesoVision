@@ -1,22 +1,22 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:06.333
+00:00:00.000 --> 00:00:05.333
 Can a computer guess a fruit from its weight? Let us train a small classifier.
 
-00:00:06.333 --> 00:00:12.333
+00:00:05.333 --> 00:00:09.867
 Our grape weighs five grams. Our melon weighs nine hundred grams.
 
-00:00:12.333 --> 00:00:18.250
+00:00:09.867 --> 00:00:15.333
 Weight is the feature we measure. Fruit type is the label we want to predict.
 
-00:00:18.250 --> 00:00:24.000
+00:00:15.333 --> 00:00:20.200
 A new fruit weighs four hundred grams. Which training weight is closer?
 
-00:00:24.000 --> 00:00:31.417
+00:00:20.200 --> 00:00:26.500
 The gaps are three hundred and ninety five grams, and five hundred grams. The grape wins.
 
-00:00:31.417 --> 00:00:38.917
+00:00:26.500 --> 00:00:32.533
 A grape that heavy sounds unlikely. With only two examples, our model can get it wrong.
 
-00:00:38.917 --> 00:00:46.583
+00:00:32.533 --> 00:00:38.967
 In the lab, change the melon to six hundred grams. What happens to the prediction, and why?

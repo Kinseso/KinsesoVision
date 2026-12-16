@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.367
+Un modèle produit un score de fraude. Votre équipe doit décider quelles commandes examiner.
+
+00:00:07.367 --> 00:00:15.167
+Un contrôle inutile coûte trois livres. Une fraude manquée coûte quarante livres. Ces coûts sont fictifs.
+
+00:00:15.167 --> 00:00:23.067
+Testez les deux seuils sur les mêmes mille commandes étiquetées, distinctes des données d’entraînement.
+
+00:00:23.067 --> 00:00:33.667
+Le seuil bas donne 60 fausses alertes et deux fraudes manquées. Le coût total atteint 260 livres.
+
+00:00:33.667 --> 00:00:42.467
+Au seuil haut, dix fausses alertes et huit fraudes manquées coûtent 350 livres. Moins d’alertes peut coûter plus cher.
+
+00:00:42.467 --> 00:00:51.600
+Le seuil bas ajoute 50 fausses alertes et évite six fraudes manquées. À 25 livres par fraude manquée, les coûts sont égaux.
+
+00:00:51.600 --> 00:01:01.867
+Vérifiez la capacité et les erreurs par groupe. Validez la règle sur une nouvelle période, puis modifiez les coûts dans le laboratoire.

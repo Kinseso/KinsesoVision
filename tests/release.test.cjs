@@ -102,7 +102,7 @@ test("staff enrolment and admin pages deny framing and suppress referrers",()=>{
   assert.match(h.get("cache-control"),/no-store/)
   assert.match(h.get("x-robots-tag"),/noindex/)
  }
- for(const path of ["/access","/login","/register"])
+ for(const path of ["/access","/login","/login/staff","/register"])
   assert.equal(check(prod,path).headers.get("referrer-policy"),"no-referrer")
 })
 test("personal pages stay private while public profile and releases remain discoverable",()=>{
