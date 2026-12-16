@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { api } from "./site";
 import { advise, recommend } from "../lib/copilot";
-import { Studio, Placement, Support, type StudioData } from "./studio";
+import { Activity, Studio, Placement, Support, type StudioData } from "./studio";
 import "./community.css";
 type Member = { name: string; bio: string; shop: string; id: string };
 type Entry = {
@@ -212,6 +212,7 @@ export default function Community() {
         )}
         {data && (!profile || editing) ? (
           <div className="columns">
+            {!profile&&<Activity/>}
             <form
               className="panel"
               onSubmit={(e) => {

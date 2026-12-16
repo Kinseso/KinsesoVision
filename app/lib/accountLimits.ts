@@ -1,9 +1,9 @@
 import {createHmac} from "node:crypto"
 import {prisma} from "@/lib/prisma"
 
-type Scope="pilot"|"configuration"|"relay"|"readiness"|"login"|"signup"|"mail"|"link"
+type Scope="closure"|"pilot"|"configuration"|"relay"|"readiness"|"login"|"signup"|"mail"|"link"
 const limits:Record<Scope,[number,number]>={
- configuration:[20,60],pilot:[12,60],relay:[24,240],readiness:[6,30],
+ configuration:[20,60],closure:[5,25],pilot:[12,60],relay:[24,240],readiness:[6,30],
  login:[10,90],signup:[5,25],mail:[5,30],link:[8,35]
 }
 type HeadersLike=Headers|Record<string,string|string[]|undefined>|undefined

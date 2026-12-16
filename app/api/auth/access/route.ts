@@ -28,7 +28,10 @@ export async function POST(req:Request){
     const user=await tx.user.findFirst({where:{email:{equals:email,mode:"insensitive"}}})
     const {display_name:name,credential}=rows[0]
     if(signup&&!user&&credential&&name)await tx.user.create({data:{name,email,password:credential}})
-    else if(mode==="reset"&&user)await tx.user.update({where:{id:user.id},data:{password:await bcrypt.hash(d.password,12)}})
+    else if(mode==="reset"&&user?.password){
+      const saved=await tx.user.updateMany({where:{id:user.id,password:user.password},data:{password:await bcrypt.hash(d.password,12)}})
+      if(saved.count!==1)return false
+    }
     else return false
     return true
   })
@@ -41,7 +44,7 @@ export async function POST(req:Request){
  const name=typeof d.name==="string"?d.name.trim():""
  if(signup&&(!name||name.length>100||!validPassword))return reply("Enter your name and a password of at least 12 characters, up to 72 bytes.",400)
  const credential=signup?await bcrypt.hash(d.password,12):null
- const user=await db.user.findFirst({where:{email:{equals:address,mode:"insensitive"}},select:{id:true}})
+ const user=await db.user.findFirst({where:{email:{equals:address,mode:"insensitive"},...(signup?{}:{password:{not:null}})},select:{id:true}})
  await db.$executeRaw`DELETE FROM "AccountRequests" WHERE sent<=now()-interval '15 minutes'`
  const ack=()=>reply(signup
   ?"If this address is new, check your inbox for a confirmation link. It expires in 15 minutes. Already registered? Sign in or reset your password."

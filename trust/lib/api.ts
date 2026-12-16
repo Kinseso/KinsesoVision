@@ -357,6 +357,21 @@ export async function handle(r: Request, e: Env) {
         if (!r.meta.changes) fail(409, "Choose another creator name");
         return json(true);
       }
+      if(id==="activity"){
+        if(!get||a)fail(405,"Read-only activity")
+        // Current public contributions scoped to the authenticated owner, including day one.
+        const counts=actor?await q(
+          `SELECT
+           (SELECT count(*) FROM posts WHERE creator=?) AS published,
+           (SELECT count(*) FROM wall_shares s JOIN posts p ON s.post=p.id WHERE s.wall=? AND s.wall<>p.creator) AS shares,
+           (SELECT count(DISTINCT p.creator) FROM helpful_replies h JOIN comments c ON c.id=h.reply JOIN posts p ON p.id=c.post WHERE c.creator=? AND c.creator<>p.creator) AS helpful,
+           (SELECT count(*) FROM (
+             SELECT c.creator FROM comments c JOIN posts p ON p.id=c.post WHERE p.creator=? AND c.creator<>p.creator
+             UNION SELECT s.wall FROM wall_shares s JOIN posts p ON p.id=s.post WHERE p.creator=? AND s.wall<>p.creator
+           )) AS engaged`,actor.id,actor.id,actor.id,actor.id,actor.id
+        ).first<Row>():{published:0,shares:0,helpful:0,engaged:0}
+        return json({counts,minimumFollowers:0,cashEnabled:false})
+      }
       if (!actor) {
         if (get) return json({ profile: null });
         fail(403, "Join the creator community first");

@@ -1,4 +1,5 @@
 "use client";
+import CloseAccount from "./CloseAccount"
 import {useSession} from "next-auth/react"
 import {organisations} from "../lib/arrival-sandbox"
 import SocialLink from "./social-link";
@@ -1026,6 +1027,7 @@ function MemberView({ page: p }: { page: string }) {
                       Sign out
                     </a>
                   </div>
+                  <CloseAccount/>
                 </section>
               )}
               {p === "admin" &&
