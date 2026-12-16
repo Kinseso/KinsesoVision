@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {Clapperboard,Download,ImagePlus,Plus,Check,Music} from "lucide-react"
 import {references,blank,scene,looks,ratios,duration,projectSchema,subtitles,type Project,type Scene} from "../../lib/creative/project"
 import {download,loadVisual,movie,paint,seek,type Asset} from "../render"
+import {exclusiveExport,ExportBusy} from "../export-lock"
 import CaptionReview from "../CaptionReview"
 import Draft from "./Draft"
 import Backup from "./Backup"
@@ -44,6 +45,8 @@ export default function Editor(){
  },[asset,s,p,busy])
  function update(next:Project,reset=false){
   if(reset)next={...next,scenes:next.scenes.map(x=>({...x,approved:false}))}
+  const used=new Set(references(next))
+  library(old=>old.every(a=>used.has(a.id))?old:old.filter(a=>used.has(a.id)))
   set(next);exported("");say("")
  }
  function edit(patch:Partial<Scene>){
@@ -62,12 +65,11 @@ export default function Editor(){
   else edit({media:id,trim:0})
  }
  useEffect(()=>{
-  const used=new Set(references(p))
-  const unused=media.filter(a=>!used.has(a.id))
-  if(!unused.length)return
-  for(const item of unused)if(item.local){URL.revokeObjectURL(item.local);urls.current.delete(item.local)}
-  library(old=>old.filter(a=>!unused.includes(a)))
- },[p,media])
+  const keep=new Set(media.map(a=>a.local))
+  for(const url of urls.current){
+   if(!keep.has(url)){URL.revokeObjectURL(url);urls.current.delete(url)}
+  }
+ },[media])
  function restore(next:Project,files:LocalMedia[]){
   const restored:(Asset & LocalMedia)[]=[]
   try{
@@ -82,19 +84,20 @@ export default function Editor(){
   newSession(n=>n+1);restore(next,[])
  }
  async function render(){
-  if(!canvas.current||!approved||!rights||busy)return
+  if(!canvas.current||!approved||!rights||busy||abort.current)return
+  const target=canvas.current
   const control=abort.current=new AbortController()
   exported("");report(0);ready(undefined);say("Rendering in real time. Keep this tab visible.")
   try{
-   const blob=await movie(canvas.current,p,media,report,control.signal)
+   const blob=await exclusiveExport(()=>movie(target,p,media,report,control.signal))
    exported(URL.createObjectURL(blob));say("Ready for review. Download your video before leaving.")
-  }catch{say(control.signal.aborted?"Rendering stopped.":"Could not render. Check the media format and keep this tab active in a WebM browser.")}
+  }catch(error){say(error instanceof ExportBusy?error.message:control.signal.aborted?"Rendering stopped.":"Could not render. Check the media format and keep this tab active in a WebM browser.")}
   finally{report(undefined);abort.current=null}
  }
  const speech=media.find(a=>a.id===s.voice)
  const music=media.find(a=>a.id===p.music)
  return <main className={styles.studio} id="studio">
-  <header><div><small><Clapperboard size={16}/> KINSESO &nbsp; / &nbsp; LOCAL EDITOR</small><h1>AI Creative Pilot</h1></div><a href="/trust/creators?view=design">Social Hub ↗</a></header>
+  <header><div><small><Clapperboard size={16}/> KINSESO &nbsp; / &nbsp; LOCAL EDITOR</small><h1>AI Creative Pilot</h1></div><a href="/trust/creators?view=design" target="_blank" rel="noreferrer">Social Hub ↗</a></header>
   <p>Build a scene sequence in this tab. Media stays on this device. AI generation and cloud saves are off. Download your work before leaving.</p>
   <div className={styles.grid}>
    <fieldset disabled={busy}>

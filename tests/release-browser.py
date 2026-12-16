@@ -10,7 +10,7 @@ try:
  time.sleep(3)
  with sync_playwright() as driver:
   b=driver.chromium.launch(executable_path="/usr/bin/chromium")
-  page=b.new_page(viewport={"width":390,"height":844},reduced_motion="reduce")
+  page=b.new_context(viewport={"width":390,"height":844},reduced_motion="reduce").new_page()
   page.set_default_timeout(11000)
   writes=[]
   errors=[]
@@ -136,6 +136,17 @@ try:
   assert project["scenes"][0]["media"] is None
   with page.expect_download() as captions:btn("Captions").click()
   assert "WEBVTT" in captions.value.path().read_text()
+  holder=page.context.new_page()
+  holder.route("**/*",lambda route:route.fulfill(status=200,content_type="text/html",body="<title>Local lock fixture</title>"))
+  holder.goto(base+"/releases",wait_until="domcontentloaded")
+  holder.evaluate("""() => {navigator.locks.request('kinseso-video-export',()=>new Promise(resolve=>{window.release=resolve}))}""")
+  holder.wait_for_function("typeof window.release==='function'")
+  page.bring_to_front()
+  btn("Render WebM").click()
+  editor.get_by_text("Another video is rendering.",exact=False).wait_for()
+  holder.evaluate("window.release()")
+  holder.close()
+  print("Concurrent export blocked and lock released")
   btn("Render WebM").click()
   with page.expect_download() as clip:editor.get_by_text("Download video").click()
   assert clip.value.path().stat().st_size>1000

@@ -55,7 +55,27 @@ def check_queue(ctx,url):
         assert page.get_by_role("button",name="Save local copy").count()==len(clips)
     finally:
         ctx.set_offline(False)
+    # Local fixtures only. Damage the returned receipt without changing stored bytes.
+    assert url.startswith("http://localhost:")
+    def mismatch(route):
+        res=route.fetch()
+        assert res.ok
+        obj=res.json()
+        obj["data"]["sha256"]="0"*64
+        route.fulfill(response=res,json=obj)
+    page.route("**/uploads/*/complete",mismatch,times=1)
     page.get_by_role("button",name="Retry uploads").click()
+    page.get_by_text("Cloud receipt did not match",exact=False).first.wait_for()
+    assert page.get_by_role("button",name="Save local copy").count()==len(clips)
+    # Lose one response after verification. The automatic retry must recover
+    # via the server's existing receipt without a second copy or another click.
+    def lost(route):
+        assert route.fetch().ok
+        route.abort()
+    page.route("**/uploads/*/complete",lost,times=1)
+    page.get_by_role("button",name="Retry uploads").click()
+    page.get_by_text("Upload unconfirmed. Retrying",exact=False).first.wait_for()
+    print("Mismatched receipt retained the local queue and lost response triggered automatic retry")
     page.get_by_text("Recover pending clips",exact=True).wait_for(state="detached",timeout=120000)
     page.get_by_text("Cloud verified",exact=False).first.wait_for()
     page.reload(wait_until="networkidle")
