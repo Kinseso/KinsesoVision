@@ -63,7 +63,25 @@ try:
    def profile(ctx,name):
     assert post(ctx,"creators/profile",{"name":name}).ok
     return get(ctx,"creators").json()["data"]["profile"]["id"]
-   a,bid,c=[profile(ctx,name) for ctx,name in zip((sender,recipient,other),("SenderQA","RecipientQA","ThirdQA"))]
+   bid=profile(recipient,"RecipientQA")
+   c=profile(other,"ThirdQA")
+   page=sender.new_page()
+   page.goto(url+"/trust/creators?view=friends",wait_until="domcontentloaded")
+   page.get_by_role("button",name="Find friends",exact=True).click()
+   page.wait_for_function("document.activeElement.id==='social-name'")
+   page.locator("#social-name").fill("SenderQA")
+   page.get_by_role("button",name="Create my profile").click()
+   search=page.locator("#friend-search")
+   search.fill("MissingMemberQA")
+   page.get_by_text("No match.",exact=False).wait_for()
+   search.fill("  RECIPIENTqa ")
+   panel=page.locator("#social-friends")
+   panel.get_by_role("link",name="RecipientQA").wait_for()
+   assert panel.get_by_role("button",name="Add friend").count()==1
+   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+   page.close()
+   a=get(sender,"creators").json()["data"]["profile"]["id"]
+   print("Phone profile creation, automatic friend search, no results and name filtering passed")
    assert len({a,bid,c})==3
    def friend(ctx,peer,action):
     return post(ctx,"creators/friends",dict(peer=peer,action=action)).status
