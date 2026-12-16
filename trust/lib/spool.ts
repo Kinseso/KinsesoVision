@@ -1,4 +1,4 @@
-export type Segment = { capture: number; motion: number; data: Blob };
+export type Segment = { capture: number; motion: number; data: Blob; localId?: string };
 export async function spool(owner: string, device: string) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(
@@ -20,8 +20,30 @@ export async function spool(owner: string, device: string) {
   }
   return {
     all: () => op<Segment[]>((s) => s.getAll()),
-    add: (x: Segment) => op((s) => s.put(x)),
-    remove: (capture: number) => op((s) => s.delete(capture)),
+    // A clock reset or a second tab must never replace unconfirmed bytes.
+    async add(x: Segment) {
+      const saved = { ...x, localId: crypto.randomUUID() };
+      await op((s) => s.add(saved));
+      return saved;
+    },
+    remove(x: Segment) {
+      // Check and delete within one transaction. Pre-beta-37 clips have no ID.
+      return new Promise<boolean>((resolve, reject) => {
+        const tx = db.transaction("segments", "readwrite");
+        const store = tx.objectStore("segments");
+        const lookup = store.get(x.capture);
+        let matched = false;
+        lookup.onsuccess = () => {
+          const row: Segment | undefined = lookup.result;
+          if (!row || row.localId === x.localId) {
+            matched = true;
+            if (row) store.delete(x.capture);
+          }
+        };
+        tx.oncomplete = () => resolve(matched);
+        tx.onabort = () => reject(tx.error);
+      });
+    },
     close: () => db.close(),
   };
 }

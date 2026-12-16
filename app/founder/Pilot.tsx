@@ -29,7 +29,11 @@ export default function Pilot(){
   try{
    const db=await queue()
    try{
-    if(step==="clear"){await db.remove(capture);set(false);return}
+    if(step==="clear"){
+     const staged=(await db.all()).find(x=>x.capture===capture)
+     if(staged&&!await db.remove(staged))throw Error()
+     set(false);return
+    }
     if(step==="stage"){
      const response=await fetch(sample,{credentials:"omit",redirect:"error"})
      if(!response.ok)throw Error()
