@@ -154,3 +154,7 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 38 • 16 December 2026
 
 [Release notes](https://www.kinsesogroups.co.uk/releases). Development d665ba8, production a2d4807 (dpl_4UT3M6LxBHmLnAJBMW6fkXdPZUkJ). Social Hub optional relay-only mode, selected connection counts, guest controls and founder example recovery. No database migration. The new cost collector and staff session changes are excluded. Before rolling back, tell users to end calls and warn that the prior version does not support relay-only mode. Restore the deployment dpl_F4C9muT5fVY9PqmJyxWaeR86DB4M matching rollback/pre-relay-c6f7647. Verify c6f76477b313, checkout hold, access denial and navigation. Never silently reconnect users who required relay.
+
+## Beta 39 • 16 December 2026
+
+[Live notes](https://www.kinsesogroups.co.uk/releases). Development e36b37f, production 831c58d, rollback rollback/pre-academy-a2d4807. Separate personal and staff login forms, password manager handling, updated introduction and 15 bilingual captioned video classes with local attendance. See master tracker for test evidence and remaining device checks.
