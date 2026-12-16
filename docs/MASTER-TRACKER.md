@@ -4,11 +4,9 @@ Development branch `trustcloud-development`. Production uses reviewed increments
 
 ## R2 development pilot
 
-[Initial run](https://github.com/Kinseso/KinsesoVision/actions/runs/49785725833) stopped during input validation before any R2 request. Owner reports correcting both S3 secrets. A fresh approval is required to validate them, verify duplicate protection and compare the restored synthetic WebM with the original.
+[Approved GitHub run 49788771219](https://github.com/Kinseso/KinsesoVision/actions/runs/49788771219) on 0cdf20f passed after the owner updated both secrets. Six local storage tests and a real signed R2 development probe passed. The 20,523-byte synthetic WebM was encrypted, conditionally stored and restored using separate reader credentials. The duplicate write was blocked. SHA-256 and byte comparison passed. One encrypted test object remains. No production release or customer media. Actual billing unverified.
 
-Owner reports six environment secrets saved. GitHub API confirmed only trustcloud-development, required Kinseso review and administrator bypass disabled. Secret metadata unavailable. Six local storage tests passed. The one-shot workflow requires owner review before any remote test. Signed restore and live isolation remain unverified.
-
-Owner reports activation and creation of kinseso-development. Five storage tests and one minute of synthetic camera interruption and recovery passed locally with mock transport. No Cloudflare requests. The development target permits the pinned WebM probe only. Confirm private settings, jurisdiction, retention and authorised usage before a real signed write and restore with separate scoped keys. Keep customer media disconnected. No verified 5 GB application limit yet.
+[Initial run](https://github.com/Kinseso/KinsesoVision/actions/runs/49785725833) failed before any upload. Required reviewer and development branch restriction verified, administrator bypass disabled. Retire temporary test tokens after the pilot. Before customer access, verify private access paths, region and retention, enforce quotas, test independent disaster recovery, account isolation and physical camera recording.
 
 ## Beta 43 • 16 December 2026
 
