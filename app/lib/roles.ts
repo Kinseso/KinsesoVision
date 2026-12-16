@@ -1,6 +1,6 @@
 import {prisma} from "@/lib/prisma"
 import {createHmac} from "node:crypto"
-export type Role={ref:string,mode:"member"|"invited"|"suspended",revision:number,salt:string}
+export type Role={ref:string,mode:"member"|"invited"|"suspended"|"admin"|"chief",revision:number,salt:string}
 let init:Promise<void>|undefined
 export function ensureRoles(){
  return init??=(async()=>{
@@ -14,7 +14,7 @@ export async function member(ref:string){
  return row
 }
 export function staffInvite(row?:Role){
- if(row?.mode!=="invited")return null
+ if(!row||!["invited","admin","chief"].includes(row.mode))return null
  const secret=process.env.VERCEL_ENV==="preview"?process.env.TRUST_PREVIEW_SECRET:process.env.NEXTAUTH_SECRET
  if(!secret)throw Error("Staff configuration missing")
  const bytes=createHmac("sha256",secret).update("staff-totp-v1:"+row.ref+":"+row.salt).digest()

@@ -22,7 +22,7 @@ ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode()
 agencies=[dict(name="Agency "+name.title(),areas=["SW"],ref=hmac.new(env["TRUST_PREVIEW_SECRET"].encode(),("support:user:agency"+name+uid).encode(),hashlib.sha256).hexdigest()[:32]) for name in ["one","two","three"]]
 env.update(CARE_QUOTES_MODE="sandbox",CARE_DATA_KEY=secrets.token_hex(32),CARE_AGENCIES_JSON=json.dumps(agencies))
 key=secrets.token_bytes(20)
-env.update(SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
+env.update(SUPPORT_STAFF_IDS=ref,KINSESO_ADMIN_REFS=ref,KINSESO_CHIEF_REF=ref,SUPPORT_TOTP_KEYS=json.dumps({ref:base64.b32encode(key).decode()}))
 pw=secrets.token_hex(16)
 env.update(QA_PASSWORD=pw,QA_ID=uid)
 seed='''const db=new (require("@prisma/client").PrismaClient)()
@@ -50,7 +50,7 @@ try:
    mac=hmac.digest(key,struct.pack('>Q',int(time.time()/30)),'sha1')
    k=mac[-1]&15
    otp=str((int.from_bytes(mac[k:k+4],'big')&0x7fffffff)%1000000).zfill(6)
-   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,otp=otp if who=='admin' else '',csrfToken=csrf,json='true'))
+   req.post(url+'/api/auth/callback/credentials',form=dict(email=who+uid+'@example.invalid',password=pw,accessMode='admin' if who=='admin' else 'member',otp=otp if who=='admin' else '',csrfToken=csrf,json='true'))
    assert req.get(url+'/api/auth/session').json().get('user',{}).get('email')==who+uid+'@example.invalid',who
    return ctx
   def post(ctx,route,data,origin=url):

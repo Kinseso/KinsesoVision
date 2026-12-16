@@ -2,7 +2,7 @@
 import type {subscriptionSummary} from "@/app/lib/subscription-summary"
 import {useEffect,useState} from "react"
 type Account={ref:string,email:string,joined:string,mode:string,revision:number}
-type Snapshot={subscriptions:ReturnType<typeof subscriptionSummary>|null,sandbox:boolean,users:{total:number,recent:number},roles:{suspended:number,invitations:number},staff:number,support:{waiting:number,total:number,closed:number},alerts:number,history:{actor:string,subject:string,action:string,created:string}[],receipts:{total:number,currency:string,units:string}[],checkout:boolean,portal:boolean}
+type Snapshot={chief:boolean,bootstrap?:string,subscriptions:ReturnType<typeof subscriptionSummary>|null,sandbox:boolean,users:{total:number,recent:number},roles:{suspended:number,invitations:number},staff:number,support:{waiting:number,total:number,closed:number},alerts:number,history:{actor:string,subject:string,action:string,created:string}[],receipts:{total:number,currency:string,units:string}[],checkout:boolean,portal:boolean}
 function amount(currency:string,units:string){
  if(!Number.isSafeInteger(Number(units)))return units+" minor units "+currency
  const f=new Intl.NumberFormat("en-GB",{style:"currency",currency})
@@ -10,7 +10,7 @@ function amount(currency:string,units:string){
 }
 const box="bg-slate-900 rounded-2xl p-5 border border-slate-700 min-w-0"
 const btn="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-sm"
-const labels:Record<string,string>={invite:"Invite to support",revoke:"Remove staff access",suspend:"Suspend account",restore:"Restore as member"}
+const labels:Record<string,string>={admin:"Approve administrator",chief:"Approve chief administrator",support:"Limit to support",invite:"Invite to support",revoke:"Remove staff access",suspend:"Suspend account",restore:"Restore as member"}
 async function control(input?:object){
  const r=await fetch("/api/v1/control",{cache:"no-store",signal:AbortSignal.timeout(15000),...(input?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}:{})})
  const data=await r.json()
@@ -72,13 +72,23 @@ export default function Overview(){
  <div className="max-h-40 overflow-auto">{summary.history.map((h,i)=><p className="border-t py-2 border-slate-700 text-sm" key={i}>{new Date(h.created).toLocaleString("en-GB")} · {h.actor} · {h.action} · {h.subject}</p>)}</div></section>
  </div></>}
  <section id="members" className={box+" scroll-mt-40"}><h2 className="text-xl font-bold">Member and staff access</h2>
+ {!summary?.chief?<div>
+  <p>Only chief administrators can assign access.</p>
+  {summary?.bootstrap&&<details className="mt-2"><summary>Set up the first chief administrator</summary>
+   <p>Ask the deployment owner to verify your identity and set KINSESO_CHIEF_REF to your account reference in this environment only. Redeploy and sign in again.</p>
+   <code className="break-all">{summary.bootstrap}</code>
+  </details>}
+ </div>:<>
+ <p className="mt-3 font-bold text-teal-200">Chief administrator · role approvals</p>
+ <p>Support handles tickets. Administrator adds operational controls and reporting. Chief administrator can also appoint or remove other chiefs. Grant only the access required for the job.</p>
  <p className="text-sm my-2">Look up a registered email. Support staff can read all customer conversations. Verify identity before granting access.</p>
  <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void change("lookup")}}>
  <input className="rounded-lg border border-slate-500 p-2 flex-1 min-w-0" type="email" required placeholder="Registered email" aria-label="Registered email" value={email} disabled={busy} onChange={e=>{edit(e.target.value);show(undefined);say("")}}/>
  <button disabled={busy} className={btn}>Find account</button></form>
  <p role="status" className="text-teal-200">{busy?"Checking…":note}</p>
  {user&&<div className="mt-3 space-y-2 break-words"><p>{user.email} · {user.mode} · joined {new Date(user.joined).toLocaleDateString("en-GB")} · ref ending {user.ref.slice(-8)}</p>
- {user.mode==="invited"&&<p>Support access granted. Ask the member to sign in and visit <a href="/staff-setup" className="underline">/staff-setup</a> to enrol. No email is sent.</p>}
- <div className="flex flex-wrap gap-3">{(user.mode==="member"?["invite","suspend"]:user.mode==="invited"?["revoke","suspend"]:user.mode==="suspended"?["restore"]:[]).map(k=><button key={k} className={btn} disabled={busy} onClick={()=>change(k)}>{labels[k]}</button>)}</div></div>}
+ {user.mode==="invited"&&<p>First confirm staff identity. Before approving higher access, have the member sign in and visit <a href="/staff-setup" className="underline">/staff-setup</a> to enrol. No email is sent.</p>}
+ <div className="flex flex-wrap gap-3">{(user.mode==="member"?["invite","suspend"]:["invited","admin","chief"].includes(user.mode)?["support","admin","chief","revoke","suspend"].filter(k=>k!==(user.mode==="invited"?"support":user.mode)):user.mode==="suspended"?["restore"]:[]).map(k=><button key={k} className={btn} disabled={busy} onClick={()=>change(k)}>{labels[k]}</button>)}</div></div>}
+ </>}
  </section></section>
 }
