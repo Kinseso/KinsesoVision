@@ -35,18 +35,32 @@ try:
         page.add_init_script("""window.calls=0;Object.defineProperty(navigator,'geolocation',{value:{
           getCurrentPosition(ok,err){window.calls++;window.fix=(accuracy)=>ok({coords:{latitude:35.68123,longitude:139.76712,accuracy}});window.deny=()=>err({code:1})}
         }})""")
+        assert page.goto(origin+"/").ok
+        for path,heading in [("/trust/about","What you can try"),("/trust/privacy","Your choices and requests")]:
+            assert page.locator('a[href="'+path+'"]').count()
+            assert page.goto(origin+path).ok
+            page.get_by_role("heading",name=heading).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            assert page.goto(origin+"/").ok
         if width==320:
+            robots=page.request.get(origin+"/robots.txt")
+            assert robots.ok and "text/plain" in robots.headers["content-type"]
+            assert ("Sitemap: "+canonical+"/sitemap.xml" if live else "Disallow: /") in robots.text()
+            for path in ["/admin","/login","/trust/app/settings"]:
+                res=page.request.get(origin+path)
+                assert "noindex" in res.headers["x-robots-tag"] and "no-store" in res.headers["cache-control"]
+            print("Public links, crawler rules and protected pages passed")
             assert page.goto(origin+"/sitemap.xml").ok
             xml=page.request.get(origin+"/sitemap.xml").body()
             pages=[e.text for e in ElementTree.fromstring(xml).findall(".//{*}loc")]
-            assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases","/founder"])
+            assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases","/founder","/trust/about","/trust/privacy"])
             titles=set()
             for url in pages:
                 assert page.goto(origin+urlsplit(url).path).ok
                 assert page.locator('link[rel=canonical]').get_attribute('href')==url
                 assert page.locator('meta[property="og:url"]').get_attribute('content')==url
                 titles.add(page.title())
-            assert len(titles)==6
+            assert len(titles)==8
             print('Sitemap, distinct titles, canonical and social metadata passed')
         assert page.goto(origin+"/map",wait_until="networkidle").ok
         main=page.locator("main").filter(has_text="Route planner").first

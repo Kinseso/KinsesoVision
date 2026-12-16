@@ -1,5 +1,7 @@
 const origin="https://www.kinsesogroups.co.uk"
 const pages={
+  "/trust/about":["About Kinseso Groups | Services and founder","Explore Kinseso’s software pilot, learning and business tools, creator community and recording services. Meet the founder and find support."],
+  "/trust/privacy":["Pilot privacy notice | Kinseso","Learn what the Kinseso pilot stores, who can see your information and how to request access, corrections or deletion."],
   "/founder":["Kingsley Agbeso | Kinseso founder and TrustCloud pilot","Meet Kinseso founder Kingsley Agbeso, try a browser recording recovery test and review the TrustCloud prototype."],
   "/": [
     "Kinseso Vision | TrustCloud and creator tools",

@@ -65,11 +65,11 @@ const other = [
   [
     "about",
     "About Kinseso Groups",
-    "We build tools that help people preserve video evidence and control who can access it. SecureStream works independently of our optional arrival services.",
+    "Kinseso Groups develops Kinseso Vision, a public software beta founded by Kingsley Agbeso. Our TrustCloud pilot explores how to keep recordings accessible when a device is lost. SecureStream works independently of our optional arrival services.",
   ],
   [
     "privacy",
-    "Privacy • pilot draft",
+    "Privacy notice for the Kinseso pilot",
     "Use synthetic scenes and aliases only. Kinseso sign-in identifies your private workspace. Joining Social Hub makes your creator name, bio, storefront, posts and replies visible to other members. Likes and follows inform recommendations. Shop clicks count towards aggregate statistics. Never post private information. Clips are accessible for seven days, extended to 30 days when saved or linked by a connection alert. Pending footage is cached on this browser until synced or cleared. Other pilot records persist until reviewed for deletion. Dating test profiles are shared with invited room members. Room access expires after 24 hours. Reports are stored separately. Messages sent to human support are saved for the team. The automated assistant uses local answers and does not forward your chat history. Request removal in Settings. Never record bystanders or upload sensitive documents.",
   ],
   [
@@ -90,7 +90,7 @@ const other = [
   [
     "contact",
     "Contact us",
-    "For two-way support, open Help and choose Talk to a person. This form only stores a sample enquiry. No email is sent. Please leave out sensitive details.",
+    "For two-way support, open Chat and choose Talk to a person. This form only stores a sample enquiry. No email is sent. Please leave out sensitive details.",
   ],
   ["faq", "Frequently asked questions", ""],
   [
@@ -236,6 +236,18 @@ function Info({ path }: { path: string }) {
       <div className="eyebrow">KINSESO TRUSTCLOUD</div>
       <h1>{f?.name || title}</h1>
       <p>{f?.detail || body}</p>
+      {path==="about"&&<section>
+        <h2>What you can try</h2>
+        <p>Practise digital skills in <a href="/academy">Kinseso Academy</a>, explore sample sales figures in <a href="/business-analysis">Business Analysis</a> or plan a video in the <a href="/studio/local">local editor</a>. Creators can share work in <a href="/trust/creators">Social Hub</a>.</p>
+        <p>Use sample data only. A recording that never uploaded cannot be recovered from the cloud. Marketplace orders and trading are simulations. The pilot does not issue insurance, open bank accounts or perform official identity checks.</p>
+        <p><a href="/trust/privacy">Privacy notice</a> · <a href="/trust/terms">Pilot terms</a> · <a href="/trust/contact">Contact and support</a></p>
+      </section>}
+      {path==="privacy"&&<section>
+        <h2>Your choices and requests</h2>
+        <p>Use account settings to request deletion. Closing sign-in is a separate step. Records may remain while the team reviews the request. Save any recordings you want to keep before closing your account or clearing browser data.</p>
+        <p>For access, correction, privacy concerns or a security report, open Chat and choose Talk to a person. Authorised support staff can read your message. Describe the issue without including passwords, codes, identity documents or private recordings.</p>
+        <p><a href="/trust/about">About Kinseso</a> · <a href="/trust/contact">Contact options</a></p>
+      </section>}
       {path==="privacy"&&<p><a href="/trust/app/settings">Open account settings</a> · <a href="/trust/cookies">Browser storage</a></p>}
       {path==="terms"&&<p><a href="/trust/privacy">Review privacy information</a> · <a href="/trust/contact">Test enquiries</a></p>}
       {path==="cookies"&&<p>To remove local preferences, use the site data controls in your browser. Clearing site data can remove unsynced footage. Confirm uploads in the <a href="/trust/app/evidence">vault</a> first.</p>}
