@@ -124,6 +124,24 @@ try:
   panel.get_by_text("Incomplete cost evidence",exact=False).wait_for()
   print("Admin cost review with synthetic complete and partial bills passed")
 
+  # Real disposable administrator session. Simulate a failed check without
+  # replacing any valid session response with artificial privileges.
+  inbox_heading=dashboard.get_by_role("heading",name="Customer support",exact=True)
+  inbox_heading.wait_for()
+  dashboard.evaluate("window.dispatchEvent(new Event('pagehide'))")
+  dashboard.get_by_text("Checking staff access",exact=True).wait_for()
+  assert not inbox_heading.is_visible()
+  dashboard.route("**/api/auth/session",lambda r:r.abort(),times=1)
+  with dashboard.expect_event("requestfailed",predicate=lambda r:r.url.endswith("/api/auth/session")):
+   dashboard.evaluate("window.dispatchEvent(new Event('pageshow'))")
+  assert not inbox_heading.is_visible()
+  dashboard.evaluate("window.dispatchEvent(new Event('pageshow'))")
+  inbox_heading.wait_for()
+  admin.clear_cookies()
+  dashboard.evaluate("window.dispatchEvent(new Event('pageshow'))")
+  dashboard.get_by_role("heading",name="Staff access required").wait_for()
+  assert not inbox_heading.is_visible()
+  print("Staff panels hidden during failure, verified on return and removed on sign-out")
   dashboard.close()
   page=helper.new_page()
   page.set_default_timeout(16000)

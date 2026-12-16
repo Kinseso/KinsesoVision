@@ -1,4 +1,5 @@
 "use client"
+import {useEffectEvent} from "../../trust/app/event"
 import StudioAdmin from "./StudioAdmin"
 import Insights from "./Insights"
 import Configuration from "./Configuration"
@@ -52,13 +53,15 @@ export default function Desk({admin}:{admin:boolean}){
   }catch(e){setOps(undefined);say(e instanceof Error?e.message:"Refresh courier access.")}
   finally{lock(false)}
  }
- useEffect(()=>{void inbox(0)
-  const timer=setInterval(()=>{if(!document.hidden)void fetch("/api/auth/session",{cache:"no-store"}).then(r=>r.json()).then(s=>{if(!s.user?.staffVerified||(admin&&!s.user.adminVerified))location.replace("/admin")}).catch(()=>{})},30000)
-  return ()=>clearInterval(timer)
+ const refreshInbox=useEffectEvent(()=>void inbox(0))
+ useEffect(()=>{
+  const sequence=version
+  const initial=setTimeout(refreshInbox,0)
+  return ()=>{clearTimeout(initial);sequence.current++}
  },[admin])
  useEffect(()=>{
   if(busy||selected||draft||query||offset||filter!=="All")return
-  const timer=setInterval(()=>{if(!document.hidden)void inbox(0)},30000)
+  const timer=setInterval(()=>{if(!document.hidden)refreshInbox()},30000)
   return ()=>clearInterval(timer)
  },[busy,selected,draft,query,offset,filter])
  return <main className="mx-auto max-w-6xl px-4 py-8 text-slate-100 pb-32">
