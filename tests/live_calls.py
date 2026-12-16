@@ -27,8 +27,7 @@ def check_calls(url,host,guest,viewer):
               return window.noCandidates && desc ? {type:desc.type,sdp:desc.sdp.replace(/^a=candidate:.*$/gm,'')} : desc
             }
             constructor(config){
-              super(config?.iceServers?.some(s=>s.urls?.toString().includes('127.0.0.1:34871'))?
-                {...config,iceTransportPolicy:'relay'}:config)
+              super(config)
               window.pcs.push(this)
             }
           };
@@ -56,6 +55,16 @@ def check_calls(url,host,guest,viewer):
     try:
         assert panel(h).get_by_label("Call type").input_value()=="broadcast"
         h.set_viewport_size(dict(width=1366,height=850))
+        option="Require a relay for this device"
+        panel(h).get_by_label(option).check()
+        h.route("**/api/v1/rtc",lambda route:route.fulfill(json={"iceServers":[]}),times=1)
+        click(h,'GuestQA');click(h,'Start private broadcast')
+        label(h,'Relay unavailable. No direct connection attempted.')
+        assert h.evaluate("captures.length===0 && pcs.length===0")
+        click(h,'✓ GuestQA')
+        print('Missing relay stopped before capture or connection')
+        for p in pages:
+            panel(p).get_by_label(option).set_checked(bool(relay))
         h.evaluate("window.noCandidates=true")
         click(h,'GuestQA');click(h,'Start private broadcast')
         label(h,'No media route available');released(h)
@@ -67,7 +76,10 @@ def check_calls(url,host,guest,viewer):
         label(h,'Connected · 2')
         media(g);media(v)
         if relay:
+            label(h,"2 relayed · 0 direct · 0 unknown")
             for endpoint in [g,v]:
+                label(endpoint,"1 relayed · 0 direct · 0 unknown")
+                assert endpoint.evaluate("pcs.every(pc=>pc.getConfiguration().iceTransportPolicy==='relay')")
                 assert endpoint.evaluate("""async()=>{
                     for(const pc of pcs){
                         if(pc.connectionState!=='connected')continue
