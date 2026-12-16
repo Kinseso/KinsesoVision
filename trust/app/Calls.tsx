@@ -1,5 +1,6 @@
 "use client"
 import {useState,useRef,useEffect} from "react"
+import {PhoneOff} from "lucide-react"
 import {mediaRoute,relayAvailable} from "../lib/media-route"
 import {useEffectEvent} from "./event"
 import {linkHealth} from "../lib/link-health"
@@ -313,7 +314,10 @@ export default function Calls({friends}:{friends:Friend[]}){
  {active&&<div className="row"><strong role="status">{count?"Connected · "+count:phase} · {active}</strong>
  {(active!=="Watching"||!!onStage)&&<><button onClick={()=>{media.current?.getAudioTracks().forEach(t=>t.enabled=muted);mute(!muted)}}>{muted?"Unmute":"Mute"}</button>
  {active!=="audio"&&<button onClick={()=>{media.current?.getVideoTracks().forEach(t=>t.enabled=off);disable(!off)}}>{off?"Camera on":"Camera off"}</button>}</>}
- <button onClick={end}>End session</button></div>}
+ <button type="button" className="hang-up" onClick={()=>{end();say(active==="broadcast"?"Broadcast ended.":active==="Watching"?"You left the broadcast.":"Call ended.")}}>
+   <PhoneOff aria-hidden="true" size={20}/>
+   {active==="broadcast"?"End broadcast":active==="Watching"?"Leave broadcast":"End call"}
+ </button></div>}
  <StageControls active={active} count={count} seats={seats} names={names} pending={pending} seatAction={seatAction}/>
  {interrupted&&<p role="status">Connection interrupted. Waiting up to 30 seconds for media to return.</p>}
  <output>{blocked?"Invitation service unavailable":note}</output>

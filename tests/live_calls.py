@@ -121,7 +121,8 @@ def check_calls(url,host,guest,viewer):
         assert v.evaluate("captures.length===0")
         for p in pages:
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
-        click(h,'End session')
+        for viewer in [g,v]:label(viewer,"Leave broadcast")
+        click(h,'End broadcast')
         for p in pages:
             released(p)
             label(p,"Call a friend")
@@ -151,7 +152,16 @@ def check_calls(url,host,guest,viewer):
                 assert p.evaluate("captures.at(-1).getVideoTracks().length")==int(mode=='video')
                 p.wait_for_function("document.querySelector('#call-panel video:last-of-type').srcObject?.getAudioTracks().some(t=>!t.muted)")
                 if mode=='video':media(p)
-            click(g,'End session')
+                p.evaluate("window.scrollTo({top: document.body.scrollHeight,behavior: 'instant'})")
+                button=panel(p).get_by_role("button",name="End call",exact=True)
+                assert button.evaluate("""el=>{
+                    const r=el.getBoundingClientRect()
+                    return getComputedStyle(el).position==="fixed" && r.height>=44 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight &&
+                      el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+                }""")
+            ending_device=h if mode=="video" else g
+            click(ending_device,"End call")
+            label(ending_device,"Call ended.")
             for p in (g,h):
                 released(p)
                 label(p,"Call a friend")

@@ -440,3 +440,26 @@
 @media(max-width:650px){
   .community .pilot-invite {bottom:calc(75px + env(safe-area-inset-bottom));max-height:53dvh}
 }
+
+/* Keep hang-up reachable opposite the floating support chat. */
+.community #call-panel .hang-up {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  z-index: 10000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  width: auto;
+  padding: 10px 16px;
+  border: 2px solid white;
+  border-radius: 28px;
+  background: #b91c32;
+  color: white;
+  font: 700 16px/1.25 system-ui, sans-serif;
+  box-shadow: 0 3px 14px #071f3955;
+}
+.community #call-panel .hang-up:hover { background: #93152a; }
+.community #call-panel .hang-up:focus-visible { outline: 3px solid #0369a1; outline-offset: 2px; }
