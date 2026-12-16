@@ -150,3 +150,7 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 37 • 16 December 2026
 
 [Release notes](https://www.kinsesogroups.co.uk/releases). Development 2988caa. Production c6f7647 (dpl_4UT3M6LxBHmLnAJBMW6fkXdPZUkJ). New queued recordings receive local IDs. A second recording cannot overwrite a pending clip with the same timestamp. No server schema change. Keep in-memory copies safe before leaving the page. Rolling back removes these protections. Remote tag rollback/pre-queue-5b8aa02 identifies the previous production revision. If required restore dpl_BAFsMNSWKyjWfyztB5LMZHZiWYpB and verify 5b8aa027c460, health, control denial, closed checkout and directory links. Do not clear IndexedDB. R2 is excluded from this release.
+
+## Beta 38 • 16 December 2026
+
+[Release notes](https://www.kinsesogroups.co.uk/releases). Development d665ba8, production a2d4807 (dpl_4UT3M6LxBHmLnAJBMW6fkXdPZUkJ). Social Hub optional relay-only mode, selected connection counts, guest controls and founder example recovery. No database migration. The new cost collector and staff session changes are excluded. Before rolling back, tell users to end calls and warn that the prior version does not support relay-only mode. Restore the deployment dpl_F4C9muT5fVY9PqmJyxWaeR86DB4M matching rollback/pre-relay-c6f7647. Verify c6f76477b313, checkout hold, access denial and navigation. Never silently reconnect users who required relay.
