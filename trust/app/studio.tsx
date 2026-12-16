@@ -102,6 +102,29 @@ function Recognition(){
   </section>;
 }
 
+export function Activity(){
+ const [data,show]=useState<{published:number;shares:number;helpful:number;engaged:number}>()
+ const [failed,set]=useState(false),[refresh,reload]=useState(0)
+ useEffect(()=>{
+  let active=true
+  set(false)
+  api("creators/activity").then(result=>{if(active)show(result.counts)}).catch(()=>{if(active)set(true)})
+  return ()=>{active=false}
+ },[refresh])
+ return <section className="panel">
+  <h3>Creator activity from day one</h3>
+  <p>No follower minimum. Choose a profile name to start posting. Your activity summary is private. Cash earnings and payouts are unavailable.</p>
+  {failed?<p role="alert">Could not refresh your activity.</p>:data?<dl>
+    <dt>Your published posts</dt><dd>{data.published}</dd>
+    <dt>Other people’s posts on your wall</dt><dd>{data.shares}</dd>
+    <dt>Authors who marked your replies helpful</dt><dd>{data.helpful}</dd>
+    <dt>People who commented on or shared your posts</dt><dd>{data.engaged}</dd>
+  </dl>:<p>Loading activity…</p>}
+  <p>Each other account counts once in the audience total. Self-engagement and likes alone do not count. Removed activity can reduce the totals.</p>
+  <button type="button" onClick={()=>reload(v=>v+1)}>Refresh activity</button>
+ </section>
+}
+
 export function Studio({
   s,
   run,
@@ -233,6 +256,7 @@ export function Studio({
       )}
       {view === "Earnings" && (
         <div className="economy">
+          <Activity />
           <Recognition />
           <section className="panel">
             <h3>

@@ -7,7 +7,7 @@ test("Account links require configured origin, verified mailbox and single-use t
   $executeRaw:async (sql,email,hash,m,n,p)=>{if(hash){digest=hash;display_name=n;credential=p;action=m}return 1},
   $queryRaw:async (sql,key,m)=>{if(action!==m||!digest||digest!==key)return [];digest=null;return [{credential,display_name,email:"member@example.com"}]},
   $transaction:fn=>fn(db),
-  user:{findFirst:()=>user,create:({data})=>user=data,update:({data})=>Object.assign(user,data)}
+  user:{findFirst:()=>user,create:({data})=>user=data,updateMany:({data})=>{Object.assign(user,data);return {count:1}}}
  }
  const env={},api={},origin="https://preview.example"
  new Function("exports","require","process","fetch",code)(api,k=>k==="next/server"?{after:f=>task=f}:k==="@/app/lib/accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})

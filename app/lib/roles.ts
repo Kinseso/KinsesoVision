@@ -1,6 +1,6 @@
 import {prisma} from "@/lib/prisma"
 import {createHmac} from "node:crypto"
-export type Role={ref:string,mode:"member"|"invited"|"suspended"|"admin"|"chief",revision:number,salt:string}
+export type Role={ref:string,mode:"closed"|"member"|"invited"|"suspended"|"admin"|"chief",revision:number,salt:string}
 let init:Promise<void>|undefined
 export function ensureRoles(){
  return init??=(async()=>{

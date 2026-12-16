@@ -118,7 +118,7 @@ export const authOptions: AuthOptions = {
         }
 
         const access=await member(reference(user.id)!)
-        if(access?.mode==="suspended")return null
+        if(access?.mode==="closed"||access?.mode==="suspended")return null
         const staff=await staffKey(user.id,access)
         const mode=credentials.accessMode??"member"
         if(mode!=="member"&&mode!=="staff"&&mode!=="admin")return null
@@ -173,7 +173,7 @@ export const authOptions: AuthOptions = {
         if(typeof start!=="number"||!Number.isSafeInteger(start)||start<0||start>now+60000||now-start>=sessionSeconds*1000)return null as any
         token.signedInAt=start
         const access=await member(reference(token.sub)!)
-        if(access?.mode==="suspended"||(token.accessRevision??0)!==(access?.revision||0))return null as any
+        if(access?.mode==="closed"||access?.mode==="suspended"||(token.accessRevision??0)!==(access?.revision||0))return null as any
         const staff=await staffKey(token.sub,access)
         // A member session remains bound to its enrolment without granting staff rights.
         if(token.memberStamp){

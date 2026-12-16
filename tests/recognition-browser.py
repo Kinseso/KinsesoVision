@@ -22,7 +22,7 @@ pw=secrets.token_hex(16)
 env.update(QA_PASSWORD=pw,QA_ID=uid)
 seed='''const db=new (require("@prisma/client").PrismaClient)()
 const id=process.env.QA_ID
-;(async()=>{for(let prefix of ['admin','free','paid','agencyone','delegate'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
+;(async()=>{for(let prefix of ['admin','free','paid','agencyone','delegate','closing'])await db.user.create({data:{name:'Fixture',id:prefix==='admin'?id:prefix+id,email:prefix+id+'@example.invalid',password:await require('bcrypt').hash(process.env.QA_PASSWORD,12)}})
 await db.billingAccount.create({data:{userId:'paid'+id,plan:'professional',status:'active',stripeSubscriptionId:'sub_'+id,accessUntil:new Date(Date.now()+86400000)}})})().finally(()=>db.$disconnect())'''
 subprocess.run(['node','-e',seed],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 del env['QA_PASSWORD']
@@ -86,6 +86,14 @@ try:
    assert r.ok and "no-store" in r.headers["cache-control"]
    return r.json()["data"]
   assert b.new_context().request.get(url+"/api/v1/creators/recognition").status==401
+  def activity(ctx):
+   r=ctx.request.get(url+"/api/v1/creators/activity")
+   assert r.ok and "no-store" in r.headers["cache-control"]
+   data=r.json()["data"]
+   assert data["minimumFollowers"]==0 and not data["cashEnabled"]
+   return data["counts"]
+  assert b.new_context().request.get(url+"/api/v1/creators/activity").status==401
+  assert not any(activity(author).values())
   for ctx,name in [(author,"AuthorQA"),(helper,"HelperQA"),(viewer,"ReaderQA")]:
    send(ctx,"profile",{"name":name})
   pid=send(author,"posts",dict(caption="Growing mint in the spring sunshine",original=True,topic="Arts"))["id"]
@@ -96,6 +104,9 @@ try:
    send(author,path+"/helpful",dict(reply=reply))
   assert summary(author)["authors"]==summary(viewer)["authors"]==0
   assert summary(helper)["authors"]==summary(helper)["replies"]==1
+  assert activity(author)==dict(published=1,engaged=1,shares=0,helpful=0)
+  assert activity(helper)["helpful"]==1 and not any(activity(viewer).values())
+  print("Day-one activity, deduplication and private counts passed")
   login("admin","member").close()
   login("admin","staff").close()
   admin=login("admin","admin")
@@ -142,6 +153,38 @@ try:
   assert not delegate.request.get(url+"/api/auth/session").json().get("user")
   delegate.close()
   print("Chief review, signed confirmation, replay rejection, MFA enrolment, promotion, owner protection and revocation passed")
+  closing=login('closing')
+  other_session=login("closing")
+  closepath=url+"/api/v1/account-close"
+  def submit(ctx,name,origin=url,confirmation="DELETE",password=pw):
+   return ctx.request.post(closepath,headers={"origin":origin},data=dict(email=name+uid+"@example.invalid",confirm=confirmation,password=password))
+  assert submit(closing,"closing",origin="https://other.invalid").status==403
+  assert submit(closing,"closing",confirmation="").status==400
+  assert submit(closing,"closing",password="invalid").status==403
+  assert submit(closing,"free").status==403
+  assert submit(helper,"paid").status==409
+  assert submit(admin,"admin").status==409
+  device=closing.new_page()
+  device.goto(url+"/trust/app/settings",wait_until="networkidle")
+  form=device.locator('details').filter(has_text="Close account and request erasure").last
+  form.locator('summary').click()
+  form.locator('[name=email]').fill("closing"+uid+"@example.invalid")
+  form.locator('[name=password]').fill(pw)
+  form.locator('[name=confirm]').fill("DELETE")
+  assert device.evaluate("document.documentElement.scrollWidth<=innerWidth")
+  device.once("dialog",lambda d:d.accept())
+  form.get_by_role("button",name="Close my account").click()
+  device.wait_for_url(url+"/login?closed=1",timeout=15000)
+  assert not closing.request.get(url+"/api/auth/session").json().get("user")
+  assert not other_session.request.get(url+"/api/auth/session").json().get("user")
+  csrf=closing.request.get(url+"/api/auth/csrf").json()["csrfToken"]
+  closing.request.post(url+"/api/auth/callback/credentials",form=dict(email="closing"+uid+"@example.invalid",password=pw,csrfToken=csrf,json="true"))
+  assert not closing.request.get(url+"/api/auth/session").json().get("user")
+  assert permission(admin,dict(action="lookup",email="closing"+uid+"@example.invalid")).json()["mode"]=="closed"
+  assert author.request.get(url+"/api/auth/session").json()["user"]
+  closing.close()
+  other_session.close()
+  print("Self-closure, second device invalidation, review, identity, billing and staff restrictions passed")
   print("Same account in three verified modes, support isolation, switch and administrator denial passed")
   guest=b.new_context()
   review=guest.new_page()
