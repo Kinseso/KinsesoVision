@@ -146,3 +146,7 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 36 • 16 December 2026
 
 [Public notes](https://www.kinsesogroups.co.uk/releases). Development 669e468. Production 5b8aa02 (dpl_BAFsMNSWKyjWfyztB5LMZHZiWYpB). Remote rollback tag rollback/pre-recovery-7bc39e6. Verified release, privacy controls, checkout hold and [56 links](audit/5b8aa02.jsonl). No schema change. If recovery regresses, preserve queued clips and export local copies first. Restore the prior Vercel deployment dpl_9kGgDqeLdTu6jBe2hhLhVzNzZguA and recheck release 7bc39e659d44, control denial, disabled checkout and the directory. Rolling back removes strict receipt matching and automatic retries. Never clear the browser queue during rollback. The optional local camera utility is a separate development change.
+
+## Beta 37 • 16 December 2026
+
+[Release notes](https://www.kinsesogroups.co.uk/releases). Development 2988caa. Production c6f7647 (dpl_4UT3M6LxBHmLnAJBMW6fkXdPZUkJ). New queued recordings receive local IDs. A second recording cannot overwrite a pending clip with the same timestamp. No server schema change. Keep in-memory copies safe before leaving the page. Rolling back removes these protections. Remote tag rollback/pre-queue-5b8aa02 identifies the previous production revision. If required restore dpl_BAFsMNSWKyjWfyztB5LMZHZiWYpB and verify 5b8aa027c460, health, control denial, closed checkout and directory links. Do not clear IndexedDB. R2 is excluded from this release.

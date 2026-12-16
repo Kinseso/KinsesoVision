@@ -21,3 +21,9 @@ QA_PG_BIN=/path/to/postgresql/bin python -B tests/local-restore.py
 - Calls use fake devices. Without a local media route the expected user-facing warning is insufficient for a passing broadcast. Relay mode requires a dedicated local test TURN instance configured for localhost only on port 34871, a temporary fixture user and the matching LOCAL_RTC_TEST_PASSWORD supplied privately. Never supply a service credential. Do not expose a loopback test relay publicly.
 - The full run replaces provider transport with synthetic fixtures. A passing run neither spends nor validates a paid API key.
 - Restore creates an independent temporary socket-only PostgreSQL cluster, performs a clean shutdown, copies it to a new directory and checks exact bytes after restart. Run as an unprivileged user with a trusted PostgreSQL toolchain. This verifies recovery of the test fixture only.
+
+## Beta 37 queue and private backup coverage
+
+Run `python -B tests/queue_tabs.py` at the repository root with dependencies installed. The test transpiles the actual spool implementation and runs two tabs on a local intercepted origin. Check conflicting timestamps, a stale completion after replacement, isolation and repeated removal. Then on a disposable cluster only, run `TEST_CLIPS=yes python -B tests/recognition-browser.py`. This includes the pre-ID format, wrong receipt, interrupted acknowledgement and a forced IndexedDB failure using a test pattern. The emergency copy is in memory only. Confirm its downloaded ZIP has matching bytes and the account has no extra cloud entry. Run `python -B tests/founder-browser.py` to check the separate synthetic namespace.
+
+For the independent R2 prototype see [private staging setup](MEDIA-PILOT.md). Its local tests are separate from the main application suite. No bucket is required for offline regression tests.
