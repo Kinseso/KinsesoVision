@@ -127,7 +127,27 @@ test("Staff login requires a fresh code and expires the elevated session",async(
   assert.equal(user.adminVerified,admin)
   assert.equal(user.enrolledMember,!work)
  }
+ const change=(t,target,otp,owner=id)=>jwt({token:{...t},trigger:"update",session:{action:"switchRole",owner,target,otp,adminVerified:true}})
+ assert.equal((await role(personal)).canAdmin,true)
+ assert.deepEqual(await change(personal,"staff","287082"),personal) // replay
+ used=false
+ assert.deepEqual(await change(personal,"admin","287082","other"),personal)
+ assert.deepEqual(await change(personal,"chief","287082"),personal)
+ assert.deepEqual(await change(personal,"staff","invalid"),personal)
+ const elevated=await change(personal,"admin","287082")
+ assert.equal((await role(elevated)).adminVerified,true)
+ const lower=await change(elevated,"staff")
+ assert.equal(lower.staffUntil,elevated.staffUntil)
+ assert.equal((await role(lower)).adminVerified,false)
+ assert.equal((await role(lower)).staffVerified,true)
+ assert.deepEqual(await change(lower,"admin"),lower)
+ used=false
+ assert.equal((await role(await change(lower,"admin","287082"))).adminVerified,true)
+ assert.equal((await role(await change(lower,"member"))).enrolledMember,true)
  env.KINSESO_ADMIN_REFS=""
+ used=false
+ assert.equal((await role(personal)).canAdmin,false)
+ assert.deepEqual(await change(personal,"admin","287082"),personal)
  assert.equal(await jwt({token}),null)
  env.KINSESO_ADMIN_REFS=ref
  now+=1800000

@@ -1,6 +1,6 @@
 # Staff access
 
-Use the [separate verification page](https://www.kinsesogroups.co.uk/login/staff) with your registered email, password and a fresh code. Enrolled team members must complete MFA even in Member mode. Switching roles from the account menu signs you out first. Work sessions expire after 30 minutes.
+Use the [separate verification page](https://www.kinsesogroups.co.uk/login/staff) with your registered email, password and a fresh code. Enrolled team members must complete MFA even in Member mode. Select your name to switch between assigned roles without signing out. Higher access requires a new authenticator code. Lower access takes effect without another code. Switching between Staff and Administrator does not extend the 30-minute work session. The choice applies to this browser session. Reload other open tabs to refresh their views.
 
 | Sign in as | Access |
 |---|---|
