@@ -24,7 +24,7 @@ function download(blob:Blob,name:string){
 export default function Pilot(){
  const [pending,set]=useState(false),[busy,lock]=useState(true),[error,warn]=useState(false)
  const [result,finish]=useState<Result>(),[tamper,flag]=useState(false)
- async function run(step:"load"|"stage"|"verify"|"clear"){
+ async function run(step:"stage"|"verify"|"clear"){
   lock(true);warn(false);finish(undefined);flag(false)
   try{
    const db=await queue()
@@ -40,7 +40,6 @@ export default function Pilot(){
      await db.add(await validate({capture,motion:0,data:await response.blob()}))
     }
     const row=(await db.all()).find(x=>x.capture===capture)
-    if(!row&&step==="load"){set(false);return}
     const clip=await validate(row)
     set(true)
     if(step==="verify"){
@@ -57,7 +56,19 @@ export default function Pilot(){
    }finally{db.close()}
   }catch{warn(true)}finally{lock(false)}
  }
- useEffect(()=>{void run("load")},[])
+ useEffect(()=>{
+  let current=true
+  async function recover(){
+   const db=await queue()
+   try{
+    const row=(await db.all()).find(x=>x.capture===capture)
+    if(row)await validate(row)
+    if(current)set(Boolean(row))
+   }finally{db.close()}
+  }
+  void recover().catch(()=>{if(current)warn(true)}).finally(()=>{if(current)lock(false)})
+  return ()=>{current=false}
+ },[])
  return <section id="pilot" className="scroll-mt-24 rounded-3xl border border-teal-800 bg-slate-900 p-5 md:p-8 space-y-5">
   <p className="text-teal-200 font-semibold">TRUSTCLOUD · INTERACTIVE TEST</p>
   <h2 className="font-bold text-3xl">Can a pending clip survive a reload?</h2>
