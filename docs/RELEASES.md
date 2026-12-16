@@ -170,3 +170,7 @@ Development 1a5a462 and 75bbc8f, production 43e4aa3. Staff and member mode separ
 ## Beta 42 • 16 December 2026
 
 [Live notes](https://www.kinsesogroups.co.uk/releases). Development 4564fd8, production d342c35. Verified self-closure with manual retention review and private creator activity from registration. No monetary payouts. Rollback rollback/pre-closure-43e4aa3.
+
+## Beta 43 • 16 December 2026
+
+[Live notes](https://www.kinsesogroups.co.uk/releases) • Role switching with fresh MFA for elevation. [Development](https://kinseso-vision-77o3g09bv-kingsley-iziegbe-agbeso-s-projects.vercel.app) 34b606e, GitHub run 49741089270 passed, protected preview release, staff form, notes and anonymous admin boundary verified. [Production](https://kinseso-vision-jw11un6bm-kingsley-iziegbe-agbeso-s-projects.vercel.app) bf83cc8, GitHub run 49741434973 passed. Rollback tag rollback/pre-switch-d342c35 at d342c35, prior deployment dpl_Hmb9b2yKmNn38oy1CF2f1RURGWFo. Verified www revision bf83cc8e7a93, health, anonymous control denial, checkout lock messaging, 56/56 public destinations and public authentication forms at 320, 390 and 1366px. Signed-in checks used local fixtures only. No database migration, new spending or changes to account assignments.

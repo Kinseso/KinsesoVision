@@ -2,6 +2,14 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Beta 43 • 16 December 2026
+
+- **Live verification** • [Beta 43](https://www.kinsesogroups.co.uk/releases) bf83cc8 ready, both GitHub checks passed. 56/56 live destinations reachable, control API denied anonymous access, public authentication forms passed three viewport widths. See the [release log](RELEASES.md) for deployment URLs and rollback.
+
+- **Account menu** • Enrolled staff can switch among assigned roles. Upward changes require a fresh authenticator code. The server checks the account, password version, access revision, enrolment, current assignment, expiry and unused code. Switching between work roles preserves the original work deadline. Ordinary account holders cannot self-assign a role. No migration or new credentials required.
+- **Local verification** • Development 34b606e passed 279 automated tests. Main bf83cc8 passed 244. Both optimised builds and disposable PostgreSQL browser suites passed after fixing the disappearing code error during session refresh. Chromium at 390px verified replay rejection, staff access and downgrade with immediate support denial. Desktop at 1280px verified Administrator access on the same account. Additional staff-only QA at 320px checked menu fit, administrator denial even with valid MFA, invalid CSRF and account throttling. Unit coverage includes expiry and staff-to-admin elevation. Production dependency audit reported zero known vulnerabilities.
+- **Owner action** • Verify assigned roles on an enrolled phone after refresh, then test switching back to Member. If a role is missing, follow [staff access](STAFF-ACCESS.md) with the deployment owner. No chief grant or private customer login was performed. Hosted authenticated verification, physical-device testing and first-chief confirmation remain open. Live checkout remains locked.
+
 ## Beta 42 • 16 December 2026
 
 - **Account removal** • Members can keep access and submit a manual deletion request or close sign-in with current email, password, typed DELETE and confirmation. Closure clears the password and increments the access revision inside a serializable transaction. A closed status prevents reactivation through sign-in. Reset is conditional on an unchanged, existing password. No bulk migration or existing customer change. A review entry is recorded in AccessHistory. This is not full data erasure. Identity, evidence, public posts, personal data and backups require a separate retention review. Staff and accounts with subscription or pending checkout records need manual assistance. No automatic Stripe cancellation.
