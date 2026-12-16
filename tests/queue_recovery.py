@@ -98,5 +98,26 @@ def check_queue(ctx,url):
             partial=ctx.request.get(url+path,headers={"Range":"bytes=0-99"})
             assert partial.status==206 and partial.body()==clip.body()[:100]
     print("24 authenticated playback downloads, rejected invalid token and ranged seek passed")
+    # Force a local write failure on a synthetic scene. The original must
+    # remain downloadable without being marked as safely stored.
+    page.evaluate("""()=>{
+      const add=IDBObjectStore.prototype.add
+      IDBObjectStore.prototype.add=function(...args){
+        if(this.name==='segments')throw new DOMException('fixture','QuotaExceededError')
+        return add.apply(this,args)
+      }
+    }""")
+    page.get_by_text("Record test scene",exact=True).click()
+    alert=page.get_by_role("alert").filter(has_text="only in memory")
+    alert.get_by_text("Recover pending clips").click()
+    with page.expect_download() as download:
+        alert.get_by_role("button",name="Save local copy").first.click()
+    with zipfile.ZipFile(download.value.path()) as z:
+        body=z.read("pending.webm")
+        info=json.loads(z.read("local-copy.json"))
+        assert info["status"]=="unverified-local-copy" and len(body)>0
+        assert info["sha256"]==hashlib.sha256(body).hexdigest()
+    assert len(ctx.request.get(url+"/api/v1/evidence").json()["data"])==len(evidence.json()["data"])
+    print("Storage exhaustion preserved an unverified downloadable copy without a false cloud record")
     page.close()
     print("Offline backup, unchanged bytes, retained queue, 24 verified uploads and vault checksums passed")

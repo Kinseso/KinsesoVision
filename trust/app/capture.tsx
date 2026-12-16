@@ -36,6 +36,7 @@ export default function Capture({
     [state, show] = useState("Ready"),
     [offline, off] = useState(false),
     [pending, count] = useState(0);
+  const [unsaved, rescue] = useState<Segment[]>([]);
   const [pairing,pair]=useState(false);
   const queue = useRef<Segment[]>([]),
     busy = useRef(false);
@@ -67,7 +68,8 @@ export default function Capture({
       );
     }
   }
-  async function upload({ capture, motion, data }: Segment) {
+  async function upload(item: Segment) {
+    const {capture, motion, data} = item;
     const key = secret.current;
     if(data.size>4000000)throw new RecordingHold("Clip exceeds 4 MB.")
     const sha256 = await digest(await data.arrayBuffer());
@@ -99,7 +101,8 @@ export default function Capture({
     }
     verifyReceipt(receipt,identity,x.id);
     lastVerified(capture);
-    await local.current?.remove(capture);
+    if (!await local.current?.remove(item))
+      throw new RecordingHold("A different clip now uses this time. Back up pending clips and reload.");
     void api("jobs", {}).catch(() => {});
   }
   async function flush() {
@@ -162,7 +165,9 @@ export default function Capture({
           return;
         }
         local.current = db;
-        queue.current = await db.all();
+        const recovered = await db.all();
+        if (!alive) { db.close(); return; }
+        queue.current = recovered;
         count(queue.current.length);
         enable(true);
         if (queue.current.length)
@@ -178,6 +183,7 @@ export default function Capture({
     };
   }, [owner, device]);
   const resume = useEffectEvent(flush);
+  const atRisk = useEffectEvent(() => unsaved.length > 0);
   useEffect(() => {
     function status() {
       off(!navigator.onLine);
@@ -187,7 +193,7 @@ export default function Capture({
       }
     }
     function warn(e: BeforeUnloadEvent) {
-      if (queue.current.length || video.current?.srcObject) {
+      if (atRisk() || queue.current.length || video.current?.srcObject) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -265,8 +271,7 @@ export default function Capture({
               capture,
               motion: 0,
             };
-            await local.current!.add(item);
-            queue.current.push(item);
+            queue.current.push(await local.current!.add(item));
             count(queue.current.length);
             last = capture;
             latest = Date.now();
@@ -425,14 +430,13 @@ export default function Capture({
           if (!data.size || Date.now() - capture < 500) return;
           const item = { data, capture, motion: score };
           try {
-            await local.current!.add(item);
+            queue.current.push(await local.current!.add(item));
           } catch {
+            rescue(items => [...items, item]);
             stop.current(true);
-            warnUser(
-              "Local storage full. Keep this page open until uploads finish.",
-            );
+            warnUser("Could not save to the local queue. Check storage and other recording tabs.");
+            return;
           }
-          queue.current.push(item);
           count(queue.current.length);
           void flush();
           if (queue.current.length >= 40) {
@@ -531,7 +535,7 @@ export default function Capture({
           </button>
         ) : (
           ready &&
-          !pending && (
+          !pending && !unsaved.length && (
             <>
               <button type="button" onClick={() => start(true)}>
                 Record test scene
@@ -551,6 +555,10 @@ export default function Capture({
           </button>
         )}
       </div>
+      {unsaved.length > 0 && <div role="alert">
+        This clip is only in memory. Save a private copy before leaving this page.
+        <Pending items={unsaved}/>
+      </div>}
       {pending>0&&<Pending items={[...queue.current]}/>}
       <a className="link" href="/recording-check" target="_blank" rel="noreferrer">Check a saved ZIP (new tab)</a>
       <a className="link" href="/trust/app/evidence" target="_blank" rel="noreferrer">
