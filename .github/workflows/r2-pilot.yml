@@ -11,7 +11,7 @@ concurrency:
 jobs:
   storage:
     if: github.repository == 'Kinseso/KinsesoVision' && github.ref == 'refs/heads/trustcloud-development' && github.run_attempt == '1' && startsWith(github.event.head_commit.message, 'Request private R2 verification')
-    name: Approve synthetic video write and restore
+    name: Verify updated credentials and restore one encrypted test video
     environment: kinseso-r2-development
     runs-on: ubuntu-latest
     timeout-minutes: 5
