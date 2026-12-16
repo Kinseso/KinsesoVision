@@ -1,6 +1,6 @@
 # Platform audit and commercial launch register
 
-The production baseline for this review is e4357f9. The first production release b053653 returned successful HTML for all 51 directory entries with two concurrent requests, including the profile redirect. This is a navigation check only. Dynamic pages may show sign-in, permissions or an unavailable integration. The per-route results are in the audit directory. Source discovery includes file routes, the TrustCloud catch-all, disabled legacy routes and versioned handlers. Directory counts do not imply that every action was exercised.
+Beta 36 production 5b8aa02 returned HTML for [all 56 destinations](audit/5b8aa02.jsonl). See [menu acceptance checks](MENU-REVIEW.md) and the [current tracker](MASTER-TRACKER.md) for tested scope. The historical baseline for this review is e4357f9. The first production release b053653 returned successful HTML for all 51 directory entries with two concurrent requests, including the profile redirect. This is a navigation check only. Dynamic pages may show sign-in, permissions or an unavailable integration. The per-route results are in the audit directory. Source discovery includes file routes, the TrustCloud catch-all, disabled legacy routes and versioned handlers. Directory counts do not imply that every action was exercised.
 
 ## Release priorities
 

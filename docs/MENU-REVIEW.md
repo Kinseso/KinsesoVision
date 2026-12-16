@@ -91,3 +91,12 @@ These are product benchmarks selected for the user task. Named products are refe
 ## Interaction checks
 
 [Local synthetic workflows](audit/c9b36c1-local.txt) cover care schedules and encrypted file exchange, fashion, shopping estimates, simulation tools, maps and the new browser and insurance controls. [Live checks](audit/c9b36c1-live.txt) cover the updated browser, insurance and referral previews. External navigation was intercepted. Real partner transactions, real payments and cross-network media were outside these tests.
+
+## Beta 36 additions • 16 December 2026
+
+The [live navigation run](audit/5b8aa02.jsonl) covers the 54 earlier paths and both additions. A successful page load cannot establish service readiness. The checks below ran locally with disposable authenticated accounts.
+
+|Menu|Priority and scope|Benchmark|Current provision|Next acceptance check|
+|---|---|---|---|---|
+|[55. Kinseso Academy](https://www.kinsesogroups.co.uk/academy)|P1 · Learning|Khan Academy|Signed-in quiz checked|Test saved progress on another device, certificate issuance, duplicate completion and accessibility with hosted learners. No accreditation claim.|
+|[56. Business Analysis](https://www.kinsesogroups.co.uk/business-analysis)|P1 · Analysis|Power BI|Signed-in forecast checked|Verify invalid spreadsheet handling, reproducibility, data separation and export accuracy with known datasets. No confidential uploads in public testing.|

@@ -142,3 +142,7 @@ Restoring the previous release should leave the support conversation history unt
 ## Beta 35 • 16 December 2026
 
 [Public notes](https://www.kinsesogroups.co.uk/releases). Development 1ef8ee2. Production 7bc39e6 (dpl_9kGgDqeLdTu6jBe2hhLhVzNzZguA). Rollback tag rollback/pre-staff-privacy-3eb0aa7. Staff enrolment display controls and browser privacy policies. No migration. Release checks passed on the canonical domain. Rolling back would remove the new display protections.
+
+## Beta 36 • 16 December 2026
+
+[Public notes](https://www.kinsesogroups.co.uk/releases). Development 669e468. Production 5b8aa02 (dpl_BAFsMNSWKyjWfyztB5LMZHZiWYpB). Remote rollback tag rollback/pre-recovery-7bc39e6. Verified release, privacy controls, checkout hold and [56 links](audit/5b8aa02.jsonl). No schema change. If recovery regresses, preserve queued clips and export local copies first. Restore the prior Vercel deployment dpl_9kGgDqeLdTu6jBe2hhLhVzNzZguA and recheck release 7bc39e659d44, control denial, disabled checkout and the directory. Rolling back removes strict receipt matching and automatic retries. Never clear the browser queue during rollback. The optional local camera utility is a separate development change.
