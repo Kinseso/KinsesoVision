@@ -14,18 +14,6 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 16
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: qa
-          POSTGRES_DB: qa
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 127.0.0.1:55437:5432
-        options: >-
-          --health-cmd "pg_isready -U qa"
-          --health-interval 5s --health-timeout 4s --health-retries 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +25,13 @@ jobs:
       - name: Verify schema and rehearse additive migrations in an empty local database
         shell: bash
         run: |
-          export DATABASE_URL="postgresql://qa@127.0.0.1:55437/qa"
+          # Use the GitHub runner's PostgreSQL in an isolated, loopback-only cluster.
+          pg="$(pg_config --bindir)"
+          tmp="$(mktemp -d)"
+          "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
+          "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
+          trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
+          export DATABASE_URL="postgresql://qa@127.0.0.1:55437/postgres"
           node_modules/.bin/prisma validate
           node_modules/.bin/prisma db push --skip-generate
           for sql in scripts/{billing-migration,configuration,creative-storage,studio}.sql; do
