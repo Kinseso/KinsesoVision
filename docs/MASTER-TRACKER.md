@@ -550,3 +550,4 @@ Development 6e3bb85 and production a7801b8. [Service interfaces and dependencies
 ### Test 21B · hang-up visibility
 
 The owner found End session beside Mute after initially missing it. The revised preview uses a fixed red End call control and separate End broadcast and Leave broadcast labels. Build, 281 tests and Calls lint passed. Local Chromium with disposable PostgreSQL, synthetic media and loopback TURN verified a visible, unobstructed hang-up control after scrolling on both viewport sizes, recipient voice hang-up, caller video hang-up and capture release at both ends. Physical mobile layout and hosted broadcast consent remain unverified. No migration or production changes. Previous preview 299ccc6 remains available.
+- Owner confirmed the two-device private broadcast worked and ended the session. Guest approval still pending. Preview 0b2f569 reached Ready on Vercel (dpl_HTXGypCCWyr68nZcfvdBYAcFNDES). Use this deployment for the new end controls.
