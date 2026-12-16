@@ -8,7 +8,13 @@ async function inspect(path,status=200){
  assert.equal(response.status,status,path+" HTTP "+response.status)
  assert.equal(response.headers.get("x-content-type-options"),"nosniff",path)
  assert.ok(response.headers.get("strict-transport-security"),path)
- assert.equal(response.headers.get("x-frame-options"),"SAMEORIGIN",path)
+ const privileged=["/admin","/staff-setup"].includes(path)
+ assert.equal(response.headers.get("x-frame-options"),privileged?"DENY":"SAMEORIGIN",path)
+ if(privileged){
+  assert.match(response.headers.get("content-security-policy")||"",/frame-ancestors 'none'/,path)
+  assert.equal(response.headers.get("referrer-policy"),"no-referrer",path)
+  assert.match(response.headers.get("x-robots-tag")||"",/noindex/,path)
+ }
  if(path.startsWith("/api/"))assert.match(response.headers.get("cache-control")||"",/no-store|no-cache|must-revalidate/,path)
  if(path.startsWith("/api/")||path==="/admin"||path==="/studio/local"){
   assert.equal(response.headers.get("cross-origin-resource-policy"),"same-origin",path)
@@ -22,6 +28,7 @@ if(expected)assert.equal(release.revision,expected.slice(0,12))
 console.log("Release",release.version,release.revision)
 assert.equal((await (await inspect("/api/v1/status")).json()).status,"available")
 await inspect("/api/v1/control",403)
+await inspect("/staff-setup")
 for(const [path,marker] of [["/","AI Creative Pilot"],["/studio/local",release.localStudio?"Local editor":"temporarily unavailable"],["/releases","What’s new"],["/pricing","Subscription checkout is not yet available"],["/analytics","Business analytics"],["/admin","Staff access required"]]){
  const html=await (await inspect(path)).text()
  const body=html.replace(/<script[\s\S]*?<\/script>/gi,"").replace(/<[^>]*>/g," ")

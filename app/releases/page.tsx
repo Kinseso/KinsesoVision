@@ -7,6 +7,10 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">More privacy for shared devices</h2>
+   <p>Additional private pages now ask browsers to avoid storing copies. Staff can clear authenticator setup details immediately, and the display clears automatically after five minutes.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Invite a colleague to test TrustCloud</h2>
    <p>Copy a public pilot link without sharing your answers or recordings. Administrators can now review weekly and monthly response counts.</p>
    <a className="underline text-teal-200" href="/founder#review">Share the recovery test</a>

@@ -18,7 +18,8 @@ export function middleware(req:NextRequest){
  const production=env==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"&&
    !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
  const api=path.startsWith("/api/")
- const sensitive=api||/^\/(academy|business-analysis|recording-check|health|insurance|arrival-partners|report|stats|ai|settings|matchmaking|login|register|access|admin|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
+ const privileged=/^\/(staff-setup|admin)(\/|$)/.test(path)
+ const sensitive=api||privileged||/^\/(dashboard|devices|dating|match|social|chat|cloud|creator|community|feed|vault|finance|crypto|terminal|pricing|analytics|academy|business-analysis|recording-check|health|insurance|arrival-partners|report|stats|ai|settings|matchmaking|login|register|access|admin|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
  const webhook=path==="/api/billing/webhook"||path==="/api/v1/webhooks/billing"
  const site=req.headers.get("sec-fetch-site")
  const unsafe=!["GET","HEAD","OPTIONS"].includes(req.method)
@@ -33,12 +34,12 @@ export function middleware(req:NextRequest){
  const headers=response.headers
  if(production)headers.set("Strict-Transport-Security","max-age=31536000")
  headers.set("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self), usb=(), serial=(), hid=()")
- headers.set("X-Frame-Options","SAMEORIGIN")
+ headers.set("X-Frame-Options",privileged?"DENY":"SAMEORIGIN")
  headers.set("X-Content-Type-Options","nosniff")
- headers.set("Referrer-Policy","same-origin")
+ headers.set("Referrer-Policy",privileged||/^\/(access|login|register)(\/|$)/.test(path)?"no-referrer":"same-origin")
  headers.set("X-DNS-Prefetch-Control","off")
- const account=/^\/(login|register|access)(\/|$)/.test(path)
- headers.set("Content-Security-Policy","frame-ancestors 'self'; object-src 'none'; base-uri 'self'"+(account?"; form-action 'self'":"")+(production?"; upgrade-insecure-requests":""))
+ const account=privileged||/^\/(login|register|access)(\/|$)/.test(path)
+ headers.set("Content-Security-Policy","frame-ancestors "+(privileged?"'none'":"'self'")+"; object-src 'none'; base-uri 'self'"+(account?"; form-action 'self'":"")+(production?"; upgrade-insecure-requests":""))
  if(sensitive||response.status>=400){
   headers.set("Cache-Control","private, no-store")
   headers.set("X-Robots-Tag","noindex, nofollow, noarchive")

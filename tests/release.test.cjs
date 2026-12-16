@@ -27,7 +27,8 @@ test("Production redirects HTTP to the secure canonical host and retains the req
 test("Production restricts embedding, device permissions and caching",()=>{
  const h=check(prod,"/access").headers
  assert.match(h.get("strict-transport-security"),/max-age=31536000/)
- assert.equal(h.get("referrer-policy"),"same-origin")
+ assert.equal(h.get("referrer-policy"),"no-referrer")
+ assert.equal(check(prod,"/").headers.get("referrer-policy"),"same-origin")
  assert.match(h.get("permissions-policy"),/camera=\(self\)/)
  assert.equal(h.get("x-frame-options"),"SAMEORIGIN")
  assert.match(h.get("cache-control"),/no-store/)
@@ -90,4 +91,26 @@ test("release audit includes exactly the public menu",()=>{
  new Function("exports","require",compiled.outputText)(directory,require)
  const expected=directory.groups.flatMap(([, ,items])=>items.map(([,path])=>path))
  assert.deepEqual(require("../scripts/public-menu.json"),expected)
+})
+test("staff enrolment and admin pages deny framing and suppress referrers",()=>{
+ for(const path of ["/staff-setup","/admin","/admin/settings"]){
+  const h=check(prod,path).headers
+  assert.equal(h.get("x-frame-options"),"DENY")
+  assert.match(h.get("content-security-policy"),/frame-ancestors 'none'/)
+  assert.match(h.get("content-security-policy"),/form-action 'self'/)
+  assert.equal(h.get("referrer-policy"),"no-referrer")
+  assert.match(h.get("cache-control"),/no-store/)
+  assert.match(h.get("x-robots-tag"),/noindex/)
+ }
+ for(const path of ["/access","/login","/register"])
+  assert.equal(check(prod,path).headers.get("referrer-policy"),"no-referrer")
+})
+test("personal pages stay private while public profile and releases remain discoverable",()=>{
+ for(const path of ["/dashboard","/devices/example","/dating/messages","/vault","/cloud","/social/chat","/finance","/pricing","/analytics"]){
+  const h=check(prod,path).headers
+  assert.match(h.get("cache-control"),/private, no-store/)
+  assert.equal(h.get("cross-origin-resource-policy"),"same-origin")
+  assert.match(h.get("x-robots-tag"),/noindex/)
+ }
+ for(const path of ["/","/founder","/releases","/blog","/fashion"])assert.equal(check(prod,path).headers.has("x-robots-tag"),false)
 })
