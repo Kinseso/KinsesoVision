@@ -43,3 +43,19 @@ Register a disposable device under its test account. Verify denial for other acc
 5. Reconnect and verify each uploaded clip through the signed-in account. Compare downloaded clip SHA-256 values with individual clip entries in the report. Record gaps and retries. Keep local copies until the retention and evidence owner authorises disposal.
 
 Record model, OS, browser, release, counts, elapsed time, interruptions and pass or failure in the private pilot log. Avoid attaching media, fingerprints or access links to public issues. This check compares bytes. Authenticity, chain of custody and confirmed remote storage require separate verification.
+
+## Development camera bridge • Beta 36 follow-up
+
+This optional local adapter takes a real-time MPEG-TS stream from an authorised camera gateway. It does not authenticate directly to a camera. Configure the vendor gateway on a trusted network with a read-only account. Use its secure credential store, disable public access and expose only an authenticated local output or a loopback-only RTSP relay. Never use a camera URL with secrets in a shell command. Confirm rights to record. Use an empty test scene.
+
+1. Use a patched FFmpeg with libvpx, ffprobe, Python 3 and a private local disk supporting hard links. Create a new empty directory outside shared or cloud-synced storage. In a protected preview sign in to a test account, choose Cloud Recording, register and select a dedicated device. Choose Watch RTSP bridge folder and select that directory in desktop Chromium. Start the pipe within 24 seconds.
+2. For an already running local gateway on loopback with a video feed at /pilot use this POSIX example from the development repository root. Replace the folder path with the selected directory. The gateway must deliver real-time video. Do not point it at a public endpoint.
+
+```sh
+ffmpeg -nostdin -v error -rtsp_transport tcp -i rtsp://127.0.0.1:8554/pilot -map 0:v:0 -an -c:v copy -f mpegts pipe:1 | python3 scripts/camera-bridge.py /private/path/to/pilot --clips 15
+```
+
+3. Expect up to 15 silent four-second VP8 WebM derivatives. The filename records local publication time, never a verified camera timestamp. Keep the original independently. The utility checks 60 decoded frames and the 4 MB limit before publishing a completed name. A short segment stays in .pending. Storage exhaustion, clock changes, incompatible input or disconnection require review. Local publication does not imply cloud confirmation.
+4. Keep the page awake, compare Vault counts and playback, inspect pending copies and stop both processes. Use a new folder for each run. Do not delete originals. The browser can stop on a full queue or a gap of 24 seconds. The producer is independently bounded, and cannot observe browser backpressure. Inspect the folder for any segments created after the browser stopped. No automatic import of old files. No claim of continuous background capture, timestamp integrity or universal camera support.
+
+Local checks use `python3 tests/camera-bridge.py` and `BRIDGE_ONLY=yes python3 tests/local-auth.py` with the [disposable cluster](OPERATIONAL-TESTS.md). The latter injects a simulated picker and supplies the real encoded files out of order. Physical RTSP, operating system picker permissions, native hardware playback, thermal behaviour and longer runs remain open.

@@ -126,6 +126,13 @@ try:
    print("Plan comparison, account limits, admin confirmation and rollback passed")
    b.close()
    raise SystemExit(0)
+  if os.environ.get("BRIDGE_ONLY")=="yes":
+   from bridge_upload import check_bridge
+   paid=login("paid")
+   assert post(paid,"devices",{"label":"Bridge fixture"}).ok
+   check_bridge(paid,login("free"),url)
+   b.close()
+   raise SystemExit(0)
   if os.environ.get("CAMERA_ONLY")=="yes":
    from continuous_camera import check_continuous
    paid=login("paid")
