@@ -6,17 +6,11 @@ import {api} from "./site"
 import type {Incident} from "./CaseReview"
 import styles from "./CaseBoard.module.css"
 
-type Row={id:string;role:string;result:string;capture?:number;sha256?:string;until?:number}
-type Receipt={caseId:string;version:number;checked:number;complete:boolean;changed:boolean;days:number;canExtend:boolean;rows:Row[]}
+import {reportBody,type Receipt} from "../lib/case-receipt"
 const date=(t:number)=>new Date(t).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"})
-const iso=(t?:number)=>t?new Date(t).toISOString():null
 
 function download(r:Receipt){
- const body={
-  description:"TrustCloud recording check. This unsigned report contains no footage and does not establish when or where a scene occurred.",
-  caseId:r.caseId,version:r.version,checkedUTC:iso(r.checked),allMatched:r.complete,retentionExtended:r.changed,
-  clips:r.rows.map(x=>({id:x.id,role:x.role,result:x.result,captureUTC:iso(x.capture),expiryUTC:iso(x.until),sha256:x.sha256??null}))
- }
+ const body={...reportBody(r,!!r.signature),signature:r.signature}
  const link=document.createElement("a")
  link.href=URL.createObjectURL(new Blob([JSON.stringify(body,null,2)],{type:"application/json"}))
  link.download="trustcloud-check-"+r.caseId+"-v"+r.version+".json"
@@ -25,7 +19,7 @@ function download(r:Receipt){
 }
 
 export default function CaseRetention({item,clips,dirty,onChecked}:{
- item:Incident;clips:{id:string;until:number}[];dirty:boolean;onChecked:(rows:Row[])=>void
+ item:Incident;clips:{id:string;until:number}[];dirty:boolean;onChecked:(rows:Receipt["rows"])=>void
 }){
  const [receipt,set]=useState<Receipt>()
  const [busy,wait]=useState(false)
@@ -77,6 +71,7 @@ export default function CaseRetention({item,clips,dirty,onChecked}:{
      <Download size={17} aria-hidden/>Download check report
     </button>}
   </div>
+  {receipt?.signature&&<a className="link" href="/recording-check#report-signature">Verify the signed report on this device</a>}
   <small>{receipt?"The private JSON report contains fingerprints and dates only. ":""}Keep a separate encrypted backup. Recordings can still expire or be deleted.</small>
  </div>
 }

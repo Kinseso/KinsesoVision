@@ -75,3 +75,19 @@ The verified Beta 49 baseline is ef72602b5421, deployment dpl_CGj3tgx9SR6YCKsAhN
 - Show cases with expired or unavailable files and recordings expiring within 72 hours. Include supporting clips. Link back to the saved case for verification and retention controls. No automatic renewal or schema changes.
 - Run the 321 automated tests, release browser, retention, alert and recovery fixtures, and public and signed-in menu checks. The notification fixture uses a simulated browser notification API. Verify the production release, database health, denial of admin access and all public menu links after deployment.
 - The separate payment preview carries provider checks. No change to live checkout or billing credentials.
+
+## Beta 51 release checklist
+
+The production baseline is 023870b4e2497d9094194cbe3ed55258973a1f89 at dpl_4vWaLJoPNhEFVF9bs1WMaWMtu75G. The verified remote tag is `rollback/pre-beta51-023870b`. Restore the previous deployment and verify the release marker and authentication checks if a rollback is needed. Preview 47df2a47e5e4 includes the separate administrator payment checks. No preview-only settings are promoted.
+
+### Background alerts and evidence
+
+- The dashboard offers Web Push on private devices. Install the site from the dashboard on iPhone. Enable notifications and send a test. Calls and delivery updates require separate opt-ins. Device registration expires in 90 days. Removing all devices revokes every subscription for this account. Browser permission is managed separately.
+- The worker is scoped to /trust/alerts/ and has no fetch listener. There is no offline recording guarantee. The deployment on Vercel registers a queue consumer. With alerts enabled and a registered browser, a heartbeat can schedule a delayed camera check at most once every 30 seconds per episode. The alarm rechecks the active episode and last signal. Delayed or failed delivery is possible. Verify a real phone, an interruption and a clean stop. Monitor queue and function usage before increasing the pilot.
+- Subscriptions are encrypted in existing metadata. Independent keys for browser push, queue messages and recording report signatures derive from the server secret for that environment. Rotating it invalidates existing subscriptions, queued checks and current-key verification for older reports. Archive the prior public verification key before rotation. Signed metadata binds fingerprints and dates only. No independent time, legal certification or physical device assurance is implied.
+- No production schema or access-role change is required. For isolated browser testing run PUSH_ONLY, RETENTION_ONLY, RECOVERY_ONLY and ALERTS_ONLY with the disposable fixture in tests/local-auth.py. Simulated push registration makes no delivery request. Keep an independent recording backup.
+- Delivery changes notify the other participant on opt-in. Vehicle quote CSV and private calendar downloads stay local. There is no courier dispatch, insurance contract or real charge.
+
+### Billing
+
+Keep the checkout hold in place. A non-trial renewal requires the matching latest settled invoice. Subscribe the existing signed webhook to invoice.paid in addition to its previous events after rollout. Recheck payout restrictions, event delivery, failure recovery, commercial terms and refunds before enabling sales. PayPal and GoCardless tests stay on the protected development branch.

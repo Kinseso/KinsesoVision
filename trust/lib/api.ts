@@ -15,6 +15,9 @@ export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
 type Env = {
+  push?: Pick<ReturnType<typeof import("../background.ts").background>,"action"|"watch"|"event">;
+  tick?: import("../background.ts").Tick;
+  seal?: (receipt:import("./case-receipt.ts").Receipt)=>string;
   limits?:ReturnType<typeof allowance>;
   pilot?:boolean;
   maintenance?:boolean;
@@ -249,6 +252,7 @@ export async function handle(r: Request, e: Env) {
       fail(400, "Invalid request");
     if(e.maintenance&&!get&&!del&&!["account","settings","evidence","watch","maintenance","shares"].includes(k)
       &&!(k==="devices"&&["stop","revoke","interruption"].includes(a)))fail(503,"Maintenance in progress. Please retry later.")
+    if(k==="push"&&!a&&e.push)return json(e.push.action(t,m,data,id))
     if(k==="creative"){
       if(id || !e.creativeAccess)fail(404,"Creative pilot unavailable")
       if(get)return json({draft:await read("creative_drafts","brief"),canSave:await e.creativeAccess!()})
@@ -492,6 +496,10 @@ export async function handle(r: Request, e: Env) {
           const key=uid()
           await q("INSERT INTO calls VALUES(?,?,?,?,?,NULL,?)",key,me,peer,mode,z.string().min(1).max(9500).parse(data.offer),now+90000).run()
           if(mode==="broadcast"&&data.allowGuest===true)await q("INSERT INTO live_seats VALUES(?,'watching',0)",key).run()
+          if(e.push){
+            const owner=await q("SELECT owner FROM creators WHERE id=?",peer).first<string>("owner")
+            if(owner)e.push.event(owner,"call")
+          }
           return json({id:key})
         }
         const key=uuid.parse(data.id)
@@ -1180,9 +1188,16 @@ export async function handle(r: Request, e: Env) {
           d.episode,
         ),
       ]);
+      if(result[0].meta.changes)e.push?.event(t,"camera")
       return !!result[0].meta.changes;
     };
     if ((k === "watch" || k === "maintenance") && post) {
+      if(e.tick){
+        const d=await read("devices",e.tick.device)
+        if(t===e.tick.owner&&d?.armed&&d.episode===e.tick.episode&&now-d.lastSeen>30000)
+          await alarm(d,"Connection lost")
+        return json(true)
+      }
       const devices = await list("devices");
       for (const d of devices)
         if (d.armed && now - d.lastSeen > 30000)
@@ -1405,13 +1420,15 @@ export async function handle(r: Request, e: Env) {
         const current = await need(k, id);
         if (current.secret !== d.secret || current.revoked)
           fail(403, "Pair device again");
+        const episode=current.armed?current.episode:uid()
         await edit(k, current, {
           lastSeen: now,
           status: "Connected",
           armed: true,
-          episode: current.armed ? current.episode : uid(),
+          episode,
           expires: now + 3600000,
         });
+        e.push?.watch(t,id,episode)
         // Save the first return on the original alert, even after re-pairing.
         // The owner's incident revision and any open edits are independent.
         if(!current.armed)await q(`
@@ -1527,7 +1544,7 @@ export async function handle(r: Request, e: Env) {
       ).run();
       for (const j of await list("jobs")) {
         if (j.motion >= 0.18) {
-          await e.DB.batch([
+          const [added]=await e.DB.batch([
             insert("incidents", j.id, {
               title: "KSEE • Motion suggestion",
               model: "Frame delta v1",
@@ -1538,6 +1555,7 @@ export async function handle(r: Request, e: Env) {
             }),
             insert("notifications", j.id, { title: "Review possible motion" }),
           ]);
+          if(added.meta.changes)e.push?.event(t,"camera")
         }
         await e.DB.batch([
           q(
@@ -1760,8 +1778,9 @@ export async function handle(r: Request, e: Env) {
           for(const row of rows)row.until=Math.max(row.until!,target)
           changed=true
         }
-        return json({caseId:id,version:rev+1,checked,days,complete,changed,rows,
-          canExtend:days>0&&complete&&rows.some(x=>(x.until??0)<target-60000)})
+        const receipt={caseId:id,version:rev+1,checked,days,complete,changed,rows,
+          canExtend:days>0&&complete&&rows.some(x=>(x.until??0)<target-60000)}
+        return json({...receipt,signature:e.seal?.(receipt)})
       }
       if (a && (!id || !["evidence","context"].includes(a) || !post || sub)) fail(405, "Unknown case action");
       if (get) return json(id ? await need(k, id) : await list(k));

@@ -1,0 +1,15 @@
+{
+ "id":"/trust/app/dashboard",
+ "name":"Kinseso TrustCloud",
+ "short_name":"TrustCloud",
+ "description":"Monitor cameras and review protected recordings.",
+ "start_url":"/trust/app/dashboard",
+ "scope":"/",
+ "display":"standalone",
+ "theme_color":"#0d2032",
+ "background_color":"#070e20",
+ "icons":[
+  {"src":"/trust/alerts/mark-192.png","type":"image/png","sizes":"192x192"},
+  {"src":"/trust/alerts/mark-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"}
+ ]
+}

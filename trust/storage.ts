@@ -7,13 +7,22 @@ import {mkdtempSync,writeFileSync,readFileSync,rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 import sql from "./sql"
+import {after} from "next/server"
+import {background,type Delivery,type Tick} from "./background"
+import {notify,enqueue} from "./dispatch"
+import {signReceipt,siteSecret} from "./signing"
 import {handle,sharedBytes,clipBytes} from "./lib/api"
 
 // Small, isolated preview only. Serialize the pilot's SQLite metadata inside a
 // PostgreSQL transaction so concurrent requests cannot overwrite one another.
-export async function preview(r:Request,admin?:string){
+export function prune(d:Delivery){
+ return preview(new Request("https://www.kinsesogroups.co.uk/api/v1/push"),undefined,{expired:d})
+}
+export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expired?:Delivery}){
+ const tasks:Array<()=>Promise<void>>=[]
+ const secret=siteSecret()
  const {settings}=await current()
- return prisma.$transaction(async tx=>{
+ const response=await prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(81233991)`
   await tx.$executeRaw`CREATE TABLE IF NOT EXISTS "TrustPilot" (key text PRIMARY KEY, bytes bytea NOT NULL, created timestamptz NOT NULL DEFAULT now())`
   const read=async(key:string)=>(await tx.$queryRaw<{bytes:Uint8Array,created:Date}[]>`SELECT bytes,created FROM "TrustPilot" WHERE key=${key}`)[0]
@@ -68,7 +77,14 @@ export async function preview(r:Request,admin?:string){
    })):null
    const publicPilot=process.env.VERCEL_GIT_COMMIT_REF==="main"&&!resourcesEnabled()
    const plan=publicPilot?pilotAllowance(settings):allowance(settings,tier)
-   const response=await handle(r,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
+   const push=secret?background(conn,secret,settings.alerts&&!settings.maintenance,
+    d=>tasks.push(()=>notify(secret,d)),
+    process.env.VERCEL==="1"?(message,key)=>tasks.push(()=>enqueue(message,key)):undefined):undefined
+   const expired=internal?.expired
+   if(expired)conn.prepare("DELETE FROM records WHERE tenant=? AND kind='browser' AND id=? AND created=?").run(expired.owner,expired.id,expired.created)
+   const skip=expired||(internal?.tick&&!push?.active(internal.tick))
+   const response=skip?new Response(null,{status:204}):await handle(r,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
+      push,tick:internal?.tick,seal:secret?r=>signReceipt(secret,r):undefined,
       maintenance:settings.maintenance,alerts:settings.alerts,storageAlert:settings.storageAlert,
       teamSeats:async owner=>resourcesEnabled()?allowance(settings,activeTier(await tx.billingAccount.findUnique({where:{userId:owner}}))).team:0,
       pilot:publicPilot,limits:plan,creativeAccess:async()=>plan.creative&&!settings.maintenance,
@@ -83,4 +99,14 @@ export async function preview(r:Request,admin?:string){
    return response
   }finally{db?.close();rmSync(dir,{recursive:true,force:true})}
  },{timeout:15000})
+ // Never contact providers before a successful commit or hold the metadata lock across the network.
+ if(response.ok&&tasks.length){
+  const deliver=async()=>{
+   const results=await Promise.allSettled(tasks.map(task=>task()))
+   if(results.some(x=>x.status==="rejected"))console.warn("Background dispatch incomplete")
+  }
+  if(internal)await deliver()
+  else after(deliver)
+ }
+ return response
 }

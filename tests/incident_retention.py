@@ -42,7 +42,18 @@ def check_retention(url,owner,other,post,get):
  with p.expect_download() as f:btn('Download check report').click()
  raw=f.value.path().read_text()
  summary=json.loads(raw)
- assert summary['retentionExtended'] and summary['allMatched']
+ assert summary['retentionExtended'] and summary['allMatched'] and len(summary['signature'])==86
+ verifier=owner.new_page()
+ verifier.set_viewport_size({'width':320,'height':780})
+ assert verifier.goto(url+'/recording-check#report-signature',wait_until='networkidle').ok
+ panel=verifier.locator('#report-signature')
+ if not panel.evaluate('el=>el.open'):panel.locator('summary').click()
+ picker=panel.locator('input')
+ for payload,expected in [(raw,'Signature verified for case'),(json.dumps(dict(summary,allMatched=False)),'Signature could not be verified')]:
+  picker.set_input_files(dict(name='receipt.json',mimeType='application/json',buffer=payload.encode()))
+  panel.get_by_text(expected,exact=False).wait_for(timeout=9000)
+ assert verifier.evaluate('document.documentElement.scrollWidth<=innerWidth')
+ verifier.close()
  assert {x['id'] for x in summary['clips']}==set(ids)
  assert all(k not in raw for k in ['ticket','token','email','private-field','Parked car at dusk'])
  for x in summary['clips']:

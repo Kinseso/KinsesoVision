@@ -232,6 +232,9 @@ function Info({ path }: { path: string }) {
         <p><a href="/trust/privacy">Privacy notice</a> · <a href="/trust/terms">Pilot terms</a> · <a href="/trust/contact">Contact and support</a></p>
       </section>}
       {path==="privacy"&&<section>
+        <h2>Optional browser notifications</h2>
+        <p>With your permission, we store an encrypted browser subscription and your alert preferences to deliver incident notices, optional call invitations and test delivery updates. Your browser’s push provider handles delivery. A notification can appear on your lock screen even after sign-out. We omit names, locations, recording details and links to evidence.</p>
+        <p>Registrations expire after 90 days. Expired records are removed during subsequent device management. Open Background alerts on the TrustCloud dashboard to disconnect one or all devices. Browser notification permission is controlled in your device settings.</p>
         <h2>Your choices and requests</h2>
         <p>Use account settings to request deletion. Closing sign-in is a separate step. Records may remain while the team reviews the request. Save any recordings you want to keep before closing your account or clearing browser data.</p>
         <p>For access, correction, privacy concerns or a security report, open Chat and choose Talk to a person. Authorised support staff can read your message. Describe the issue without including passwords, codes, identity documents or private recordings.</p>
