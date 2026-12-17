@@ -407,6 +407,8 @@ test("camera interruption preserves last clip and creates a single alert", async
   assert.equal(monitor.cameras[0].status,"Interrupted")
   assert.equal(monitor.cameras[0].armed,false)
   assert.equal(monitor.notifications[0].clip,x.id)
+  assert.equal(monitor.interruptions[0].clipState,"listed")
+  assert.equal(monitor.interruptions[0].until,(await call("evidence/"+x.id,undefined,who)).until)
   assert.ok(!("secret" in monitor.cameras[0]))
   assert.deepEqual((await call("watch",{dashboard:true},"other")).cameras,[])
   await call("settings",{alerts:false},who)
@@ -1799,4 +1801,87 @@ test("Retention cannot resurrect a deleted recording or overwrite a concurrent c
  assert.equal(r.rows[0].result,"Unavailable")
  assert.equal(r.changed,false)
  assert.deepEqual(dates(),before)
+})
+
+import {newInterruptions,signalBack,recordingGap} from "../trust/lib/camera-alerts.ts"
+test("Monitor reads the current decision and main clip, without notes, tickets or cross-account data",async()=>{
+ const user="recovery-monitor",other=user+"-other"
+ const device=(await call("devices",{label:"Front camera"},user)).id
+ const root="devices/"+device+"/"
+ const {key}=await call(root+"pair",{},user)
+ const poll=()=>call("watch",{dashboard:true},user)
+ await call(root+"heartbeat",{key},user)
+ await call(root+"interruption",{key},user)
+ const first=await poll()
+ const event=first.interruptions[0]
+ assert.equal(event.clipState,"none")
+ assert.equal(event.status,"Review")
+ assert.equal(first.interruptions.length,1)
+ assert.deepEqual((await call("watch",{dashboard:true},other)).interruptions,[])
+ const path="incidents/"+event.id
+ await call(path,{rev:0,status:"Confirmed",notes:"private note",reviewer:"private name"},user,200,"PATCH")
+ assert.equal((await poll()).interruptions[0].status,"Confirmed")
+ const {ids:[id]}=await retentionFixture(user,1)
+ await call(path+"/evidence",{rev:1,clip:id},user)
+ const linked=await poll()
+ assert.equal(linked.interruptions[0].status,"Review")
+ assert.equal(linked.interruptions[0].clipState,"listed")
+ assert.equal(linked.interruptions[0].capture,10000)
+ assert.ok(linked.interruptions[0].until>Date.now())
+ assert.doesNotMatch(JSON.stringify(linked),/private note|private name|private-field|ticket|sha256|secret/)
+ assert.deepEqual(newInterruptions(first,linked),[])
+ db.prepare("UPDATE records SET body=json_set(body,'$.until',1) WHERE kind='uploads' AND id=? AND tenant=?").run(id,user)
+ const expired=(await poll()).interruptions[0]
+ assert.equal(expired.clipState,"expired")
+ assert.equal(expired.capture,null)
+ db.prepare("UPDATE records SET tenant=? WHERE kind='uploads' AND id=? AND tenant=?").run(other,id,user)
+ assert.equal((await poll()).interruptions[0].clipState,"unavailable")
+ await call("settings",{alerts:false},user)
+ assert.deepEqual((await poll()).interruptions,[])
+})
+test("Interruption feed stays bounded and independent of other notification types",async()=>{
+ const tenant="alert-window"
+ const insert=db.prepare("INSERT INTO records(tenant,kind,id,body,created) VALUES(?,?,?,?,?)")
+ const t=Date.now()-200
+ for(let i=0;i<22;i++){
+  const id=crypto.randomUUID()
+  const body=JSON.stringify({interruption:true,title:"Signal "+i,status:"Review"})
+  for(const kind of ["incidents","notifications"])insert.run(tenant,kind,id,body,t+i)
+ }
+ for(let i=0;i<101;i++)insert.run(tenant,"notifications",crypto.randomUUID(),'{"title":"Other"}',t+50+i)
+ const latest=await call("watch",{dashboard:true},tenant)
+ assert.equal(latest.interruptions.length,20)
+ assert.equal(latest.interruptions[0].title,"Signal 21")
+ assert.equal(latest.interruptions.at(-1).title,"Signal 2")
+ assert.equal(latest.open,22)
+ assert.equal((await call("watch",{},tenant)).length,100)
+})
+test("No chime on initial history, duplicated polls, decisions, restored older cases or backwards clocks",()=>{
+ const past={id:"old",created:60,status:"Review"}
+ const fresh={id:"fresh",created:100,status:"Review"}
+ const prior={checked:100,interruptions:[past]}
+ const next={checked:150,interruptions:[fresh,past]}
+ assert.deepEqual(newInterruptions(undefined,next),[])
+ assert.deepEqual(newInterruptions(prior,next),[fresh])
+ assert.deepEqual(newInterruptions(next,next),[])
+ assert.deepEqual(newInterruptions(next,prior),[])
+ assert.deepEqual(newInterruptions(prior,{...next,interruptions:[{...fresh,status:"Rejected"},{...past,id:"older"}]}),[])
+})
+test("Signal recovery requires the same camera with a fresh heartbeat after the loss",()=>{
+ const event={device:"camera",created:50000,lastSeen:10000}
+ const cam={id:"camera",armed:true,lastSeen:60000}
+ assert.equal(signalBack(cam,event,60900),true)
+ for(const patch of [{id:"other"},{armed:false},{lastSeen:49999},{lastSeen:70000}]){
+  assert.equal(signalBack({...cam,...patch},event,60900),false)
+ }
+ assert.equal(signalBack(cam,event,90001),false)
+ assert.equal(signalBack(undefined,event,60900),false)
+})
+test("Clip time comparison exposes old footage and camera clock discrepancies",()=>{
+ assert.equal(recordingGap(null,1),"")
+ assert.match(recordingGap(50000,60000),/Less than a minute/)
+ assert.match(recordingGap(5,5+61000),/^1m /)
+ assert.match(recordingGap(5,5+2*3600000+60000),/^2h 1m /)
+ assert.match(recordingGap(5,5+2*86400000),/^2d 0h /)
+ assert.match(recordingGap(60000,50000),/^After/)
 })

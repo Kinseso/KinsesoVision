@@ -1172,7 +1172,29 @@ export async function handle(r: Request, e: Env) {
           .map(({id,label,status,lastSeen,armed})=>({id,label,status,lastSeen,armed:!!armed}))
         const open=await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='incidents' AND json_extract(body,'$.status')='Review'",t).first<number>("n")
         const alerts=e.alerts!==false&&(await read("settings","me"))?.alerts!==false
-        return json({notifications:alerts?notifications:[],checked:now,cameras,alerts,open:open??0})
+        // The notification is a snapshot. Resolve the current review state and
+        // main clip from the owner's case. Keep notes, tickets and bytes private.
+        const interruptions=alerts?(await q(`
+          SELECT n.id, n.created, json_extract(n.body,'$.title') AS title,
+            json_extract(n.body,'$.lastSeen') AS lastSeen, json_extract(n.body,'$.device') AS device,
+            json_extract(i.body,'$.status') AS status,
+            json_extract(i.body,'$.clip') IS NOT NULL AS attached,
+            json_extract(u.body,'$.status') AS clipStatus,
+            json_extract(u.body,'$.capture') AS capture, json_extract(u.body,'$.until') AS until
+          FROM records n
+          JOIN records i ON i.tenant=n.tenant AND i.kind='incidents' AND i.id=n.id
+          LEFT JOIN records u ON u.tenant=i.tenant AND u.kind='uploads' AND u.id=json_extract(i.body,'$.clip')
+          WHERE n.tenant=? AND n.kind='notifications' AND json_extract(n.body,'$.interruption')=1
+          ORDER BY n.created DESC,n.id DESC LIMIT 20`,t).all<Row>()).results:[]
+        return json({notifications:alerts?notifications:[],checked:now,cameras,alerts,open:open??0,
+          interruptions:interruptions.map(({attached,clipStatus,capture,until,...item})=>{
+            // SQLite's json_set can encode extended dates as floating point
+            // numbers. Validate the millisecond value after decoding.
+            const clipState=!attached?"none":clipStatus!=="Verified"||!Number.isSafeInteger(until)||
+              until>8640000000000000?"unavailable":until<=now?"expired":"listed"
+            return {...item,clipState,until:clipState==="listed"?until:null,
+              capture:clipState==="listed"&&Number.isFinite(capture)&&capture>0?capture:null}
+          })})
       }
     }
     if (k === "maintenance" && post) {
