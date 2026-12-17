@@ -1,5 +1,6 @@
 "use client"
 import {useState} from "react"
+import type {Collections} from "../lib/test-collections"
 import {monthlyPence} from "../lib/subscription-summary"
 const methods={paypal:"PayPal",gocardless:"GoCardless"}
 const tiers={essential:"Personal",professional:"Professional",premium:"Business"}
@@ -15,16 +16,18 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
  const [method,choose]=useState<Method>("paypal")
  const [tier,plan]=useState<keyof typeof tiers>("essential")
  const [result,show]=useState<Result|null>(null)
+ const [counts,report]=useState<Collections|null>(null)
  const [busy,wait]=useState(false)
  const [error,warn]=useState("")
- function clear(){show(null);warn("")}
- async function run(){
+ function clear(){show(null);report(null);warn("")}
+ async function run(action:"trial"|"collections"){
   if(busy)return
   clear();wait(true)
   try{
-   const r=await fetch("/api/v1/gateway-sandbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({method,tier})})
+   const r=await fetch("/api/v1/gateway-sandbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({method,tier,action})})
    const res=await r.json()
    if(!r.ok)warn(res.error||"Check unavailable.")
+   else if(action==="collections")report(res.collections)
    else show(res)
   }catch{warn("Connection lost. Check the provider before trying again.")}
   finally{wait(false)}
@@ -42,8 +45,16 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
     {(Object.keys(tiers) as (keyof typeof tiers)[]).map(k=><option key={k} value={k}>{tiers[k]} · £{(monthlyPence[k]/100).toFixed(2)}</option>)}
    </select></label>
   <p>{method==="paypal"?"Approve a recurring test payment using a PayPal sandbox buyer.":"Approve a Bacs Direct Debit mandate in the sandbox. Checking again after the mandate becomes active creates the monthly test subscription."}</p>
-  {ready[method]?<button className="rounded-xl bg-teal-200 p-3 font-bold text-slate-950" disabled={busy} onClick={run}>
+  {ready[method]?<button className="rounded-xl bg-teal-200 p-3 font-bold text-slate-950" disabled={busy} onClick={()=>void run("trial")}>
    {busy?"Checking…":"Start or check "+methods[method]+" test"}</button>:<p role="status">Connect {methods[method]} sandbox credentials in the preview environment to start.</p>}
+  {ready[method]&&<button className="block rounded-xl border border-teal-300 p-3" disabled={busy} onClick={()=>void run("collections")}>Check test payments</button>}
+  {counts&&<div role="status" className="space-y-3 rounded-xl bg-slate-800 p-4">
+   <h3 className="font-bold">{methods[method]} · {tiers[tier]} · {method==="paypal"?"Past 30 days":"Up to 100 bank payments"}</h3>
+   <dl className="grid grid-cols-2 gap-3">{[["Collected",counts.collected],["Pending",counts.pending],["Failed or cancelled",counts.failed],["Refunded or reversed",counts.reversed]].map(([label,count])=>
+    <div key={label} className="min-w-0"><dt className="text-sm text-slate-300">{label}</dt><dd className="text-xl font-semibold">{count}</dd></div>)}</dl>
+   {counts.partial&&<p>Additional records are available. This page shows only part of the history.</p>}
+   <p>Partly refunded payments count as reversed. Confirm renewal dates and settlement separately in the provider sandbox.</p>
+  </div>}
   {error&&<p role="alert">{error}</p>}
   {result&&<div role="status"><p>{messages[result.stage]}</p>
     {result.stage==="approval"&&result.url&&<a href={result.url} target="_blank" rel="noreferrer" className="text-teal-200 underline">Open {methods[method]} sandbox ↗</a>}</div>}

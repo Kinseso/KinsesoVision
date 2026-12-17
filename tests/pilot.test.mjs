@@ -1718,3 +1718,85 @@ test("Case timelines only link owned verified footage, reopen decisions and keep
  assert.deepEqual(cleared.context,[])
  assert.deepEqual(cleared.moments,[first])
 })
+
+async function retentionFixture(user,count=3){
+ const ids=[],until=Date.now()+2*86400000
+ for(let i=0;i<count;i++){
+  const id=crypto.randomUUID(),bytes=new TextEncoder().encode("synthetic video "+i).buffer
+  const value={status:"Verified",bytes:bytes.byteLength,capture:10000+i,sha256:await hash(bytes),
+    until:i===1?until+40*86400000:until,ticket:"private-field"}
+  db.prepare("INSERT INTO records(tenant,kind,id,body,created) VALUES(?,'uploads',?,?,?)")
+   .run(user,id,JSON.stringify(value),Date.now())
+  env.BUCKET.put("clips/"+id,bytes);ids.push(id)
+ }
+ let item=await call("incidents",{title:"Staged cabin scene",clip:ids[0]},user)
+ const path="incidents/"+item.id
+ if(count>1)item=await call(path+"/context",{rev:item.rev,supporting:ids.slice(1)},user)
+ const check=(action="check",code=200,who=user)=>call(path+"/retention",{action,rev:item.rev},who,code)
+ const dates=()=>ids.map(id=>JSON.parse(db.prepare("SELECT body FROM records WHERE tenant=? AND kind='uploads' AND id=?").get(user,id).body).until)
+ return {ids,check,dates,item,path}
+}
+test("Keep eight clips only after checking the saved case, never shortening an existing date",async()=>{
+ const who="retain-eight"
+ const {check,dates,item,path}=await retentionFixture(who,8)
+ const before=dates(),report=await check()
+ assert.equal(report.rows.length,8)
+ assert.equal(report.complete,true)
+ assert.equal(report.canExtend,true)
+ assert.equal(JSON.stringify(report).includes("private-field"),false)
+ assert.deepEqual(dates(),before)
+ const receipt=await check("keep")
+ assert.equal(receipt.changed,true)
+ assert.equal(receipt.canExtend,false)
+ assert.deepEqual(dates(),before.map(x=>Math.max(x,receipt.checked+30*86400000)))
+ assert.deepEqual(await call(path,undefined,who),item)
+ assert.equal((await check("keep")).changed,false)
+ const audit=db.prepare("SELECT body FROM records WHERE tenant=? AND kind='audit' AND json_extract(body,'$.action')='incidents.keep'").all(who)
+ assert.equal(audit.length,1)
+})
+test("Missing or altered files leave all linked expiry dates alone",async()=>{
+ const {check,dates,ids}=await retentionFixture("retain-broken")
+ const before=dates()
+ objects.delete("clips/"+ids[1])
+ const changed=new TextEncoder().encode("synthetic video z").buffer
+ objects.set("clips/"+ids[2],{size:changed.byteLength,arrayBuffer:()=>changed})
+ const report=await check("keep")
+ assert.deepEqual(report.rows.map(x=>x.result),["Verified","Missing file","Fingerprint mismatch"])
+ assert.equal(report.complete,false)
+ assert.equal(report.changed,false)
+ assert.deepEqual(dates(),before)
+})
+test("Case retention rejects foreign, unentitled, tampered and stale requests",async()=>{
+ const who="retain-guard"
+ const {check,dates,item,path}=await retentionFixture(who,1)
+ const before=dates()
+ await check("keep",404,"other-account")
+ await call(path+"/retention",{rev:item.rev,action:"keep",days:400},who,400)
+ const prior=env.limits
+ try{
+  env.limits={days:0}
+  assert.equal((await check()).canExtend,false)
+  await check("keep",403)
+ }finally{env.limits=prior}
+ await call(path,{rev:item.rev,notes:"Updated from another tab"},who,200,"PATCH")
+ await check("keep",409)
+ assert.deepEqual(dates(),before)
+})
+test("Retention cannot resurrect a deleted recording or overwrite a concurrent change",async()=>{
+ const who="retain-race"
+ const {ids,check,dates}=await retentionFixture(who)
+ const before=dates()
+ const last=objects.get("clips/"+ids[2])
+ const read=last.arrayBuffer
+ last.arrayBuffer=()=>{
+  db.prepare("UPDATE records SET revision=revision+1 WHERE tenant=? AND kind='uploads' AND id=?").run(who,ids[0])
+  return read()
+ }
+ await check("keep",409)
+ assert.deepEqual(dates(),before)
+ await call("evidence/"+ids[0],undefined,who,200,"DELETE")
+ const r=await check("keep")
+ assert.equal(r.rows[0].result,"Unavailable")
+ assert.equal(r.changed,false)
+ assert.deepEqual(dates(),before)
+})

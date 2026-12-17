@@ -17,3 +17,9 @@ The Payments page in the protected development preview has a separate test panel
 - A test subscription marked active does not establish collection, payout or renewal. The panel has no automatic failover. It must never be used to retry an uncertain charge through another provider.
 - Before a commercial launch, confirm merchant approval, fees, tax treatment, refund and dispute terms, mandates, payment notices and settlement times. Verify provider-signed events, reconcile payments and refunds, implement a single subscription per customer across providers and test cancellations and failure recovery. Each refund belongs to the original provider.
 - Run `node tests/gateway-sandbox.test.cjs` for offline contract tests. Check missing credentials, a non-administrator session, invalid amounts and incorrect origins in the preview before entering any credentials.
+
+## Checking test collections
+
+Once a test subscription exists, choose its provider and monthly price, then select **Check test payments**. This read-only check retrieves up to 30 days of PayPal transactions or the first 100 GoCardless payments. A notice flags additional pages. No subscription, invoice, entitlement or payment is created by this check.
+
+The totals separate collected, pending, failed or cancelled, and refunded or reversed payments. A partial refund puts the payment in the reversed count. A mismatch in the subscription reference, currency or gross price stops the check. The browser receives counts only. Confirm the individual transactions, settlement, renewal dates and any dispute in the provider dashboard before signing off a sandbox test.

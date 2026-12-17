@@ -85,3 +85,58 @@ for(const [tier,pence] of Object.entries({essential:499,professional:999,premium
   await assert.rejects(run())
  })
 }
+
+const {readCollections}=require("../app/lib/gateway-sandbox.ts")
+const {summarise}=require("../app/lib/test-collections.ts")
+const bank={id:"PM100",status:"confirmed",amount:499,amount_refunded:0,currency:"GBP",links:{subscription:"SB1234"}}
+const wallet={id:"tx1",status:"COMPLETED",amount_with_breakdown:{gross_amount:{currency_code:"GBP",value:"4.99"}},payer_email:"private@example.org"}
+test("PayPal reads only the last 30 days for the matched test subscription and omits payer data",async()=>{
+ const trial={subscription:"I-1234",plan:"P-1234"}
+ const calls=[]
+ const fake=async(url,init)=>{
+  const u=new URL(url)
+  assert.equal(u.origin,"https://api-m.sandbox.paypal.com")
+  assert.equal(init.redirect,"error")
+  calls.push([init.method,u.pathname])
+  if(u.pathname.endsWith("/token"))return response({token_type:"Bearer",access_token:"mock"})
+  if(u.pathname.endsWith("/I-1234"))return response({id:trial.subscription,plan_id:trial.plan,custom_id:ref})
+  assert.equal(Date.parse(u.searchParams.get("end_time"))-Date.parse(u.searchParams.get("start_time")),30*86400000)
+  return response({transactions:["COMPLETED","PENDING","DECLINED","PARTIALLY_REFUNDED"].map((status,i)=>({...wallet,status,id:"tx"+i})),total_pages:2})
+ }
+ assert.deepEqual(await readCollections(env,"paypal","essential",ref,trial,fake),
+   {collected:1,pending:1,failed:1,reversed:1,partial:true})
+ const path="/v1/billing/subscriptions/I-1234"
+ assert.deepEqual(calls,[["POST","/v1/oauth2/token"],["GET",path],["GET",path+"/transactions"]])
+ await assert.rejects(readCollections(env,"paypal","essential","b".repeat(32),trial,fake))
+ await assert.rejects(readCollections(env,"paypal","essential",ref,{...trial,plan:"P-4567"},fake))
+ assert.equal(calls.filter(c=>c[1].endsWith("/transactions")).length,1)
+})
+test("GoCardless checks only the linked sandbox subscription, separating chargebacks and partial refunds",async()=>{
+ const fake=async(url,init)=>{
+  assert.equal(init.method,"GET")
+  assert.equal(new URL(url).origin,"https://api-sandbox.gocardless.com")
+  if(url.endsWith("/subscriptions/SB1234"))return response({subscriptions:{id:"SB1234",metadata:{test_ref:ref},amount:499,currency:"GBP",interval_unit:"monthly",interval:1}})
+  assert.ok(url.endsWith("/payments?subscription=SB1234&limit=100"))
+  return response({payments:[bank,{...bank,id:"PM101",status:"submitted"},{...bank,id:"PM102",status:"cancelled"},
+    {...bank,id:"PM103",status:"charged_back"},{...bank,id:"PM104",status:"paid_out",amount_refunded:1}],meta:{cursors:{after:"more"}}})
+ }
+ const trial={subscription:"SB1234"}
+ assert.deepEqual(await readCollections(env,"gocardless","essential",ref,trial,fake),
+  {collected:1,pending:1,failed:1,reversed:2,partial:true})
+ await assert.rejects(readCollections(env,"gocardless","premium",ref,trial,fake))
+ await assert.rejects(readCollections(env,"gocardless","essential","b".repeat(32),trial,fake))
+})
+test("Collection checks reject ambiguous histories and stay offline outside the preview",async()=>{
+ for(const patch of [{amount:999},{currency:"USD"},{links:{subscription:"SB5678"}},{amount_refunded:500},{status:"unknown"}])
+  assert.throws(()=>summarise("gocardless",{payments:[{...bank,...patch}]},"SB1234",499))
+ for(const gross of [{currency_code:"GBP",value:"4.990"},{currency_code:"EUR",value:"4.99"},{currency_code:"GBP",value:"9.99"}])
+  assert.throws(()=>summarise("paypal",{transactions:[{...wallet,amount_with_breakdown:{gross_amount:gross}}]},"I-1234",499))
+ assert.throws(()=>summarise("paypal",{transactions:[wallet,wallet]},"I-1234",499))
+ assert.deepEqual(summarise("paypal",{transactions:[]},"I-1234",499),{collected:0,pending:0,failed:0,reversed:0,partial:false})
+ let calls=0
+ for(const method of ["paypal","gocardless"]){
+  await assert.rejects(readCollections({...env,VERCEL_ENV:"production"},method,"essential",ref,
+   {subscription:method==="paypal"?"I-1234":"SB1234"},async()=>{calls++}))
+ }
+ assert.equal(calls,0)
+})

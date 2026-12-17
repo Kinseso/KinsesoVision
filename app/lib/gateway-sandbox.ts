@@ -1,3 +1,4 @@
+import {summarise} from "./test-collections.ts"
 import {monthlyPence} from "./subscription-summary.ts"
 
 // Isolated rehearsals only. No code here can grant a plan or contact a live endpoint.
@@ -30,14 +31,8 @@ function approval(method:Method,value:unknown){
  requireMatch(allowed.includes(u.origin)&&!u.username&&!u.password)
  return u.href
 }
-export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:Trial,origin:string,
-  save:(state:Trial)=>Promise<void>,send:typeof fetch=fetch):Promise<Result>{
- requireMatch(gatewayKeys(env)[method]&&Object.hasOwn(monthlyPence,tier)&&/^[a-f0-9]{32}$/.test(ref))
- requireMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
- const pence=monthlyPence[tier],amount=(pence/100).toFixed(2)
- const label="Kinseso test "+tier+" GBP "+amount
- const landing=origin+"/payments#sandbox"
- const update=async(patch:Trial)=>{Object.assign(trial,patch);await save({...trial})}
+async function sandboxClient(env:Env,method:Method,ref:string,send:typeof fetch){
+ requireMatch(gatewayKeys(env)[method]&&/^[a-f0-9]{32}$/.test(ref))
  async function request(url:string,headers:Record<string,string>,body?:string){
   const res=await send(url,{method:body?"POST":"GET",body,headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)})
   if(!res.ok)throw Error("Sandbox provider unavailable")
@@ -47,10 +42,47 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
   const basic=Buffer.from(env.PAYPAL_SANDBOX_CLIENT_ID+":"+env.PAYPAL_SANDBOX_CLIENT_SECRET).toString("base64")
   const auth=await request(paypal+"/v1/oauth2/token",{Authorization:"Basic "+basic,"Content-Type":"application/x-www-form-urlencoded"},"grant_type=client_credentials")
   requireMatch(auth.token_type==="Bearer"&&typeof auth.access_token==="string"&&auth.access_token.length>0)
-  const call=(path:string,op?:string,body?:object)=>request(paypal+path,{
+  return (path:string,op?:string,body?:object)=>request(paypal+path,{
     Authorization:"Bearer "+auth.access_token,"Content-Type":"application/json",Prefer:"return=representation",
     ...(op?{"PayPal-Request-Id":ref+"-"+op}:{})
   },body?JSON.stringify(body):undefined)
+ }
+ return (path:string,op?:string,body?:object)=>request(gc+path,{
+  Authorization:"Bearer "+env.GOCARDLESS_SANDBOX_TOKEN,"GoCardless-Version":"2015-07-06","Content-Type":"application/json",
+  ...(op?{"Idempotency-Key":ref+"-"+op}:{})
+ },body?JSON.stringify(body):undefined)
+}
+
+export async function readCollections(env:Env,method:Method,tier:Tier,ref:string,trial:Trial,send:typeof fetch=fetch){
+ requireMatch(Object.hasOwn(monthlyPence,tier))
+ const id=identifier(trial.subscription,method==="paypal"?"I-":"SB")
+ const call=await sandboxClient(env,method,ref,send)
+ const expected=monthlyPence[tier]
+ if(method==="paypal"){
+  const path="/v1/billing/subscriptions/"+id
+  const sub=await call(path)
+  requireMatch(sub.id===id&&sub.custom_id===ref&&sub.plan_id===identifier(trial.plan,"P-")&&!sub.plan_overridden&&Number(sub.quantity??1)===1)
+  const end=Date.now()
+  const range=new URLSearchParams({start_time:new Date(end-30*86400000).toISOString(),end_time:new Date(end).toISOString()})
+  const payload=await call(path+"/transactions?"+range)
+  return summarise(method,payload,id,expected)
+ }
+ const {subscriptions:sub}=await call("/subscriptions/"+id)
+ requireMatch(sub.id===id&&sub.metadata?.test_ref===ref&&sub.amount===expected&&sub.currency==="GBP"&&sub.interval_unit==="monthly"&&sub.interval===1)
+ const payload=await call("/payments?subscription="+id+"&limit=100")
+ return summarise(method,payload,id,expected)
+}
+
+export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:Trial,origin:string,
+  save:(state:Trial)=>Promise<void>,send:typeof fetch=fetch):Promise<Result>{
+ requireMatch(gatewayKeys(env)[method]&&Object.hasOwn(monthlyPence,tier)&&/^[a-f0-9]{32}$/.test(ref))
+ requireMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
+ const pence=monthlyPence[tier],amount=(pence/100).toFixed(2)
+ const label="Kinseso test "+tier+" GBP "+amount
+ const landing=origin+"/payments#sandbox"
+ const update=async(patch:Trial)=>{Object.assign(trial,patch);await save({...trial})}
+ const call=await sandboxClient(env,method,ref,send)
+ if(method==="paypal"){
   if(!trial.product){
    const item=await call("/v1/catalogs/products","p",{name:label,type:"SERVICE"})
    await update({product:identifier(item.id,"PROD-")})
@@ -81,10 +113,6 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
   return {stage:sub.status==="APPROVED"?"pending":"stopped"}
  }
  // Bacs needs a mandate before a separate subscriptions request.
- const call=(path:string,op?:string,body?:object)=>request(gc+path,{
-  Authorization:"Bearer "+env.GOCARDLESS_SANDBOX_TOKEN,"GoCardless-Version":"2015-07-06","Content-Type":"application/json",
-  ...(op?{"Idempotency-Key":ref+"-"+op}:{})
- },body?JSON.stringify(body):undefined)
  if(!trial.request){
   const {billing_requests:br}=await call("/billing_requests","r",{billing_requests:{mandate_request:{scheme:"bacs",currency:"GBP"},metadata:{test_ref:ref}}})
   await update({request:identifier(br.id,"BRQ")})

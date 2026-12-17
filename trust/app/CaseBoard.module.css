@@ -52,3 +52,14 @@
 .board .case>small {display:block}
 .board .case .picker summary {cursor:pointer}
 .board .recording .sequence button {min-width:0;line-height:1.35}
+.retention {background:#f1f9f8;border:1px solid #c0dfdb;border-radius:14px;padding:16px;margin:18px 0;min-width:0}
+.retention h3,.retention p.matched,.retention p.incomplete {display:flex;align-items:center;gap:8px}
+.retention svg {flex:none}
+.retention p {margin:8px 0}
+.retention ul {list-style:none;padding:0;margin:12px 0}
+.retention li {padding:9px 0;border-block-start:1px solid #c0dfdb}
+.retention li div {display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.retention small {display:block;line-height:1.5;color:#385867}
+.retention>small {margin-top:10px}
+.retention .matched {color:#00645e;font-weight:700}
+.retention .incomplete {color:#953912;font-weight:700}
