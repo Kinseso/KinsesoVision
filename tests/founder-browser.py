@@ -37,12 +37,22 @@ try:
         def click(name):
             page.get_by_role("button",name=name,exact=True).click()
         fit()
+        sample=page.locator("#pilot select")
+        if width==320:
+            sample.select_option(label="Test pattern")
+        item="Test pattern" if width==320 else "Dashcam simulation"
+        clip="public/trustcloud-demo.webm" if width==320 else "public/trustcloud/cabin.webm"
         click("Save test clip")
         page.get_by_text("Test clip available",exact=False).wait_for()
         with page.expect_navigation(wait_until="networkidle"):
             click("Reload test")
         page.get_by_text("Test clip available",exact=False).wait_for()
+        assert sample.is_disabled() and sample.locator("option:checked").inner_text()==item
         page.context.set_offline(True)
+        page.wait_for_function("document.querySelector('#pilot video source').src.startsWith('blob:')")
+        page.locator("#pilot video").evaluate("v=>v.play()")
+        page.wait_for_function("document.querySelector('#pilot video').currentTime>0")
+        page.locator("#pilot video").evaluate("v=>v.pause()")
         click("Run integrity checks")
         page.get_by_text("Original matched.",exact=False).wait_for()
         fit()
@@ -52,10 +62,11 @@ try:
             return download.value.path()
         backup=save("Download sample ZIP")
         report=json.loads(save("Download test report").read_text())
+        assert report["sample"]==item
         assert report["zipSHA256"]==hashlib.sha256(backup.read_bytes()).hexdigest()
         with zipfile.ZipFile(backup) as z:
             assert z.testzip() is None
-            assert pathlib.Path("public/trustcloud-demo.webm").read_bytes() in [z.read(n) for n in z.namelist()]
+            assert pathlib.Path(clip).read_bytes() in [z.read(n) for n in z.namelist()]
         click("Clear test clip")
         page.get_by_text("Ready for a new test.",exact=True).wait_for()
         page.context.set_offline(False)

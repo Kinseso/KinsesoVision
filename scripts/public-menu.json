@@ -1,5 +1,6 @@
 [
   "/trust/app/dashboard",
+  "/trust/demo",
   "/trust/app/devices",
   "/trust/app/live",
   "/trust/app/evidence",
@@ -44,7 +45,6 @@
   "/report",
   "/trust/about",
   "/trust/privacy",
-  "/trust/demo",
   "/roadmap",
   "/releases",
   "/deck",

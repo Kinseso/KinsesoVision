@@ -1,4 +1,5 @@
 "use client";
+import {DemoLink} from "./CameraStories"
 import CloseAccount from "./CloseAccount"
 import {useSession} from "next-auth/react"
 import {organisations} from "../lib/arrival-options"
@@ -74,6 +75,7 @@ export default function Desk({ page: p }: { page: string }) {
     <h2>{p==="evidence"?"Kinseso Cloud Vault":labels[pages.indexOf(p)]||"Private workspace"}</h2>
     <p>Sign in to open your private workspace.</p>
     <a className="btn" href="/login">Sign in</a>
+    {["dashboard","live","devices","evidence"].includes(p)&&<DemoLink/>}
   </main></div></div>
   return <MemberView key={p+":"+(data.user?.email||"member")} page={p}/>
 }
@@ -226,6 +228,7 @@ function MemberView({ page: p }: { page: string }) {
                 <>
                   <SocialLink />
                   {stats}
+                  <DemoLink/>
                   {storageWarning&&<p role="status">{storageWarning}</p>}
                   <section className="panel">
                     <h3>

@@ -4,7 +4,7 @@ import {useSession} from "next-auth/react";
 import {Star,ArrowUpRight,Search,LayoutGrid,Shield,Users,Wallet,Compass,Briefcase,Info} from "lucide-react";
 export const groups = [
   ["TrustCloud",Shield,[
-    ["Dashboard","/trust/app/dashboard"],["Devices","/trust/app/devices"],["SecureStream • record & trip GPS","/trust/app/live"],["Cloud & evidence vault","/trust/app/evidence"],["KSEE • incidents","/trust/app/incidents"],["ArrivalID","/trust/app/arrival-id"],["ArrivalID • partner preview","/arrival-partners"],["Gateway","/trust/app/gateway"],["Settings & alerts","/trust/app/settings"]]],
+    ["Dashboard","/trust/app/dashboard"],["TrustCloud videos","/trust/demo"],["Devices","/trust/app/devices"],["SecureStream • record & trip GPS","/trust/app/live"],["Cloud & evidence vault","/trust/app/evidence"],["KSEE • incidents","/trust/app/incidents"],["ArrivalID","/trust/app/arrival-id"],["ArrivalID • partner preview","/arrival-partners"],["Gateway","/trust/app/gateway"],["Settings & alerts","/trust/app/settings"]]],
   ["Social & creators",Users,[
     ["Social Hub","/trust/creators"],["AI Creative Pilot","/studio/local"],["Friends & messages","/trust/creators?view=friends"],["Creator design studio","/trust/creators?view=design"],["Calls & broadcasts","/trust/creators?view=live"],["My profile","/profile"],["Saved posts","/trust/creators?view=saved"],["Blog & video guides","/blog"],["Kinseso Dating","/dating"],["Discover profiles","/match"]]],
   ["Money & campaigns",Wallet,[
@@ -14,9 +14,10 @@ export const groups = [
   ["Business & AI",Briefcase,[
     ["Marketplace","/marketplace"],["Insurance • compare cover","/insurance"],["Shopping Call • Logistics","/logistics"],["AI • incident review","/ai"],["Kinseso Academy","/academy"],["Business Analysis","/business-analysis"],["Business analytics","/analytics"],["Statistics • my activity","/stats"],["Incident reports","/report"]]],
   ["About Kinseso",Info,[
-    ["About","/trust/about"],["Privacy","/trust/privacy"],["Demo","/trust/demo"],["Roadmap","/roadmap"],["What’s new","/releases"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
+    ["About","/trust/about"],["Privacy","/trust/privacy"],["Roadmap","/roadmap"],["What’s new","/releases"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
 export const aliases:Record<string,string>={
+ "/trust/demo":"dashcam dash cam body camera security CCTV break-in footage demo training case video replay cloud",
  "/studio/local":"video editor captions thumbnails storyboard PNG WebM",
  "/academy":"Kinseso academy computer studies artificial intelligence AI data analytics lessons learning school english french programming quizzes",
  "/business-analysis":"AI business analytics forecasts sales trends machine learning linear regression what if projections",
@@ -108,7 +109,7 @@ export function Directory({compact=false,art,intro}:{compact?:boolean,intro?:Rea
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
  <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
  <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
- <a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
+ <a href="/trust/demo">Watch TrustCloud videos <ArrowUpRight size={18}/></a><a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
  {!compact&&!q&&!category&&intro}
  {!!pins.length&&<div className="kv-pinned">
   <div><strong>Shortcuts · {pins.length}/6</strong> <button onClick={()=>save([])}>Clear shortcuts</button></div>

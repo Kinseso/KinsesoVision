@@ -50,7 +50,7 @@ const instructions:Record<string,string>={
  "/trust/pricing":"Review pilot limits and open test billing.",
  "/trust/about":"Read the Bradford story and use the dashboard or pilot link.",
  "/trust/privacy":"Find the dating and recording notices. Open account settings.",
- "/trust/demo":"Walk through upload, verification and disconnection, then replay.",
+ "/trust/demo":"Watch three TrustCloud videos and check the training ZIP from the case review.",
  "/roadmap":"Set a milestone, owner, status and target date. Filter by status, download CSV and remove the entry.",
  "/deck":"Open the Record, Create and Shop destinations and the video guide index.",
  "/trust/faq":"Expand a question and follow the insurance comparison link.",
