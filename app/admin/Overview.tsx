@@ -1,7 +1,8 @@
 "use client"
+import type {subscriptionSummary} from "@/app/lib/subscription-summary"
 import {useEffect,useState} from "react"
 type Account={ref:string,email:string,joined:string,mode:string,revision:number}
-type Snapshot={chief:boolean,bootstrap?:string,users:{total:number,recent:number},roles:{suspended:number,invitations:number},staff:number,support:{waiting:number,total:number,closed:number},alerts:number,history:{actor:string,subject:string,action:string,created:string}[],receipts:{total:number,currency:string,units:string}[],checkout:boolean,portal:boolean}
+type Snapshot={chief:boolean,bootstrap?:string,subscriptions:ReturnType<typeof subscriptionSummary>|null,sandbox:boolean,users:{total:number,recent:number},roles:{suspended:number,invitations:number},staff:number,support:{waiting:number,total:number,closed:number},alerts:number,history:{actor:string,subject:string,action:string,created:string}[],receipts:{total:number,currency:string,units:string}[],checkout:boolean,portal:boolean}
 function amount(currency:string,units:string){
  if(!Number.isSafeInteger(Number(units)))return units+" minor units "+currency
  const f=new Intl.NumberFormat("en-GB",{style:"currency",currency})
@@ -22,9 +23,9 @@ export default function Overview(){
   try{set(await control())}catch{set(undefined);say("Summary unavailable. Refresh or sign in again.")}
  }
  useEffect(()=>{
-  void refresh()
+  const initial=setTimeout(()=>void refresh(),0)
   const timer=setInterval(()=>{if(!document.hidden)void refresh()},60000)
-  return ()=>clearInterval(timer)
+  return ()=>{clearTimeout(initial);clearInterval(timer)}
  },[])
  async function change(action:string){
   lock(true);say("")
@@ -52,6 +53,12 @@ export default function Overview(){
  ["Staff enrolled",summary.staff,summary.roles.invitations+" support grants"],
  ["Suspended",summary.roles.suspended,summary.alerts+" busy access counters"]
  ].map(([label,n,detail])=><div key={label} className={box}><p className="text-sm">{label}</p><strong className="block my-2 text-3xl text-teal-200">{n}</strong><small className="text-slate-300">{detail}</small></div>)}</div>
+ <section className={box}>
+ <h2 className="text-xl font-bold">{summary.sandbox?"Sandbox subscriptions":"Subscriptions"}</h2>
+ {summary.subscriptions?<>
+ <p>{summary.subscriptions.active} active · {summary.subscriptions.trialing} on trial · {summary.subscriptions.pastDue} past due · {summary.subscriptions.canceled} canceled</p>
+ <small>See Revenue and service usage for recurring estimates and reconciled invoices.</small></>:<p>Subscription data unavailable.</p>}
+ </section>
  <div className="grid md:grid-cols-2 gap-3">
  <section className={box}><h2 className="text-xl font-bold mb-3">Payments</h2>
  <p>Stripe checkout · {summary.checkout?"Enabled":"Unavailable"}</p>

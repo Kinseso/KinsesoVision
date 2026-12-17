@@ -38,7 +38,7 @@ export default function Editor(){
   async function draw(){
    const v=asset?await loadVisual(asset):undefined
    if(v instanceof HTMLVideoElement)await seek(v,s.trim)
-   if(active&&canvas.current){paint(canvas.current,p,s,v);ready(s)}
+   if(active&&canvas.current){paint(canvas.current,p,s,v,0,true);ready(s)}
   }
   draw().catch(()=>{if(active)say("This preview could not load. Remove the file or check its start time.")})
   return ()=>{active=false}
@@ -89,7 +89,7 @@ export default function Editor(){
   const control=abort.current=new AbortController()
   exported("");report(0);ready(undefined);say("Rendering in real time. Keep this tab visible.")
   try{
-   const blob=await exclusiveExport(()=>movie(target,p,media,report,control.signal))
+   const blob=await exclusiveExport(()=>movie(target,p,media,report,control.signal,true))
    exported(URL.createObjectURL(blob));say("Ready for review. Download your video before leaving.")
   }catch(error){say(error instanceof ExportBusy?error.message:control.signal.aborted?"Rendering stopped.":"Could not render. Check the media format and keep this tab active in a WebM browser.")}
   finally{report(undefined);abort.current=null}

@@ -8,7 +8,7 @@ import bcrypt from "bcrypt"
 
 class SecondFactorRequired extends Error {}
 function administrator(ref:string,access?:Role){
-  return access?.mode==="admin"||access?.mode==="chief"||!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===ref)
+ return access?.mode==="admin"||access?.mode==="chief"||!!process.env.KINSESO_ADMIN_REFS?.split(",").some(x=>x.trim()===ref)
 }
 const version=(s:string)=>createHash("sha256").update(s).digest("hex")
 export function invite(){
@@ -180,8 +180,9 @@ export const authOptions: AuthOptions = {
           if(token.accessMode!=="member"||token.staffStamp||!staff||token.memberStamp!==version(staff.ref+staff.key))return null as any
         }else if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>now):!!token.staffStamp)return null as any
         if(token.accessMode==="admin"&&(!staff||!administrator(staff.ref,access)))return null as any
-        const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
+        const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true,name:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
+        token.name=row.name
         // Session updates carry untrusted input. Only a validated enrolment can switch.
         if(trigger==="update"&&staff&&session?.action==="switchRole"&&session.owner===token.sub){
           const target=session.target
@@ -212,9 +213,9 @@ export const authOptions: AuthOptions = {
       const adminVerified=staffVerified&&(legacy||token.accessMode==="admin")&&administrator(staff.ref,access)
       const enrolledMember=!!token.memberStamp&&token.accessMode==="member"&&!token.staffStamp
       const chiefVerified=adminVerified&&(access?.mode==="chief"||staff.ref===process.env.KINSESO_CHIEF_REF)
-       Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,enrolledMember,chiefVerified,canAdmin:!!staff&&administrator(staff.ref,access),
-         managedStaff:staffVerified&&!!access&&["invited","admin","chief"].includes(access.mode),
-         ...(adminVerified?{roleRevision:access?.revision||0}:{})})
+      Object.assign(session.user,{id:token.sub,staffVerified,adminVerified,enrolledMember,chiefVerified,canAdmin:!!staff&&administrator(staff.ref,access),
+        managedStaff:staffVerified&&!!access&&["invited","admin","chief"].includes(access.mode),
+        ...(adminVerified?{roleRevision:access?.revision||0}:{})})
     } return session } },
   secret: process.env.VERCEL_ENV==="preview" ? process.env.TRUST_PREVIEW_SECRET : process.env.NEXTAUTH_SECRET
 

@@ -46,7 +46,10 @@ try:
     page.get_by_text("Sign in to join",exact=True).wait_for()
     assert page.locator("main a[href='/studio/local']").count()==1
    if path=="/admin":assert "Staff access required" in page.inner_text("body")
-   if path=="/pricing":assert "checkout is not yet available" in page.inner_text("body")
+   if path=="/pricing":
+    assert "Current plan details are temporarily unavailable" in page.inner_text("body")
+    assert "checkout is not yet available" in page.inner_text("body")
+    assert not page.locator('main form,main section').count()
    print(path,"mobile passed")
   assert page.request.get(base+"/api/v1/control").status==403
   assert page.request.post(base+"/api/billing/checkout").status==401

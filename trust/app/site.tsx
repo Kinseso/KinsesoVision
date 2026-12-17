@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import SocialLink from "./social-link";
 import { Hub } from "./hub";
 import Community from "./community";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   CloudCheck,
   CloudUpload,
@@ -107,6 +107,15 @@ const segmentText = [
   "Keep property incidents together by device label.",
   "Track the most recent connection for each test vehicle.",
 ];
+export class AccessDenied extends Error {}
+
+// Both JSON calls and binary uploads must distinguish lost access from an outage.
+export async function checkAccess(response: Response) {
+  if (response.status !== 401 && response.status !== 403) return;
+  const details = await response.json().catch(() => null);
+  throw new AccessDenied(details?.message || "Check your sign-in and account access.");
+}
+
 export async function api(
   path: string,
   data?: any,
@@ -119,6 +128,7 @@ export async function api(
     cache: "no-store",
     ...(typeof AbortSignal.timeout==="function"&&/^(creators\/calls|uploads\/|devices\/[^/]+\/pair)/.test(path)?{signal:AbortSignal.timeout(20000)}:{}),
   });
+  await checkAccess(r);
   const x: any = await r.json();
   if (!r.ok) throw Error(x.message);
   return x.data;
@@ -160,7 +170,7 @@ function Home() {
               <PilotLink className="btn bright" />
               <a href="/trust/demo" className="btn glass">
                 <CirclePlay size={21} />
-                Watch TrustCloud videos
+                View demo
               </a>
             </div>
             <SocialLink />
@@ -365,14 +375,26 @@ function Info({ path }: { path: string }) {
     </main>
   );
 }
+const socialIntros=new Map([
+  ["friends",["Friends & messages","Accept a friend request or find a friend to send a private message."]],
+  ["live",["Calls & broadcasts","Call an accepted friend or invite friends to a private broadcast."]],
+  ["design",["Creator design studio","Create a design for your next post. You can also try the local editor before signing in."]],
+  ["profile",["My profile","Review your creator profile and edit how you appear to other members."]],
+  ["saved",["Saved posts","Return to posts you saved in Social Hub and remove bookmarks you no longer need."]],
+  ["earnings",["My earnings","Review your test activity and rewards. Pilot balances have no cash value."]],
+  ["advertise",["Advertise","Prepare a sample campaign and review its test budget before you submit it."]]
+])
 function SocialEntry(){
   const {status,data}=useSession()
+  const [view,select]=useState("")
+  useEffect(()=>{select(new URLSearchParams(location.search).get("view")||"")},[])
+  const intro=socialIntros.get(view)
   if(status==="loading")return <main className="wrap" role="status">Opening Social Hub…</main>
   if(status==="authenticated")return <Community key={data.user?.email||"member"}/>
   return <main className="community"><div className="wrap">
     <div className="chero"><div><div className="eyebrow">KINSESO SOCIAL HUB</div>
-    <h1>Share your work.<br/><em>Grow your audience.</em></h1>
-    <p>Sign in to manage your profile, follow creators and share your posts. You can try the local editor without an account.</p>
+    <h1>{intro?intro[0]:<>Share your work.<br/><em>Grow your audience.</em></>}</h1>
+    <p>{intro?intro[1]:"Sign in to manage your profile, follow creators and share your posts. You can try the local editor without an account."}</p>
     <div className="row"><a className="btn" href="/login">Sign in to join</a>
     <a className="btn" href="/studio/local">Open AI Creative Pilot</a><a className="btn" href="/matchmaking">Request matchmaking · 18+</a></div></div></div>
   </div></main>

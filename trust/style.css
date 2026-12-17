@@ -364,6 +364,12 @@ textarea {
   color: #486074;
   font-size: 14px;
 }
+.desk main > h1 {
+  font-size: clamp(32px, 3vw, 48px);
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 8px 0 18px;
+}
 .desk h2 {
   margin-bottom: 18px;
 }

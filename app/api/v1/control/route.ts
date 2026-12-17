@@ -1,3 +1,4 @@
+import {subscriptionSummary} from "@/app/lib/subscription-summary"
 import {getServerSession} from "next-auth"
 import {authOptions,reference,invite} from "@/app/lib/auth"
 import {ensureRoles,member} from "@/app/lib/roles"
@@ -16,8 +17,8 @@ async function control(req:Request){
  if(!actor)return fail("Unavailable",503)
  await ensureRoles()
  const root=process.env.KINSESO_CHIEF_REF
-  if(req.method==="POST"){
-   if(!me.chiefVerified)return fail("Chief administrator approval required.")
+ if(req.method==="POST"){
+  if(!me.chiefVerified)return fail("Chief administrator approval required.")
   if(req.headers.get("origin")!==new URL(req.url).origin||!req.headers.get("content-type")?.startsWith("application/json"))return fail("Invalid origin.")
   const input=await req.json().catch(()=>null)
   if(!input||typeof input.email!=="string"||!input.email.trim()||input.email.length>254)return fail("Enter a complete email address.",400)
@@ -39,21 +40,21 @@ async function control(req:Request){
    const success=await db.$transaction(async tx=>{
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${ref}))`
     // Recheck a delegated chief inside the transaction so a revocation wins over stale review tokens.
-     if(actor!==root){
-      const [grant]=await tx.$queryRaw<{mode:string,revision:number}[]>`SELECT mode,revision FROM "MemberAccess" WHERE ref=${actor} FOR UPDATE`
-      if(grant?.mode!=="chief"||grant.revision!==me.roleRevision)return false
-     }
-     const [old]=await tx.$queryRaw<{revision:number,mode:string}[]>`SELECT revision,mode FROM "MemberAccess" WHERE ref=${ref} FOR UPDATE`
+    if(actor!==root){
+     const [grant]=await tx.$queryRaw<{mode:string,revision:number}[]>`SELECT mode,revision FROM "MemberAccess" WHERE ref=${actor} FOR UPDATE`
+     if(grant?.mode!=="chief"||grant.revision!==me.roleRevision)return false
+    }
+    const [old]=await tx.$queryRaw<{revision:number,mode:string}[]>`SELECT revision,mode FROM "MemberAccess" WHERE ref=${ref} FOR UPDATE`
     const mode=old?.mode||"member"
     if((old?.revision||0)!==input.revision||!(mode==="member"?["invite","suspend"]:mode==="suspended"?["restore"]:["invited","admin","chief"].includes(mode)?["support","admin","chief","revoke","suspend"]:[]).includes(input.action))return false
     const next=actions[input.action]
     if(next===mode)return false
-     if(["admin","chief","support"].includes(input.action)){
-      // Keep the existing authenticator. Role changes revoke sessions by revision.
-      const count=await tx.$executeRaw`UPDATE "MemberAccess" SET mode=${next},revision=revision+1 WHERE ref=${ref} AND EXISTS (SELECT 1 FROM "StaffEnrolment" WHERE ref=${ref})`
-      if(count!==1)return false
-     }else{
-     await tx.$executeRaw`INSERT INTO "MemberAccess"(ref,mode,revision,salt) VALUES(${ref},${next},1,${randomUUID()}) ON CONFLICT(ref) DO UPDATE SET mode=excluded.mode,revision="MemberAccess".revision+1,salt=excluded.salt`
+    if(["admin","chief","support"].includes(input.action)){
+     // Keep the existing authenticator. Role changes revoke sessions by revision.
+     const count=await tx.$executeRaw`UPDATE "MemberAccess" SET mode=${next},revision=revision+1 WHERE ref=${ref} AND EXISTS (SELECT 1 FROM "StaffEnrolment" WHERE ref=${ref})`
+     if(count!==1)return false
+    }else{
+    await tx.$executeRaw`INSERT INTO "MemberAccess"(ref,mode,revision,salt) VALUES(${ref},${next},1,${randomUUID()}) ON CONFLICT(ref) DO UPDATE SET mode=excluded.mode,revision="MemberAccess".revision+1,salt=excluded.salt`
     await tx.$executeRaw`CREATE TABLE IF NOT EXISTS "StaffEnrolment" (ref text PRIMARY KEY, stamp text NOT NULL)`
     await tx.$executeRaw`DELETE FROM "StaffEnrolment" WHERE ref=${ref}`
     }
@@ -74,6 +75,8 @@ async function control(req:Request){
  const history=await db.$queryRaw`SELECT right(actor,8) AS actor,right(subject,8) AS subject,action,created FROM "AccessHistory" ORDER BY id DESC LIMIT 15`
  const receipts=tables.receipts?await db.$queryRaw`SELECT currency,sum(amount)::text AS units,count(*)::int AS total FROM "CheckoutReceipts" GROUP BY currency`:[]
  const pay=billing(process.env)
- return Response.json({chief:!!me.chiefVerified,bootstrap:!root?actor:undefined,users,roles,staff:staff.n,support,alerts:limits.n,history,receipts,checkout:!!pay.checkout,portal:!!pay.portal})
+ const subscriptions=await db.$queryRaw<{plan:string,status:string,current:boolean,total:number}[]>`SELECT plan,status,coalesce("accessUntil">now() AT TIME ZONE 'UTC',false) AS current,count(*)::int AS total FROM "BillingAccount" WHERE "stripeSubscriptionId" IS NOT NULL GROUP BY 1,2,3`
+   .then(subscriptionSummary).catch(()=>null)
+ return Response.json({chief:!!me.chiefVerified,bootstrap:!root?actor:undefined,subscriptions,sandbox:process.env.VERCEL_ENV!=="production",users,roles,staff:staff.n,support,alerts:limits.n,history,receipts,checkout:!!pay.checkout,portal:!!pay.portal})
 }
 export {control as GET,control as POST}

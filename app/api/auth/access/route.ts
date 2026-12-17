@@ -1,4 +1,5 @@
 import {after} from "next/server"
+import {accountName,nameHint} from "@/app/lib/accountName"
 import {allowAttempt} from "@/app/lib/accountLimits"
 import {prisma as db} from "@/lib/prisma"
 import {randomBytes,createHash} from "node:crypto"
@@ -41,7 +42,8 @@ export async function POST(req:Request){
  if(!email.success)return reply("Enter a valid email.",400)
  const address=email.data.toLowerCase(),token=randomBytes(32).toString("hex"),digest=hash(token)
  if(!await allowAttempt("mail",address,req.headers))return reply("Please wait 15 minutes before requesting another link.",429)
- const name=typeof d.name==="string"?d.name.trim():""
+ const name=accountName(d.name)
+ if(signup&&!name)return reply(nameHint,400)
  if(signup&&(!name||name.length>100||!validPassword))return reply("Enter your name and a password of at least 12 characters, up to 72 bytes.",400)
  const credential=signup?await bcrypt.hash(d.password,12):null
  const user=await db.user.findFirst({where:{email:{equals:address,mode:"insensitive"},...(signup?{}:{password:{not:null}})},select:{id:true}})

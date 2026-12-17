@@ -2,6 +2,7 @@
 import {useRef,useState} from "react"
 import {ArrowUpRight,ChevronRight,CirclePlay,CloudCheck,Download,Video} from "lucide-react"
 import styles from "./CameraStories.module.css"
+import PracticeCase from "./PracticeCase"
 
 const equipment=[
  ["Dashcam","A two-lens dashcam inside a car on a rainy street","A cabin lens can see someone reaching into a parked car. A road-facing lens may miss it."],
@@ -27,7 +28,7 @@ export function DemoLink({incident=false}:{incident?:boolean}){
   <span className={styles.photo} style={{backgroundPosition:incident?"100% 100%":"0 0"}} aria-hidden="true"/>
   <span><small>TRUSTCLOUD · {incident?"SIMULATION":"VIDEO DEMO"}</small>
    <b>Watch the TrustCloud videos</b>
-   <span>See a simulated dashcam break-in, the vault replay and a case review.</span>
+   <span>Watch the staged break-in and try your own practice case.</span>
   </span>
   <CirclePlay aria-hidden="true" size={38}/>
  </a>
@@ -92,12 +93,14 @@ export function Stories(){
        <a className={styles.cta} href="/trustcloud/training-case.zip" download><Download size={19}/> Save training ZIP · 1.34 MB</a>
        <a className={styles.verify} href="/recording-check#training-case">Check the training ZIP <ArrowUpRight size={17}/></a>
      </>}
+     <a className={styles.verify} href="#practice" onClick={()=>video.current?.pause()}>Try a practice case <ChevronRight size={17} aria-hidden/></a>
     </div>
    </div>
    <details className={styles.text}><summary>Read the scene description</summary><p>{film.desc}</p></details>
-   <p className={styles.disclosure}>These films use fictional footage and a local test server. The case review shows features in development. Physical cameras still need field testing.</p>
+   <p className={styles.disclosure}>Fictional footage made for this pilot. The replay uses a local test server and a virtual camera. Physical devices and field conditions still need testing.</p>
   </div>
   <div className={styles.below}>
+   <PracticeCase onOpen={()=>video.current?.pause()}/>
    <div className={styles.process}>
     <div>
      <small>UPLOAD SIMULATION · {step+1} OF 4</small>

@@ -16,3 +16,23 @@ Development and live data are isolated. Keep preview credentials scoped to trust
 - 1.0.0-beta.2 adds CSV reporting and staff-only, read-only provider readiness. The analytics tool has no server import route. It accepts UTF-8 CSV only and uses display formatting without exchange rates. No commercial provider activation or database migration.
 
 The GitHub workflow is advisory unless repository rules require its checks. It verifies changes on pushes and pull requests and checks for a matching live revision after a main push. This does not supply round-the-clock uptime monitoring or automatic rollback.
+
+## Beta 45 release checklist
+
+The production baseline is 79a28da1611a, served by dpl_8m1ESfUb2ztiKs6xJMo4hCYHBWHk. The verified remote tag is `rollback/pre-beta45-79a28da`. Use the procedure above if verification fails. The separate Neon recovery branch is `rollback-beta44-79a28da`. A restore rehearsal used only synthetic records.
+
+### Included in this release
+
+- Use the saved account name on the home page and in the menu. Members can set or edit their name without changing their sign-in or public Social Hub profile.
+- Carry Marketplace, shopping and insurance references into exports and order history. Link Express simulations to private tracking with no payment requirement. Check missed delivery, new handover code, return and refund review.
+- Keep the free TrustCloud pilot available while paid resources are off. Allow five cameras, a 96 MB workspace subject to shared capacity, seven days for ordinary verified clips and up to 30 days for kept clips.
+- Include pending upload recovery, camera alerts, practice recordings, multi-clip review, protected case downloads and offline checks. Include Social Hub friend and call updates, Studio, staff tools, configuration, plan controls and billing safeguards.
+- Use all runtime changes from development revision 50355262189d with the production safeguards and release text. Include the additional local Stripe and recording fixtures. Leave test-only workflows, local points experiments, historical audit exports and token planning files on development. Keep existing production migration history.
+- Apply only the additive configuration, creative storage and studio scripts. Eleven new tables matched the rehearsed column lists. No existing rows were migrated. The care quote sandbox remains separate.
+
+### Verification and holds
+
+- Local release checks passed with 303 tests, the optimized build and a clean dependency audit. Chromium checked 71 public routes at 320, 390, 1024 and 1366 pixels. Synthetic users exercised account names, checkout callbacks, merchant and courier isolation, tracking, handover, recovery, cancellation and plan changes.
+- Synthetic camera tests covered two connection interruptions and 19 verified recordings. A separate run recovered 24 queued clips and checked encrypted case restoration. Physical camera and in-car road tests remain outstanding.
+- Keep checkout, paid generation, hosted media expansion and real dispatch off. Insurance and crypto are simulations. Local signed events exercised all three plans. Confirm the tax setup and verify Professional and Business renewals in Stripe test mode before any decision to open billing.
+- After publishing, verify the exact GitHub revision, the canonical release monitor, public menu and GitHub workflow. Record live results in the release handover.

@@ -4,7 +4,7 @@ import MediaGuide from "../../app/MediaGuide"
 import Trip from "./Trip";
 import { useRef, useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
-import { api } from "./site";
+import { AccessDenied, api, checkAccess } from "./site";
 import { spool, type Segment } from "../lib/spool";
 import { RecordingHold, verifyReceipt, retryDelay } from "../lib/receipt";
 export async function digest(buf: ArrayBuffer) {
@@ -14,9 +14,11 @@ export async function digest(buf: ArrayBuffer) {
   ).join("");
 }
 export default function Capture({
+  advanced,
   device,
   owner,
 }: {
+  advanced:boolean;
   device: string;
   owner: string;
 }) {
@@ -42,6 +44,13 @@ export default function Capture({
   function cancelRetry(){
     window.clearTimeout(timerRef.current);
     timerRef.current=undefined;
+  }
+  function pauseForAccess(error: AccessDenied) {
+    held.current = true;
+    cancelRetry();
+    stop.current(true);
+    warnUser("Recording stopped. " + error.message);
+    show("Keep pending clips. Retry uploads after access is restored.");
   }
   async function discover() {
     try {
@@ -94,6 +103,7 @@ export default function Capture({
           "x-device": key,
         },
       });
+      await checkAccess(res);
       if (!res.ok) throw Error(res.status===409?"Storage full. Export and clear unneeded clips or contact support.":"Clip upload failed");
       receipt=await api("uploads/" + x.id + "/complete", { key });
     }
@@ -113,16 +123,20 @@ export default function Capture({
       return;
     busy.current = true;
     try {
-      while (mounted.current && queue.current.length && navigator.onLine) {
+      while (mounted.current && !held.current && queue.current.length && navigator.onLine) {
         show("Uploading and verifying…");
         await upload(queue.current[0]);
         attempt.current=0;
         queue.current.shift();
         count(queue.current.length);
-        show("Cloud verified • " + new Date().toLocaleTimeString());
+        if (!held.current) show("Cloud verified • " + new Date().toLocaleTimeString());
       }
     } catch (error) {
-      if(!mounted.current)return;
+      if(!mounted.current || held.current)return;
+      if (error instanceof AccessDenied) {
+        pauseForAccess(error);
+        return;
+      }
       const message=error instanceof Error?error.message:"Upload interrupted";
       if(error instanceof RecordingHold||/storage full|pair device|sequence conflict|revoked|sign in|forbidden|upload mismatch|WebM required/i.test(message)){
         held.current=true;
@@ -146,8 +160,10 @@ export default function Capture({
     attempt.current=0;
     pair(true);
     try {
-      if (!on)
+      if (!on) {
         secret.current = (await api("devices/" + device + "/pair", {})).key;
+        warnUser("");
+      }
       held.current=false;
       await flush();
     } catch (e) {
@@ -222,6 +238,7 @@ export default function Capture({
       warnUser("");
       const { key } = await api("devices/" + device + "/pair", {});
       secret.current = key;
+      held.current = false;
       let active = true,
         scanning = false,
         latest = Date.now(),
@@ -287,8 +304,10 @@ export default function Capture({
             beat = Date.now();
             await api("devices/" + device + "/heartbeat", { key });
           }
-        } catch {
-          stop.current(true);
+        } catch (error) {
+          if (!active) return;
+          if (error instanceof AccessDenied) pauseForAccess(error);
+          else stop.current(true);
         } finally {
           scanning = false;
         }
@@ -333,6 +352,7 @@ export default function Capture({
       const { key } = await api("devices/" + device + "/pair", {});
       secret.current = key;
       await api("devices/" + device + "/heartbeat", { key });
+      held.current = false;
       if (!video.current) {
         stop.current();
         return;
@@ -378,6 +398,11 @@ export default function Capture({
       const beat = window.setInterval(() => {
         if (navigator.onLine)
           api("devices/" + device + "/heartbeat", { key }).catch((e) => {
+            if (!running) return;
+            if (e instanceof AccessDenied) {
+              pauseForAccess(e);
+              return;
+            }
             if (e.message.includes("Pair") || e.message.includes("revoked"))
               stop.current(true);
             warnUser("Check-in failed. " + e.message);
@@ -463,7 +488,7 @@ export default function Capture({
   return (
     <section className="panel">
       <h3>SecureStream</h3><MediaGuide name="record"/>
-      <Trip/>
+      <Trip advanced={advanced}/>
       <p>
         Audio off • Four-second clips • Keep this page open and the device
         awake. Only verified uploads survive camera loss. The pilot stops when

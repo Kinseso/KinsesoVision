@@ -1,0 +1,1 @@
+{"name":"kinseso-private-media","private":true,"type":"module","scripts":{"test":"node storage.test.mjs"},"dependencies":{"aws4fetch":"1.0.20"}}

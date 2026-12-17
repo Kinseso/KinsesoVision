@@ -19,20 +19,36 @@ export async function POST(req:Request){
  if(!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
  const id=event.data?.object?.id
  if(typeof id!=="string"||!/^sub_[a-zA-Z0-9]+$/.test(id))return new Response("Invalid subscription",{status:400})
+ // Serialize the canonical read as well as the write. A slow earlier
+ // delivery must never overwrite a newer payment or cancellation.
+ return await prisma.$transaction(async tx=>{
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(81233994,hashtext(${id}))`
  const sub=await stripeRequest("subscriptions/"+id)
  const customer=typeof sub.customer==="string"?sub.customer:sub.customer?.id
  const item=sub.items?.data?.[0]
- const plan=Object.entries(cfg.prices).find(([,price])=>price===item?.price?.id)?.[0]
+ if(sub.id!==id||sub.livemode!==cfg.isLive||typeof customer!=="string"||!/^cus_[a-zA-Z0-9]+$/.test(customer))return new Response("Invalid subscription",{status:400})
+ let plan=Object.entries(cfg.prices).find(([,price])=>price===item?.price?.id)?.[0]
+ if(!plan&&typeof item?.price?.id==="string"){
+  const [match]=await tx.$queryRaw<{tier:string}[]>`SELECT tier FROM "BillingCatalog" WHERE price=${item.price.id} AND live=${cfg.isLive}`
+  plan=match?.tier
+ }
  if(!plan||sub.items?.data?.length!==1)return NextResponse.json({received:true})
- const end=sub.status==="trialing"?sub.trial_end:sub.current_period_end
- await prisma.$transaction(async tx=>{
+ // Stripe moved period boundaries to subscription items in 2025-03-31.basil.
+ const end=sub.status==="trialing"?sub.trial_end:(item.current_period_end??sub.current_period_end)
+ if(["active","trialing"].includes(sub.status)&&(!Number.isSafeInteger(end)||end<=0)){
+  return new Response("Missing subscription period",{status:503})
+ }
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${customer}))`
  const account=await tx.billingAccount.findUnique({where:{stripeCustomerId:customer}})
- if(!account)return
+ if(!account)return NextResponse.json({received:true})
  const inserted=await tx.billingWebhookEvent.createMany({data:[{id:event.id}],skipDuplicates:true})
- if(!inserted.count)return
- if(account.stripeSubscriptionId&&account.stripeSubscriptionId!==id)return
+ if(!inserted.count)return NextResponse.json({received:true})
+ if(account.stripeSubscriptionId&&account.stripeSubscriptionId!==id)return NextResponse.json({received:true})
+ if(account.status==="canceled"&&sub.status!=="canceled")return NextResponse.json({received:true})
+ if(account.status==="active"&&sub.status==="trialing")return NextResponse.json({received:true})
+ await tx.$executeRaw`INSERT INTO "SubscriptionTerms"(subscription,price) VALUES(${id},${item.price.id}) ON CONFLICT(subscription) DO UPDATE SET price=excluded.price`
  await tx.billingAccount.update({where:{userId:account.userId},data:{stripeSubscriptionId:id,plan,status:sub.status,accessUntil:typeof end==="number"?new Date(end*1000):null,trialUsedAt:account.trialUsedAt??(sub.trial_start?new Date(sub.trial_start*1000):null)}})
- })
  return NextResponse.json({received:true})
+ },{timeout:10000})
  }catch{return new Response("Retry later",{status:503})}
 }

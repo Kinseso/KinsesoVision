@@ -1,12 +1,14 @@
 export type Answer={text:string,url?:string,handoff?:boolean,choices?:string[],label?:string}
 const topics:[RegExp,string,string][]=[
+ [/welcome name|greeting|(change|edit|add) (my )?(account )?name/,"On the home page, choose the pencil beside your name or Add your name. Enter a name or nickname and choose Save name. Your sign-in email stays the same.","/"],
  [/forgot|reset (my )?password|recover (my )?account/,"Enter your registered email on Reset password. Check your inbox and spam folder. Only registered accounts receive a link. Never share the link.","/access"],
  [/sign ?up|registration|create (an? |my )?account|register(?!.*device)/,"Fill in your name and email, enter a password of at least 12 characters twice, then choose Register. Open the latest email and confirm within 15 minutes.","/register"],
  [/storage|space left|how (much|many).*mb|clip limit/,"The pilot allows up to 96 MB per account and 4 MB per clip. Everyone shares 256 MB. Pending clips count towards your limit. Check the dashboard before recording.","/trust/app/dashboard"],
  [/how long.*(clip|record|save|keep)|retention|expire.*clip/,"Standard clips are accessible for seven days. Saving a verified clip extends access to at least 30 days from saving. Keep a separate copy of important footage.","/trust/app/evidence"],
  [/revis.*(price|quote)|new shopping quote|review substitutions/,"In My requests, open your shopping quote and choose Ask for a revised price. Select a reason and return it to the shopper before approval. Approve only the new total.","/logistics"],
- [/track.*(shop|courier|delivery|pickup)|delivery progress/,"Open My requests and expand Request history. The board refreshes every 20 seconds. Give the handover code only at delivery. This is a test service.","/logistics"],
- [/track.*order|order status/,"Open Orders to check your test order. For Shopping Call, use My requests under Logistics.","/orders"],
+ [/express|missed handover|parcel return/,"For paid Express orders, open Orders and select Track and manage delivery. Before collection you can cancel. After a missed handover, choose another attempt or a return. Refund reviews are simulated.","/orders"],
+ [/track.*(shop|courier|delivery|pickup|number)|delivery progress|shp quote/,"In Shopping Call, choose Track delivery. Enter a KIN tracking number or an SHP quote reference. Choose Check status to download the history, or expand Request history in My requests. Give the handover code only at delivery. This is a test service.","/logistics"],
+ [/track.*order|order status|find.*order/,"Search Orders by MKT quote reference, KIN tracking number, item or seller. For confirmed Express test orders choose Track and manage delivery. For Shopping Call, use My requests under Logistics.","/orders"],
  [/change.*(car|vehicle)|replace.*(car|vehicle)/,"Open Insurance, select car, van or fleet and choose Change vehicle. Compare a revised quote there. Your existing cover stays unchanged.","/insurance"],
  [/withdraw|cash out/,"Cash withdrawals are unavailable. Earnings and payouts use test balances only.","/trust/creators?view=earnings"],
  [/payment|billing|stripe|subscription|pay by card/,"Check Payments for card availability. Shopping Call and marketplace orders use test payments. Never enter card information into chat.","/payments"],

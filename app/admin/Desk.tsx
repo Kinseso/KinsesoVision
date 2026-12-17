@@ -1,9 +1,13 @@
 "use client"
+import {useEffectEvent} from "../../trust/app/event"
+import StudioAdmin from "./StudioAdmin"
+import Insights from "./Insights"
+import Configuration from "./Configuration"
 import Overview from "./Overview"
 import {useEffect,useRef,useState} from "react"
-type Ticket={id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
+type Ticket={priority?:boolean,id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
 type Profile={id:string,name:string,area:string,seq:number,status:string,self:boolean,updated:number|null}
-type Ops={metrics:Record<string,number>,review:Profile[],available:number,capacity:number}
+type Ops={refunds:{id:string;rev:number;quoteReference:string;total:number;state:string;self:boolean}[];metrics:Record<string,number>,review:Profile[],available:number,capacity:number}
 const state=(t:Ticket)=>t.closed?"Resolved":t.messages.at(-1)?.staff?"Replied":"Waiting"
 const panel="rounded-2xl border border-slate-700 bg-slate-900 p-5 min-w-0"
 const button="rounded-lg bg-slate-700 px-3 py-2 text-sm hover:bg-slate-600 disabled:opacity-50 cursor-pointer"
@@ -45,22 +49,24 @@ export default function Desk({admin}:{admin:boolean}){
   try{
    const result=await request("admin/operations",input)
    setOps(result.data)
-   if(input)say("Courier access updated.")
+   if(input)say("action" in input?"Simulated refund recorded. No money moved.":"Courier access updated.")
   }catch(e){setOps(undefined);say(e instanceof Error?e.message:"Refresh courier access.")}
   finally{lock(false)}
  }
- useEffect(()=>{void inbox(0)
-  const timer=setInterval(()=>{if(!document.hidden)void fetch("/api/auth/session",{cache:"no-store"}).then(r=>r.json()).then(s=>{if(!s.user?.staffVerified||(admin&&!s.user.adminVerified))location.replace("/admin")}).catch(()=>{})},30000)
-  return ()=>clearInterval(timer)
+ const refreshInbox=useEffectEvent(()=>void inbox(0))
+ useEffect(()=>{
+  const sequence=version
+  const initial=setTimeout(refreshInbox,0)
+  return ()=>{clearTimeout(initial);sequence.current++}
  },[admin])
  useEffect(()=>{
   if(busy||selected||draft||query||offset||filter!=="All")return
-  const timer=setInterval(()=>{if(!document.hidden)void inbox(0)},30000)
+  const timer=setInterval(()=>{if(!document.hidden)refreshInbox()},30000)
   return ()=>clearInterval(timer)
  },[busy,selected,draft,query,offset,filter])
  return <main className="mx-auto max-w-6xl px-4 py-8 text-slate-100 pb-32">
  <p className="text-xs uppercase tracking-widest text-teal-300">{admin?"Administrator":"Support staff"} · Kinseso Vision</p>
- {admin&&<Overview/>}
+ {admin&&<><Overview/><Insights/><StudioAdmin/><div className="mt-4"><Configuration/></div></>}
  <div id="inbox" className="scroll-mt-40 my-5 flex items-center justify-between flex-wrap gap-3"><h1 className="text-3xl font-bold">Customer support</h1><button className={button} disabled={busy} onClick={()=>inbox(offset)}>Refresh inbox</button></div>
  <p role="status" className="mb-3 text-teal-200">{busy?"Updating…":message}</p>
  <fieldset disabled={busy} className="grid gap-4 md:grid-cols-[minmax(280px,2fr)_3fr]">
@@ -69,7 +75,7 @@ export default function Desk({admin}:{admin:boolean}){
  <input className="my-3 w-full rounded-lg border border-slate-600 p-3" type="search" placeholder="Search this page" aria-label="Search requests on this page" value={query} onChange={e=>search(e.target.value)}/>
  <div className="flex gap-2 flex-wrap">{["All","Waiting","Replied","Resolved"].map(f=><button className={button+" aria-pressed:ring-2 ring-teal-300"} key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>{f}</button>)}</div>
  <div className="my-4 max-h-96 overflow-auto">{matches.map(t=><button key={t.id} aria-pressed={selected===t.id} className="w-full text-left p-3 border-b border-slate-700 aria-pressed:bg-slate-800" onClick={()=>{if(selected!==t.id&&(!draft||confirm("Discard this draft?"))){reset();select(t.id);say("")}}}>
- <span className="text-teal-200">{state(t)}</span> · #{t.id.slice(0,8)}<span className="block truncate">{t.messages.at(-1)?.text}</span></button>)}
+ <span className="text-teal-200">{t.priority?"Priority · ":""}{state(t)}</span> · #{t.id.slice(0,8)}<span className="block truncate">{t.messages.at(-1)?.text}</span></button>)}
  {!busy&&!matches.length&&<p>No matching conversations.</p>}</div>
  <div className="flex justify-between"><button className={button} disabled={!offset||!!draft} onClick={()=>inbox(offset-20)}>Previous</button><button className={button} disabled={!more||!!draft} onClick={()=>inbox(offset+20)}>Next</button></div>
  </section>
@@ -84,6 +90,14 @@ export default function Desk({admin}:{admin:boolean}){
  {ops.available<ops.capacity*.2&&<p role="alert" className="text-amber-200">Storage is below 20% free. Review capacity before recording more clips.</p>}<p className="mt-5">Shared recording storage · {(ops.available/1e6).toFixed(1)} MB free of {ops.capacity/1e6} MB</p>
  <progress aria-label="Storage used" className="w-full accent-teal-300" value={ops.capacity-ops.available} max={ops.capacity}/>
  <p className="my-4 text-sm text-slate-300">Check identity and district before approval. Approval opens the local test board. Suspension blocks new jobs and leaves current assignments in place.</p>
+ <h3 className="mt-4 font-bold">Express refund reviews · test only</h3>
+ <p>No provider refund is sent. A separate administrator can record a simulated full refund after cancellation or return.</p>
+ {!ops.refunds?.length&&<p>No pending reviews.</p>}
+ {ops.refunds?.map(r=><div key={r.id} className="flex flex-wrap items-center gap-3 my-3">
+  <span>{r.quoteReference} · {r.state} · £{(r.total/100).toFixed(2)}</span>
+  <button className={button} disabled={busy||r.self} onClick={()=>{if(confirm("Record this simulated full refund?"))void operations({action:"refundReview",id:r.id,rev:r.rev,total:r.total})}}>Record test refund</button>
+ </div>)}
+ <h3 className="mt-4 font-bold">Courier access</h3>
  {!ops.review.length&&<p>No courier profiles yet.</p>}
  {ops.review.map(p=><div key={p.id} className="flex items-center justify-between flex-wrap gap-3 py-3 border-t border-slate-700">
  <div><strong>{p.name} · {p.area}</strong> · {p.status}<small className="block break-all">{p.id} {p.updated&&" · "+new Date(p.updated).toLocaleString("en-GB")}</small></div>

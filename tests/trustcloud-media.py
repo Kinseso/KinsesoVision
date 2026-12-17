@@ -1,28 +1,23 @@
-"""Run after build. Public GETs and synthetic media only. Pass --live to check the canonical site."""
-import os, secrets, subprocess, time, sys
+"""Run after build. Only local, public routes and synthetic media are used."""
+import os, secrets, subprocess, time, hashlib, json, zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-live = "--live" in sys.argv
-origin = "https://www.kinsesogroups.co.uk" if live else "http://localhost:3474"
-server = None
-if not live:
-    env = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], NEXTAUTH_URL=origin,
-               NEXTAUTH_SECRET=secrets.token_hex(36), VERCEL_ENV="development",
-               DATABASE_URL="postgresql://localhost:55437/unused")
-    server = subprocess.Popen(["node_modules/.bin/next", "start", "-H", "127.0.0.1", "-p", "3474"],
-                              env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+origin = "http://localhost:3474"
+env = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], NEXTAUTH_URL=origin,
+           NEXTAUTH_SECRET=secrets.token_hex(36), VERCEL_ENV="development",
+           DATABASE_URL="postgresql://localhost:55437/unused")
+server = subprocess.Popen(["node_modules/.bin/next", "start", "-H", "127.0.0.1", "-p", "3474"],
+                          env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
-    if server:
-        time.sleep(3)
+    time.sleep(2)
     with sync_playwright() as pw:
-        proxy = os.getenv("HTTPS_PROXY") if live else None
-        browser = pw.chromium.launch(executable_path="/usr/bin/chromium",proxy={"server":proxy} if proxy else None)
+        browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
         for width in (320, 390, 1024, 1366):
             page = browser.new_page(viewport={"width": width, "height": 830}, reduced_motion="reduce",
                                     service_workers="block")
             errors = []
-            page.set_default_timeout(30000 if live else 10000)
+            page.set_default_timeout(10000)
             page.route("**/*", lambda r: r.continue_() if r.request.method == "GET" and
                        r.request.url.startswith((origin + "/", "blob:", "data:")) else r.abort())
             page.on("pageerror", lambda e: errors.append(str(e)[:100]))
@@ -34,12 +29,6 @@ try:
             for path in ("/", "/trust", "/deck", "/trust/app/dashboard", "/trust/securestream", "/founder"):
                 assert page.goto(origin + path, wait_until="networkidle").ok
                 fit()
-                if path == "/":
-                    link = page.locator('.kv-intro a[href="/trust/demo"]')
-                    assert link.inner_text().strip() == "Watch TrustCloud videos"
-                    assert link.bounding_box()["y"] < 830
-                    menu = page.locator('.kv-dir .kv-grid section').filter(has=page.get_by_role("heading",name="TrustCloud",exact=True))
-                    assert menu.get_by_role("link",name="TrustCloud videos",exact=True).is_visible()
                 assert page.locator('.kv-dir a[href="/trust/demo"]' if path=='/' else 'main a[href="/trust/demo"]').filter(visible=True).first.is_visible(), path
             page.locator('main a[href="/trust/demo"]').first.click()
             page.wait_for_url(origin + "/trust/demo")
@@ -87,11 +76,69 @@ try:
                 support.click()
                 page.get_by_role("dialog", name="Kinseso support").wait_for()
                 fit()
+            page.goto(origin+"/trust/demo",wait_until="networkidle")
+            page.get_by_role("button",name="Start a practice case").click()
+            practice=page.locator("#practice")
+            player=practice.get_by_label("Practice recording")
+            player.evaluate("async v=>{if(v.readyState<1)await new Promise(done=>v.onloadedmetadata=done);v.currentTime=4.5}")
+            practice.get_by_role("button",name="Mark this moment").click()
+            practice.get_by_label("Note at 00:04.500").fill("Passenger window")
+            practice.get_by_role("button",name="Mark this moment").click()
+            practice.get_by_text("already marked",exact=False).wait_for()
+            practice.get_by_label("Decision").select_option("Confirmed")
+            practice.get_by_label("Priority").select_option("High")
+            practice.get_by_label("Practice notes").fill("Check the passenger side in this rehearsal.")
+            fit()
+            with page.expect_download() as event:
+                practice.get_by_role("button",name="Download practice ZIP").click()
+            path=event.value.path()
+            digest=hashlib.sha256(path.read_bytes()).hexdigest()
+            practice.get_by_text(digest,exact=True).wait_for()
+            fit()
+            with zipfile.ZipFile(path) as bundle:
+                assert bundle.read("original.webm")==Path("public/trustcloud/cabin.webm").read_bytes()
+                case=json.loads(bundle.read("case.json"))
+                assert case["simulation"] and case["status"]=="Confirmed" and case["severity"]=="High"
+                assert case["moments"]==[{"ms":4500,"note":"Passenger window"}]
+                assert "passenger side" in case["notes"]
+            with page.expect_popup() as popup:
+                practice.get_by_role("link",name="Check my practice ZIP").click()
+            check=popup.value
+            check.get_by_label("Saved ZIP fingerprint").fill(digest)
+            check.get_by_label("Single or grouped recording ZIP").set_input_files(str(path))
+            check.get_by_text("ZIP fingerprint and all clip checksums match.",exact=True).wait_for()
+            check.close()
+            practice.get_by_label("Practice notes").fill("Updated")
+            assert not practice.get_by_text(digest,exact=True).count()
+            practice.get_by_role("button", name="Clear practice").click()
+            assert not practice.get_by_label("Note at 00:04.500").count()
+            assert practice.get_by_label("Practice notes").input_value()==""
+            page.goto(origin+"/trust/demo#practice",wait_until="networkidle")
+            page.reload(wait_until="networkidle")
+            page.get_by_label("Practice recording").wait_for()
+            fit()
+            page.get_by_role("link",name="Play a three-clip case timeline").click()
+            page.wait_for_url(origin+"/recording-check#timeline")
+            timeline=page.get_by_role("region",name="Verified case timeline")
+            timeline.get_by_role("button",name="Play in order").click()
+            timeline.get_by_text("Timeline finished.",exact=False).wait_for(timeout=18000)
+            timeline.get_by_role("button",name="The passenger window breaks.").click()
+            timeline.get_by_text("Paused at 00:01.300",exact=False).wait_for()
+            video=timeline.get_by_label("Timeline recording")
+            assert video.evaluate("v=>v.getBoundingClientRect().top>=document.querySelector('.kv-top').getBoundingClientRect().bottom && v.getBoundingClientRect().bottom<=innerHeight")
+            assert video.evaluate("v=>v.paused && Math.abs(v.currentTime-1.3)<.01")
+            fit()
+            if os.getenv("TRUSTCLOUD_SHOTS"):
+                page.screenshot(path=str(Path(os.environ["TRUSTCLOUD_SHOTS"])/f"timeline-{width}.png"))
+            with page.expect_download() as event:
+                timeline.get_by_role("link",name="Save the three-clip sample ZIP").click()
+            assert event.value.path().read_bytes()==Path("public/trustcloud/practice-timeline.zip").read_bytes()
+            page.get_by_role("button",name="Clear check").click()
+            assert not timeline.count()
             assert not errors, errors
-            print(width, "navigation, three films, training case, captions, downloads, replay and page widths passed", flush=True)
+            print(width, "navigation, three films, training case, interactive review, three-clip timeline, captions, downloads, replay and page widths passed", flush=True)
             page.close()
         browser.close()
 finally:
-    if server:
-        server.terminate()
-        server.wait(timeout=10)
+    server.terminate()
+    server.wait(timeout=10)

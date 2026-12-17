@@ -31,7 +31,15 @@ const env = {
       };
     },
     batch(items) {
-      return items.map((x) => x.run());
+      db.exec("SAVEPOINT api_batch");
+      try {
+        const results = items.map((x) => x.run());
+        db.exec("RELEASE api_batch");
+        return results;
+      } catch (error) {
+        db.exec("ROLLBACK TO api_batch; RELEASE api_batch");
+        throw error;
+      }
     },
   },
   BUCKET: {
@@ -240,7 +248,7 @@ test("API journey with real WebM bytes", async (t) => {
         (
           await call(
             "incidents/" + i.id,
-            { status: "Confirmed" },
+            { status: "Confirmed", rev: i.rev },
             "a",
             200,
             "PATCH",
@@ -250,7 +258,35 @@ test("API journey with real WebM bytes", async (t) => {
       );
       assert.equal((await call("notifications")).length, 1);
       const j = await call("incidents", { title: "Review" });
-      await call("incidents/" + j.id + "/evidence", { clip: x.id });
+      const ref = "incidents/"+j.id;
+      await call(ref+"/evidence",{clip:x.id,rev:0,notes:"change"},"a",400);
+      await call(ref+"/evidence",{clip:x.id,rev:0},"b",404);
+      await call(ref,{recording:{sha256:"fake"},rev:0},"a",400,"PATCH");
+      const other=await call("incidents",{title:"Other review"},"b");
+      await call("incidents/"+other.id+"/evidence",{rev:0,clip:x.id},"b",404);
+      const point={ms:900,note:"Motion at window"};
+      await call(ref,{rev:0,moments:[point]},"a",400,"PATCH");
+      const closed=await call(ref,{rev:0,status:"Confirmed"},"a",200,"PATCH");
+      const linked=await call(ref+"/evidence",{clip:x.id,rev:closed.rev});
+      assert.equal(linked.status,"Review");
+      assert.equal(linked.clip,x.id);
+      assert.deepEqual(linked.recording,{bytes:x.bytes,sha256:x.sha256,capture:x.capture});
+      assert.ok(linked.history.at(-1).changes.includes("clip"));
+      await call(ref+"/evidence",{rev:linked.rev,clip:crypto.randomUUID()},"a",409);
+      await call(ref,{rev:linked.rev,clip:crypto.randomUUID()},"a",409,"PATCH");
+      assert.equal((await call(ref)).clip,x.id);
+      const mark=(moments,rev=linked.rev,code=200)=>call(ref,{rev,moments},"a",code,"PATCH");
+      for(const invalid of [[{...point,ms:-1}],[{...point,note:"x".repeat(141)}],[point,point],
+        [{...point,ms:2030},point],Array.from({length:11},(_,ms)=>({ms,note:"Test"}))])
+        await mark(invalid,linked.rev,400);
+      const marked=await mark([point]);
+      assert.deepEqual(marked.moments,[point]);
+      assert.deepEqual(marked.history.at(-1).changes,["moments"]);
+      await mark([],linked.rev,409);
+      assert.equal((await mark([point],marked.rev)).rev,marked.rev);
+      assert.deepEqual((await mark([],marked.rev)).moments,[]);
+      const automatic=await call("incidents",{title:"Linked from Vault",clip:x.id});
+      assert.deepEqual(automatic.recording,linked.recording);
     },
   );
   await t.test("recipient restriction, revocation, expiry", async () => {
@@ -1025,6 +1061,8 @@ test("Invited broadcasts protect signalling and end on friendship removal",async
  await call("creators/friends",{peer,action:"send"},a)
  await call("creators/friends",{peer:x,action:"accept"},b)
  const {id}=await signal("invite",a,invite)
+ await signal("invite",b,{mode:"video",peer:x,offer:"reverse offer"},409)
+ assert.equal((await signal("list",a)).length,0)
  assert.equal((await signal("list",b))[0].id,id)
  assert.equal((await signal("list",c)).length,0)
  await signal("check",c,{id},404)
@@ -1042,6 +1080,7 @@ test("Shop validates quotes, scopes records and replays order references",async(
  for(let i=0;i<2;i++)assert.equal((await call("shop/order",payload,"buyer")).id,token)
  const own=await call("shop",undefined,"buyer")
  assert.equal(own.orders.length,1)
+ assert.match(own.orders[0].quoteReference,/^MKT(-[A-F0-9]{4}){4}$/)
  assert.deepEqual(own.saved,["express"])
  assert.deepEqual(await call("shop",undefined,"other"),{orders:[],saved:[]})
  await call("shop/cancel",{id:token},"other",404)
@@ -1143,6 +1182,9 @@ test("Local test checkout checks signature, amount, reference and reuse of saved
  await call("local/create",input,"customer8")
  const job=(await board("customer8")).jobs.find(j=>j.id===id)
  await call("local/accept",{id,invite:job.invite},"worker8")
+ const status=()=>call("local/track",{trackingNumber:job.trackingNumber},"customer8")
+ const {quoteReference}=await status()
+ assert.match(quoteReference,/^SHP(-[A-F0-9]{4}){4}-1$/)
  await call("local/approve",{id,rev:1,total:299},"customer8")
  await call("local/receipt",{id},"worker8",404)
  const notify=async amount_total=>{
@@ -1153,6 +1195,7 @@ test("Local test checkout checks signature, amount, reference and reuse of saved
  assert.equal(await notify(1),false)
  assert.equal(await notify(299),true)
  assert.equal(await notify(299),false)
+ assert.equal((await status()).quoteReference,quoteReference)
  }
  assert.equal(customers,1)
  }finally{global.fetch=before;delete env.STRIPE_KEY}
@@ -1165,19 +1208,95 @@ test("Shopping price review withdraws old approval and records revised totals",a
  const {invite}=(await board("buyer24")).jobs[0]
  await call("local/accept",{id,invite},"shopper24")
  await call("local/quote",{id,cost:1500,rev:1},"shopper24")
+ const first=(await board("buyer24")).jobs[0]
+ assert.match(first.quoteReference,/^SHP(-[A-F0-9]{4}){4}-2$/)
  const review={id,rev:2,reason:"Review substitutions"}
  await call("local/reprice",review,"shopper24",409)
  await call("local/reprice",review,"buyer24")
  await call("local/approve",{id,rev:2,total:1999},"buyer24",409)
  const job=(await board("shopper24")).jobs[0]
  assert.equal(job.total,null)
+ assert.equal(job.quoteReference,undefined)
+ assert.equal(job.history[2].quoteReference,first.quoteReference)
  assert.equal(job.reason,review.reason)
  assert.equal(job.invite,undefined)
  await call("local/quote",{id,cost:1100,rev:3},"shopper24")
  await call("local/approve",{id,rev:4,total:1599},"buyer24")
  const final=(await board("buyer24")).jobs[0]
+ assert.equal(final.trackingNumber,first.trackingNumber)
+ assert.notEqual(final.quoteReference,first.quoteReference)
+ assert.equal(final.quoteReference,final.history[4].quoteReference)
+ assert.equal(final.quoteReference,(await board("shopper24")).jobs[0].quoteReference)
  assert.deepEqual(final.history.map(x=>x.state),["Open","Accepted","Quoted","Accepted","Quoted","Approved"])
  assert.deepEqual(final.history.filter(x=>x.total).map(x=>x.total),[1999,1599])
+})
+test("Tracking is private, stays stable through handover and excludes credentials",async()=>{
+ const owner="trackOwner",driver="trackDriver",outsider="trackOther"
+ const input={...requestJob(),kind:"Pickup",limit:0,tracking:"fake"},id=input.id
+ await call("local/create",input,owner)
+ const first=(await board(owner)).jobs[0],trackingNumber=first.trackingNumber
+ assert.match(trackingNumber,/^KIN(-[A-F0-9]{4}){4}$/)
+ const track=(user,status=200)=>call("local/track",{trackingNumber:trackingNumber.toLowerCase().replaceAll("-"," ")},user,status)
+ assert.equal((await track(owner)).state,"Open")
+ await track(driver,404)
+ await call("local/track",{trackingNumber:first.invite},owner,400)
+ await call("local/register",{name:"Test",zone:"BD7"},driver)
+ await call("local/accept",{id,invite:first.invite},driver)
+ assert.equal((await track(driver)).quoteReference,(await track(owner)).quoteReference)
+ await call("local/approve",{id,total:299,rev:1},owner)
+ await call("local/collected",{id,rev:2},driver)
+ const {pin}=(await board(owner)).jobs[0]
+ const progress=await track(driver)
+ assert.deepEqual(Object.keys(progress).sort(),["history","kind","quoteReference","state","trackingNumber"])
+ assert.equal(progress.state,"On the way")
+ assert.ok(!JSON.stringify(progress).includes(first.invite)&&!JSON.stringify(progress).includes(pin))
+ await track(outsider,404)
+ await call("local/deliver",{id,rev:3,pin},driver)
+ assert.equal((await track(owner)).state,"Delivered")
+ assert.equal((await track(driver)).trackingNumber,trackingNumber)
+})
+test("Existing delivery records receive unique numbers without changing their revision",async()=>{
+ const owner="existingOwner"
+ for(let i=0;i<2;i++){
+  const input=requestJob()
+  await call("local/create",input,owner)
+  db.prepare("UPDATE local_jobs SET body=json_remove(body,'$.tracking') WHERE id=?").run(input.id)
+ }
+ const {jobs}=await board(owner)
+ assert.equal(new Set(jobs.map(job=>job.trackingNumber)).size,2)
+ assert.deepEqual((await board(owner)).jobs,jobs)
+ for(const {trackingNumber,rev} of jobs){
+  assert.equal(rev,0)
+  assert.equal((await call("local/track",{trackingNumber},owner)).trackingNumber,trackingNumber)
+ }
+})
+test("Revised prices retain their original reference after older history rolls off",async()=>{
+ const input=requestJob(),{id}=input
+ await call("local/create",input,"repeatBuyer")
+ const {invite,trackingNumber}=(await board("repeatBuyer")).jobs[0]
+ await call("local/register",{name:"Shopper",zone:"BD7"},"repeatShopper")
+ await call("local/accept",{id,invite},"repeatShopper")
+ const issued=[]
+ for(let rev=1;rev<34;rev+=2){
+  if(rev>1)await call("local/reprice",{id,rev:rev-1,reason:"Check the price"},"repeatBuyer")
+  await call("local/quote",{id,rev,cost:1000},"repeatShopper")
+  issued.push((await call("local/track",{trackingNumber},"repeatBuyer")).quoteReference)
+ }
+ assert.equal(new Set(issued).size,17)
+ const latest=(await board("repeatShopper")).jobs[0]
+ assert.equal(latest.trackingNumber,trackingNumber)
+ assert.deepEqual(latest.history.filter(h=>h.quoteReference).map(h=>h.quoteReference),issued.slice(-15))
+ const byQuote=(trackingNumber,user="repeatBuyer",status=200)=>call("local/track",{trackingNumber},user,status)
+ const result=await byQuote(issued.at(-1).toLowerCase().replaceAll("-"," "))
+ assert.deepEqual(result.matchedQuote,{reference:issued.at(-1),current:true,total:1499})
+ assert.equal(result.trackingNumber,trackingNumber)
+ const old=await byQuote(issued[2],"repeatShopper")
+ assert.deepEqual(old.matchedQuote,{reference:issued[2],current:false,total:1499})
+ assert.ok(!JSON.stringify(old).includes(invite))
+ await byQuote(issued[0],"repeatBuyer",404)
+ await byQuote(issued.at(-1),"differentBuyer",404)
+ await byQuote(issued.at(-1).replace(/-\d+$/,"-99"),"repeatBuyer",404)
+ await byQuote(issued.at(-1).replace(/-\d+$/,"-034"),"repeatBuyer",400)
 })
 test("Shopping help escalates delivery issues and filters private invitations",async()=>{
  const {answer,sensitive}=await import("../app/support/answers.ts")
@@ -1209,6 +1328,97 @@ test("Courier reviews require an administrator and current profile",async()=>{
  }finally{delete env.ADMIN_ID}
 })
 
+test("creative briefs are private, gated on save and removable after expiry",async()=>{
+ const brief={idea:"Launch",caption:"Studio notes",format:"Script"}
+ await call("creative",undefined,"",401)
+ await call("creative",brief,"one",404)
+ try{
+  env.creativeAccess=async()=>false
+  await call("creative",brief,"one",403)
+  env.creativeAccess=async()=>true
+  await call("creative",{...brief,publish:true},"one",400)
+  await call("creative",brief,"one")
+  assert.equal((await call("creative",undefined,"two")).draft,null)
+  env.creativeAccess=async()=>false
+  assert.equal((await call("creative",undefined,"one")).draft.caption,brief.caption)
+  await call("creative",brief,"one",403)
+  await call("creative",undefined,"one",200,"DELETE")
+  assert.equal((await call("creative",undefined,"one")).draft,null)
+ }finally{delete env.creativeAccess}
+})
+
+test("plan controls reject spoofed grants, retain evidence and isolate team reports",async()=>{
+ const {allowance,defaults}=await import("../app/lib/business-settings.ts")
+ const limits=tier=>allowance(defaults(),tier)
+ const owner="tier-test",other="seat-test"
+ try{
+  env.limits=limits("essential")
+  const device=(await call("devices",{label:"one"},owner)).id
+  await call("devices",{label:"two",plan:"premium"},owner,409)
+  const {key}=await call("devices/"+device+"/pair",{},owner)
+  const bytes=readFileSync("tests/test.webm")
+  const x=await call("uploads/init",{device,key,sequence:10,bytes:bytes.length,sha256:await hash(bytes),capture:Date.now()},owner)
+  await call("uploads/"+x.id+"/bytes",bytes,owner,200,"PUT",{"x-ticket":x.ticket,"x-device":key,"content-length":String(bytes.length),"content-type":"video/webm"})
+  const clip=await call("uploads/"+x.id+"/complete",{key},owner)
+  assert.ok(Math.abs(clip.until-Date.now()-7*86400000)<5000)
+  await call("company",undefined,owner,403)
+  await call("arrival-id/profile",{name:"Test"},owner,200,"PUT")
+  await call("arrival-id/consents",{recipient:"test",hours:168},owner,403)
+  env.limits=limits("professional")
+  assert.equal((await call("company",undefined,owner)).trend,undefined)
+  await call("team",{label:"unit",recipient:await hash(other)},owner,403)
+  env.limits=limits("premium")
+  env.teamSeats=async id=>id===owner?5:0
+  const {id}=await call("team",{label:"unit",recipient:await hash(other)},owner)
+  for(let n=1;n<5;n++)await call("team",{label:"unit",recipient:await hash(other+n)},owner)
+  await call("team",{label:"extra",recipient:await hash("extra")},owner,409)
+  assert.ok((await call("company",undefined,owner)).trend)
+  env.limits=limits(null)
+  assert.equal((await call("company/"+id,undefined,other)).incidents,0)
+  await call("company/"+id,undefined,"stranger",403)
+  await call("evidence/"+x.id,undefined,other,404)
+  await call("team/"+id,undefined,owner,200,"DELETE")
+  await call("company/"+id,undefined,other,403)
+  await call("devices/"+device+"/pair",{},owner,403)
+  await call("devices",{label:"upgrade"},owner,409)
+  await call("billing/checkout",{plan:"Business"},owner,410)
+  assert.equal((await call("evidence/"+x.id,undefined,owner)).until,clip.until)
+  await call("settings",{delete:true},owner)
+  await call("evidence/"+x.id,undefined,owner,200,"DELETE")
+ }finally{delete env.limits;delete env.teamSeats}
+})
+
+test("studio queue freezes approval, checks entitlement and prevents early, duplicate and cross-account dispatch",async()=>{
+ const owner="studio-publisher",other="studio-stranger"
+ await call("creators/profile",{name:"Pilot Author"},owner)
+ await call("creators/profile",{name:"Pilot Visitor"},other)
+ const input={caption:"This is my original blue clothing showcase for the new season",original:true,approved:true,due:0}
+ const path="creators/schedule"
+ try{
+  env.creativeAccess=async()=>false
+  await call(path,input,owner,403)
+  env.creativeAccess=async()=>true
+  await call(path,{...input,approved:false},owner,400)
+  const later=await call(path,{...input,due:Date.now()+60000},owner)
+  await call(path+"/"+later.id,{dispatch:true},owner,409)
+  await call(path+"/"+later.id,undefined,other,404,"DELETE")
+  await call(path+"/"+later.id,undefined,owner,200,"DELETE")
+  const entry=await call(path,input,owner)
+  const target=path+"/"+entry.id
+  assert.equal((await call(path,undefined,other)).queue.length,0)
+  await call(target,{dispatch:true},other,404)
+  env.creativeAccess=async()=>false
+  await call(target,{dispatch:true},owner,403)
+  env.creativeAccess=async()=>true
+  await call(target,{dispatch:true,caption:"modified",price:1200,ads:true},owner)
+  await call(target,{dispatch:true},owner,404)
+  const result=await call(path,undefined,owner)
+  assert.equal(result.queue.length,0)
+  assert.equal(result.stats.posts,1)
+  assert.ok((await call("creators",undefined,owner)).items.some(x=>x.caption==="AI-assisted · "+input.caption))
+ }finally{delete env.creativeAccess}
+})
+
 test("partner rehearsal isolates recipient and account and cannot claim travel approval",async()=>{
  const user="traveller",recipient="Demo seaport"
  await call("arrival-id/profile",{name:"Alias only"},user,200,"PUT")
@@ -1234,6 +1444,8 @@ test("trial quote checks ownership, rejects supplied totals and leaves the order
  const now=Date.now()
  const result=await call("shop/quote",{id:token},buyer)
  assert.equal(result.simulation,true)
+ assert.match(result.quoteReference,/^PAY(-[A-F0-9]{4}){4}$/)
+ assert.notEqual(result.quoteReference,(await call("shop/quote",{id:token},buyer)).quoteReference)
  assert.ok(result.expires>=now+120000&&result.expires<=Date.now()+120000)
  assert.deepEqual(result.rows.map(row=>[row.coin,row.cost]),[["BTC",499],["ETH",499]])
  assert.deepEqual(await call("shop",undefined,buyer),before)
@@ -1307,4 +1519,225 @@ test("administrator reviews repeat marks and mutual recognition without identiti
   assert.equal(after.clustered,before.clustered)
   assert.equal(after.mutual,before.mutual)
  }finally{delete env.ADMIN_ID}
+})
+
+test("Express reserves capacity, settles once and recovers from a failed dispatch",async()=>{
+ const previous={fetch:global.fetch,admin:env.ADMIN_ID,key:env.STRIPE_KEY}
+ const buyer="express-buyer",courier="express-courier",admin="dispatch-admin"
+ const lines=[{id:"jacket",qty:1,option:"M · 100 cm"},{id:"express",qty:1,option:"Afternoon"}]
+ const input=()=>({token:crypto.randomUUID(),lines,destination:"Demo parcel desk",total:6899})
+ const orders=async()=> (await call("shop",undefined,buyer)).orders
+ const delivery=async id=>(await board(buyer)).jobs.find(j=>j.id===id)
+ async function book(order) {
+   const id=order.token
+   await call("shop/order",order,buyer)
+   const session={id:"cs_test_"+id.replaceAll("-",""),url:"https://checkout.stripe.com/c/pay/test",client_reference_id:buyer,amount_total:order.total,currency:"gbp",livemode:false,mode:"payment",metadata:{purpose:"marketplace",order:id}}
+   global.fetch=async()=>Response.json(session)
+   await call("shop/checkout",{id},buyer)
+   return async (status=200,expired=false)=>{
+    const event={id:"evt_"+id,livemode:false,type:"checkout.session."+(expired?"expired":"completed"),data:{object:{...session,payment_status:expired?"unpaid":"paid",status:expired?"expired":"complete"}}}
+    const t=Math.floor(Date.now()/1000)
+    const h=createHmac("sha256",env.STRIPE_SECRET).update(t+"."+JSON.stringify(event)).digest("hex")
+    return call("webhooks/billing",event,"",status,"POST",{"stripe-signature":"t="+t+",v1="+h})
+   }
+ }
+ try{
+   env.STRIPE_KEY="sk_test_fake"
+   env.ADMIN_ID=admin
+   const order=input()
+   await call("shop/order",{...order,destination:"Unknown"},buyer,400)
+   await call("shop/order",{...order,lines:[...lines,{...lines[1],option:"Morning"}],total:7398},buyer,400)
+   await call("local/register",{name:"Sample courier",zone:"BD7"},courier)
+   const notify=await book(order)
+   await call("shop/order",{...order,destination:"Demo reception"},buyer,409)
+   for(let i=0;i<4;i++)await call("local/create",requestJob(),buyer)
+   const extra=input()
+   await call("shop/order",extra,buyer)
+   await call("shop/checkout",{id:extra.token},buyer,409)
+   await call("local/create",requestJob(),buyer,409)
+   db.exec("CREATE TEMP TRIGGER dispatch_error BEFORE INSERT ON local_jobs WHEN NEW.owner='express-buyer' BEGIN SELECT RAISE(ABORT,'Simulated failure');END")
+   try {await notify(503)}finally{db.exec("DROP TRIGGER dispatch_error")}
+   assert.equal((await orders()).find(o=>o.id===order.token).status,"Awaiting test payment")
+   assert.equal((await board(buyer)).jobs.length,4)
+   assert.equal((await notify()).received,true)
+   assert.equal(await notify(),false)
+   assert.equal(await notify(200,true),false)
+   const settled=(await orders()).find(o=>o.id===order.token)
+   assert.equal(settled.status,"Test paid")
+   assert.deepEqual(Object.keys(settled.delivery).sort(),["state","trackingNumber"])
+   assert.equal((await board(buyer)).jobs.length,5)
+   const id=settled.deliveryId,first=await delivery(id)
+   assert.equal(first.to,order.destination)
+   assert.equal(first.window,"Afternoon")
+   assert.equal(first.marketQuote,settled.quoteReference)
+   assert.match(first.items,/City jacket/)
+   assert.equal(first.trackingNumber,settled.delivery.trackingNumber)
+   const track={trackingNumber:first.trackingNumber}
+   const change=async (action,user,status=200,fields={})=>call("local/"+action,{id,rev:(await delivery(id)).rev,...fields},user,status)
+   await change("accept",courier,403)
+   await change("accept",courier,200,{invite:first.invite})
+   assert.equal((await delivery(id)).state,"Approved")
+   await change("approve",buyer,409,{total:499})
+   await change("release",courier)
+   await call("local/track",track,courier,404)
+   await change("accept",courier,403,{invite:first.invite})
+   await change("accept",courier,200,{invite:(await delivery(id)).invite})
+   await change("collected",courier,409,{rev:0})
+   await change("collected",courier)
+   const old=(await delivery(id)).pin
+   assert.ok(old)
+   assert.equal((await board(courier)).jobs[0].pin,undefined)
+   await change("cancel",buyer,409)
+   await change("missed",courier)
+   assert.equal((await delivery(id)).pin,undefined)
+   await change("retry",courier,409)
+   await change("retry",buyer)
+   await change("deliver",courier,409,{pin:old})
+   await change("deliver",courier,200,{pin:(await delivery(id)).pin})
+   assert.equal((await call("local/track",track,buyer)).state,"Delivered")
+   assert.equal((await orders()).find(o=>o.id===order.token).delivery.state,"Delivered")
+   assert.equal(await notify(),false)
+   for(const cancel of [true,false]){
+    const next=input(),settle=await book(next)
+    assert.equal((await settle()).received,true)
+    const jobId=(await orders()).find(o=>o.id===next.token).deliveryId
+    const act=async(action,user,fields={})=>call("local/"+action,{id:jobId,rev:(await delivery(jobId)).rev,...fields},user)
+    await act("accept",courier,{invite:(await delivery(jobId)).invite})
+    if(cancel)await act("cancel",buyer)
+    else{
+     await act("collected",courier)
+     await act("missed",courier)
+     await act("return",buyer)
+     await act("returned",courier)
+    }
+    const job=await delivery(jobId)
+    assert.equal(job.state,cancel?"Cancelled":"Returned")
+    assert.equal(job.refund,"Review requested")
+    const data={id:jobId,action:"refundReview",total:next.total,rev:job.rev}
+    await call("admin/operations",data,buyer,403)
+    for(const user of [buyer,courier]){
+      env.ADMIN_ID=user
+      await call("admin/operations",data,user,403)
+    }
+    env.ADMIN_ID=admin
+    for(const edit of [{total:1},{rev:0}])await call("admin/operations",{...data,...edit},admin,409)
+    const queued=(await call("admin/operations",undefined,admin)).refunds.find(x=>x.id===jobId)
+    assert.equal(queued.total,6899)
+    assert.equal((await call("admin/operations",data,admin)).refunds.some(x=>x.id===jobId),false)
+    await call("admin/operations",data,admin,409)
+    assert.equal((await delivery(jobId)).refund,"Simulated refund recorded")
+    assert.equal((await orders()).find(o=>o.id===next.token).delivery.refund,"Simulated refund recorded")
+   }
+   const expires=await book(input())
+   await expires(200,true)
+   assert.equal(await expires(),false)
+   await call("local/create",requestJob(),buyer)
+ }finally{
+   global.fetch=previous.fetch
+   env.ADMIN_ID=previous.admin
+   env.STRIPE_KEY=previous.key
+ }
+})
+
+test("Case decisions respect account boundaries, reject stale edits and preserve a bounded history",async()=>{
+ const user="case-review", stranger="other-review"
+ const item=await call("incidents",{title:"Parking test"},user)
+ const path="incidents/"+item.id
+ const patch=(fields,status=200,who=user)=>call(path,fields,who,status,"PATCH")
+ assert.equal(item.rev,0)
+ await call(path,undefined,stranger,404)
+ await patch({rev:0,notes:"Unrelated account"},404,stranger)
+ await patch({status:"Confirmed"},400)
+ await patch({rev:0,history:[]},400)
+ await patch({rev:0,reviewer:" "},400)
+ await patch({rev:0,clip:crypto.randomUUID()},404)
+ const first=await patch({rev:0,reviewer:"Fleet desk",severity:"High",notes:"Initial draft",status:"Confirmed"})
+ assert.equal(first.rev,1)
+ assert.equal(first.history[0].status,"Confirmed")
+ assert.equal(first.history[0].reviewer,"Fleet desk")
+ await patch({rev:0,notes:"Old draft",status:"Rejected"},409)
+ await call(path+"/evidence",{rev:0,clip:crypto.randomUUID()},user,409)
+ const [read]=await call("incidents",undefined,user)
+ assert.deepEqual(read,first)
+ assert.deepEqual(await patch({rev:1,status:"Confirmed"}),first)
+ const next=await patch({rev:1,notes:"Second review",status:"Review"})
+ assert.equal(next.rev,2)
+ assert.equal(next.history.length,2)
+ assert.ok(!JSON.stringify(next.history).includes("Initial draft"))
+ for(let rev=2;rev<33;rev++)await patch({rev,notes:"Review "+rev})
+ const current=await call(path,undefined,user)
+ assert.equal(current.history.length,30)
+ assert.equal(current.history[0].rev,4)
+ assert.equal(current.history.at(-1).rev,33)
+ assert.equal(current.rev,33)
+})
+
+test("Case timelines only link owned verified footage, reopen decisions and keep marks on their clips",async()=>{
+ const user="case-timeline", other="other-timeline"
+ function clip(capture,fields={},owner=user){
+   const id=crypto.randomUUID()
+   const value={status:"Verified",bytes:1000,until:Date.now()+1e6,sha256:"a".repeat(64),capture,...fields}
+   db.prepare("INSERT INTO records(tenant,kind,id,body,created) VALUES(?,'uploads',?,?,?)")
+    .run(owner,id,JSON.stringify(value),Date.now())
+   return id
+ }
+ const main=clip(200), early=clip(100), late=clip(300)
+ const item=await call("incidents",{title:"Vehicle",clip:main,status:"Confirmed"},user)
+ const path="incidents/"+item.id
+ const link=(rev,supporting,status=200,who=user)=>call(path+"/context",{rev,supporting},who,status)
+ const mark=(rev,moments,status=200)=>call(path,{rev,moments},user,status,"PATCH")
+ await link(0,[early],404,other)
+ for(const id of [clip(400,{},other),clip(500,{until:1}),clip(600,{status:"Pending",expires:Date.now()+10000})])
+   await link(0,[id],404)
+ for(const ids of [[main],[early,early],[clip(700,{bytes:17e6})],Array.from({length:8},(_,i)=>clip(i+1))])
+   await link(0,ids,400)
+ const saved=await link(0,[late,early])
+ assert.deepEqual(saved.context.map(c=>c.id),[early,late])
+ assert.deepEqual(Object.keys(saved.context[0]).sort(),["bytes","capture","id","sha256"])
+ assert.equal(saved.status,"Review")
+ assert.equal(saved.history[0].changes.length,2)
+ assert.deepEqual(await link(1,[early,late]),saved)
+ await link(0,[],409)
+ const first={ms:400,note:"Main"},second={ms:400,note:"Earlier",clip:early}
+ await mark(1,[{...second,clip:crypto.randomUUID()}],400)
+ await mark(1,[second,second],400)
+ assert.deepEqual((await mark(1,[first,second])).moments,[first,second])
+ await link(2,[late],409)
+ await mark(2,[first])
+ const cleared=await link(3,[])
+ assert.equal(cleared.clip,main)
+ assert.deepEqual(cleared.context,[])
+ assert.deepEqual(cleared.moments,[first])
+})
+
+test("Card-free Express simulations are private and never represent a successful Stripe payment",async()=>{
+ const buyer="demo-buyer",id=crypto.randomUUID(),total=6899
+ const lines=[{id:"jacket",qty:1,option:"M · 100 cm"},{id:"express",qty:1,option:"Afternoon"}]
+ const simulate=(user=buyer,status=200,amount=total)=>call("shop/simulate-delivery",{id,total:amount},user,status)
+ await call("shop/order",{token:id,lines,total},buyer)
+ await simulate("unrelated",404)
+ await simulate(buyer,409,1)
+ const key=env.STRIPE_KEY
+ try{
+  env.STRIPE_KEY="sk_test_demo"
+  await simulate(buyer,409)
+ }finally{env.STRIPE_KEY=key}
+ assert.equal((await board(buyer)).jobs.length,0)
+ await simulate()
+ await simulate()
+ const jobs=(await board(buyer)).jobs
+ assert.equal(jobs.length,1)
+ const [order]=(await call("shop",undefined,buyer)).orders
+ assert.equal(order.status,"Delivery simulated")
+ assert.equal(order.session,undefined)
+ assert.equal(order.event,undefined)
+ assert.equal(order.delivery.trackingNumber,jobs[0].trackingNumber)
+ assert.equal(jobs[0].paid,"Simulated")
+ await call("shop/cancel",{id},buyer,409)
+ await call("local/track",{trackingNumber:order.delivery.trackingNumber},"unrelated",404)
+ await call("local/cancel",{id:jobs[0].id,rev:jobs[0].rev},buyer)
+ assert.equal((await board(buyer)).jobs[0].refund,"Review requested")
+ const plain=crypto.randomUUID()
+ await call("shop/order",{token:plain,lines:lines.slice(0,1),total:6400},buyer)
+ await call("shop/simulate-delivery",{id:plain,total:6400},buyer,409)
 })

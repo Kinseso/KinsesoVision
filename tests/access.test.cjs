@@ -10,7 +10,7 @@ test("Account links require configured origin, verified mailbox and single-use t
   user:{findFirst:()=>user,create:({data})=>user=data,updateMany:({data})=>{Object.assign(user,data);return {count:1}}}
  }
  const env={},api={},origin="https://preview.example"
- new Function("exports","require","process","fetch",code)(api,k=>k==="next/server"?{after:f=>task=f}:k==="@/app/lib/accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})
+ new Function("exports","require","process","fetch",code)(api,k=>k==="@/app/lib/accountName"?require("../app/lib/accountName.ts"):k==="next/server"?{after:f=>task=f}:k==="@/app/lib/accountLimits"?{allowAttempt:async()=>true}:k==="@/lib/prisma"?{prisma:db}:require(k),{env},async(_,r)=>{mail=JSON.parse(r.body).text;return {ok:true}})
  const send=(data,from=origin)=>api.POST(new Request(origin+"/api/auth/access",{method:"POST",headers:{origin:from},body:JSON.stringify(data)}))
  assert.equal((await send({mode:"reset"})).status,503)
  Object.assign(env,{RESEND_API_KEY:"mock",MAIL_FROM:"test",ACCOUNT_ORIGIN:origin})
@@ -164,7 +164,7 @@ test("Support refuses stale resolutions and staff replies from customer sessions
  const prior={id:"ticket",messages:[{staff:false,time:20,text:"please help"}]}
  let writes=0
  const tx={$executeRaw:async sql=>{if(sql[0].includes("UPDATE"))writes++},$queryRaw:async()=>[prior]}
- const mocks={"next-auth":{getServerSession:async()=>({user:{id,staffVerified:true}})},"@/app/lib/auth":{authOptions:{secret}},"@/lib/prisma":{prisma:{$transaction:f=>f(tx)}},"@/app/support/answers":{sensitive:()=>false}}
+ const mocks={"next-auth":{getServerSession:async()=>({user:{id,staffVerified:true}})},"@/app/lib/auth":{authOptions:{secret}},"@/lib/prisma":{prisma:{$transaction:f=>f(tx)}},"@/app/lib/config-store":{},"@/app/lib/business-settings":require("../app/lib/business-settings.ts"),"@/app/lib/entitlements":require("../app/lib/entitlements.ts"),"@/app/support/answers":{sensitive:()=>false}}
  new Function("exports","require","process",code)(api,k=>mocks[k]||require(k),{env})
  const reply=lastTime=>api.POST({method:"POST",url:"https://example.org/api/v1/support",headers:new Headers({origin:"https://example.org","content-type":"application/json"}),cookies:new Map(),nextUrl:new URL("https://example.org"),json:async()=>({text:"We can help",nonce:crypto.randomUUID(),id:"ticket",close:true,lastTime})})
  assert.equal((await reply(10)).status,409)
@@ -250,10 +250,34 @@ test("Suspension and changed access revision invalidate member sessions",async()
 test("Account control denies support-only staff and protects the administrator from self suspension",async()=>{
  const code=ts.transpileModule(fs.readFileSync("app/api/v1/control/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const api={},user={id:"owner",adminVerified:false}
- const mocks={"@/app/lib/accountLimits":{allowAttempt:async()=>true},"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{}}
+ const mocks={"@/app/lib/accountLimits":{allowAttempt:async()=>true},"next-auth":{getServerSession:async()=>({user})},"@/app/lib/auth":{reference:id=>id,invite:()=>null},"@/app/lib/roles":{ensureRoles:async()=>{}},"@/lib/prisma":{prisma:{user:{findMany:async()=>[user]}}},"@/app/payments/receipts":{},"@/app/lib/subscription-summary":require("../app/lib/subscription-summary.ts")}
  new Function("exports","require",code)(api,k=>mocks[k]||require(k))
  const post=()=>api.POST(new Request("https://example.org/api/v1/control",{method:"POST",headers:{origin:"https://example.org","content-type":"application/json"},body:JSON.stringify({email:"test@example.org",ref:"owner",action:"suspend"})}))
  assert.equal((await post()).status,403)
  user.adminVerified=true;user.chiefVerified=true
  assert.equal((await post()).status,403)
+})
+test("Name changes require the current owner and only update that account's name",async()=>{
+ const code=ts.transpileModule(fs.readFileSync("app/api/v1/account-name/route.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText
+ const origin="https://preview.example",api={},writes=[]
+ let session=null,allowed=true
+ const modules={
+  "next-auth":{getServerSession:async()=>session},"@/app/lib/auth":{},
+  "@/app/lib/accountName":require("../app/lib/accountName.ts"),
+  "@/app/lib/accountLimits":{allowAttempt:async()=>allowed},
+  "@/lib/prisma":{prisma:{user:{updateMany:async data=>{writes.push(data);return {count:1}}}}}
+ }
+ new Function("exports","require",code)(api,key=>modules[key])
+ const send=async(name,owner="mine",from=origin)=> (await api.POST(new Request(origin+"/api/v1/account-name",{method:"POST",headers:{origin:from,"content-type":"application/json"},body:JSON.stringify({name,owner,id:"other",password:"change",email:"other@example.test"})}))).status
+ assert.equal(await send("Ava"),401)
+ session={user:{id:"mine"}}
+ assert.equal(await send("Ava","mine","https://other.example"),403)
+ assert.equal(await send("Ava","other"),409)
+ for(const value of [""," ","\u202eSam","member@example.test","＠","A".repeat(101),null,{}])assert.equal(await send(value),400)
+ allowed=false
+ assert.equal(await send("Ava"),429)
+ assert.equal(writes.length,0)
+ allowed=true
+ assert.equal(await send("  Zoë    Park "),200)
+ assert.deepEqual(writes,[{where:{id:"mine",password:{not:null}},data:{name:"Zoë Park"}}])
 })

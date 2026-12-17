@@ -1,5 +1,6 @@
 "use client";
 import { SessionProvider, useSession, signOut } from "next-auth/react";
+import {accountName} from "./lib/accountName"
 import {useState} from "react";
 
 type Account={id:string; staffVerified?:boolean; adminVerified?:boolean; chiefVerified?:boolean; enrolledMember?:boolean; canAdmin?:boolean}
@@ -71,7 +72,7 @@ export default function AccountMenu() {
   </div>;
   const user=data.user as Account
   return <details onToggle={e=>setOpen(e.currentTarget.open)} className="relative shrink-0">
-    <summary className="cursor-pointer max-w-36 truncate rounded-lg bg-blue-700 px-3 py-2">{data.user?.name || "My account"} ▾</summary>
+    <summary className="cursor-pointer max-w-36 truncate rounded-lg bg-blue-700 px-3 py-2"><bdi>{accountName(data.user?.name) || "My account"}</bdi> ▾</summary>
     <div className="absolute max-h-[70dvh] overflow-y-auto z-50 top-full right-0 mt-2 grid gap-4 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-zinc-900 text-white p-5 shadow-lg">
       {(user?.enrolledMember||user?.staffVerified)&&<SwitchRole key={user.id+mode(user)+open} user={user} open={open}/>}
       <a href="/trust/app/dashboard">Dashboard</a>

@@ -1,5 +1,6 @@
 """Synthetic recording ZIP checks. No recordings sent to the server."""
 import os, secrets, subprocess, sys, time
+from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
@@ -56,7 +57,7 @@ try:
             assert save.is_disabled()
             expected.fill(digest.upper())
             page.get_by_text("ZIP fingerprint and all clip checksums match.",exact=True).wait_for()
-            page.locator("main summary").click()
+            page.get_by_text("Capture times and clip checksums",exact=True).click()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             with page.expect_download() as downloaded:
                 save.click()
@@ -68,6 +69,61 @@ try:
             assert save.count()==0
             page.get_by_text("Clear check",exact=True).click()
             assert expected.input_value()==""
+        if not live:
+            sample=Path("public/trustcloud/practice-timeline.zip").read_bytes()
+            digest=hashlib.sha256(sample).hexdigest()
+            expected.fill(digest)
+            picker.set_input_files(dict(name="original.zip",mimeType="application/zip",buffer=sample))
+            page.get_by_text("Create an encrypted copy",exact=True).click()
+            key=page.get_by_label("New file passphrase")
+            confirm=page.get_by_label("Repeat file passphrase")
+            phrase=secrets.token_urlsafe(24)
+            download=page.get_by_role("button",name="Download encrypted backup")
+            key.fill("short")
+            download.click()
+            page.get_by_text("Use 12 to 256 characters.",exact=False).wait_for()
+            key.fill(phrase)
+            confirm.fill(phrase+"X")
+            download.click()
+            page.get_by_text("The passphrases do not match.",exact=False).wait_for()
+            confirm.fill(phrase)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            with page.expect_download() as event:
+                download.click()
+            assert key.input_value()==confirm.input_value()==""
+            payload=event.value.path().read_bytes()
+            assert payload[:4]==b"KTC1" and phrase.encode() not in payload
+            page.get_by_text("Clear check",exact=True).click()
+            def choose(content):
+                picker.set_input_files(dict(name="practice.ktc",mimeType="application/octet-stream",buffer=content))
+            def unlock(text):
+                page.get_by_label("File passphrase",exact=True).fill(text)
+                page.get_by_role("button",name="Unlock and check").click()
+            choose(payload)
+            unlock(phrase+"x")
+            page.get_by_text("Unable to unlock",exact=False).wait_for()
+            assert not page.get_by_label("Timeline recording").count()
+            assert not save.count()
+            choose(payload[:-1]+bytes([payload[-1]^1]))
+            unlock(phrase)
+            page.get_by_text("Unable to unlock",exact=False).wait_for()
+            assert not save.count()
+            choose(payload)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            unlock(phrase)
+            page.get_by_text("Decrypted on this device",exact=True).wait_for()
+            assert not page.get_by_label("Timeline recording").count()
+            expected.fill("a"*64)
+            assert not page.get_by_text("Restore the original ZIP",exact=True).count()
+            expected.fill(digest)
+            page.get_by_role("button",name="Lock case").click()
+            page.get_by_label("File passphrase",exact=True).wait_for()
+            assert not page.get_by_label("Timeline recording").count()
+            assert page.get_by_label("File passphrase",exact=True).input_value()==""
+            assert page.evaluate("key=>![localStorage,sessionStorage].some(s=>JSON.stringify(s).includes(key))",phrase)
+            page.get_by_text("Clear check",exact=True).click()
+            assert not page.get_by_label("File passphrase",exact=True).count()
+            print(width,"offline encryption, wrong key, modified tag, fingerprint, playback gate and relock passed")
         assert not errors,errors
         print(width,"offline ZIPs, fingerprint comparison, check report, damaged ZIP and reset passed")
         page.close()

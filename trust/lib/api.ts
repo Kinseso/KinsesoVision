@@ -1,7 +1,10 @@
+import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
 import {playback} from "./playback.ts"
-import {localJobs} from "./local.ts"
+import type {allowance} from "../../app/lib/business-settings.ts"
+import {localJobs,ensureJobs,checkCapacity,prepaidJob,withDeliveries,refundQueue} from "./local.ts"
+import {reference} from "./references.ts"
 import {compareFees} from "../../app/lib/crypto-demo.ts"
-import {calculate,catalog} from "./catalog.ts"
+import {calculate,catalog,expressPlan} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
@@ -9,6 +12,13 @@ export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=4_000_000
 type Env = {
+  limits?:ReturnType<typeof allowance>;
+  pilot?:boolean;
+  maintenance?:boolean;
+  alerts?:boolean;
+  storageAlert?:number;
+  teamSeats?:(owner:string)=>Promise<number>;
+  creativeAccess?:()=>Promise<boolean>;
   availableBytes?:()=>Promise<number>;
   DB: D1Database;
   BUCKET: R2Bucket;
@@ -79,7 +89,7 @@ export async function handle(r: Request, e: Env) {
         Number(url.searchParams.get("before") || now + 1000),
       ).all<Row>()
     ).results.map(
-      (x) => ({ ...JSON.parse(x.body), id: x.id, created: x.created }) as Row,
+      (x) => ({ ...JSON.parse(x.body), id: x.id, created: x.created, ...(kind === "incidents" ? {rev:x.revision} : {}) }) as Row,
     );
   const insert = (kind: string, i: string, b: Row) =>
     q(
@@ -172,7 +182,18 @@ export async function handle(r: Request, e: Env) {
         if(order.session!==o.id || order.total!==o.amount_total || o.currency!=="gbp" || order.status!=="Awaiting test payment")return json(false)
         const expired=event.type==="checkout.session.expired" && o.status==="expired" && o.payment_status==="unpaid"
         if(!expired && !(event.type==="checkout.session.completed" && o.status==="complete" && o.payment_status==="paid"))return json(false)
-        await edit("shop_orders",order,{status:expired?"Expired":"Test paid",checkout:null,event:str.parse(event.id)})
+        const update={status:expired?"Expired":"Test paid",checkout:null,event:str.parse(event.id)}
+        if(!expired&&order.express){
+          await ensureJobs(q)
+          const deliveryId=uid()
+          const [paid]=await e.DB.batch([
+            q("UPDATE records SET body=?,revision=revision+1 WHERE tenant=? AND kind='shop_orders' AND id=? AND revision=?",
+              JSON.stringify({...order,...update,deliveryId}),t,order.id,order.rev),
+            prepaidJob(q,t,order,deliveryId,now),
+            audit("shop_orders.express",order.id)
+          ])
+          if(!paid.meta.changes)return json(false)
+        }else await edit("shop_orders",order,update)
         return json({received:true})
       }
       if (
@@ -223,14 +244,32 @@ export async function handle(r: Request, e: Env) {
       JSON.stringify(data).length > 12000
     )
       fail(400, "Invalid request");
+    if(e.maintenance&&!get&&!del&&!["account","settings","evidence","watch","maintenance","shares"].includes(k)
+      &&!(k==="devices"&&["stop","revoke","interruption"].includes(a)))fail(503,"Maintenance in progress. Please retry later.")
+    if(k==="creative"){
+      if(id || !e.creativeAccess)fail(404,"Creative pilot unavailable")
+      if(get)return json({draft:await read("creative_drafts","brief"),canSave:await e.creativeAccess!()})
+      if(del){
+        await q("DELETE FROM records WHERE tenant=? AND kind='creative_drafts' AND id='brief'",t).run()
+        return json({deleted:true})
+      }
+      if(!post)fail(405,"Unsupported method")
+      if(!await e.creativeAccess!())fail(403,"An active subscription or trial is required to save a creative brief.")
+      const brief=z.object({
+        idea:z.string().trim().min(1).max(90),
+        caption:z.string().trim().max(500),
+        format:z.enum(["Image","Video","Script"])
+      }).strict().parse(data)
+      return json(await put("creative_drafts","brief",brief))
+    }
     if(k==="local"){
       if(get&&!id)return json(await localJobs(q,e,t,"list",{},url.origin))
-      if(post&&["register","create","accept","quote","reprice","approve","resume","cancel","collected","deliver"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
+      if(post&&["register","create","accept","quote","reprice","approve","resume","cancel","collected","deliver","track","missed","retry","return","returned","release"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
       fail(404,"Unknown local action")
     }
     if(k==="shop"){
       if(get && id==="options")return json({stripe:!!e.STRIPE_KEY?.startsWith("sk_test_")&&!!e.STRIPE_SECRET})
-      if(get && !id)return json({orders:await list("shop_orders"),saved:(await read("shop_saved","me"))?.items||[]})
+      if(get && !id)return json({orders:await withDeliveries(q,t,await list("shop_orders")),saved:(await read("shop_saved","me"))?.items||[]})
       if(post && id==="save"){
         const items=z.array(z.string().refine(v=>catalog.some(p=>p.id===v))).max(catalog.length).parse(data.items)
         return json(await put("shop_saved","me",{items:[...new Set(items)]}))
@@ -241,12 +280,15 @@ export async function handle(r: Request, e: Env) {
         let order
         try{order=calculate(lines)}catch{return json("Invalid basket",400)}
         if(order.total!==data.total)fail(409,"Review updated total")
+        const destination=z.string().max(60).optional().parse(data.destination)
+        let express
+        try{express=expressPlan(order.items,destination)}catch(e){return json((e as Error).message,400)}
         const existing=await read("shop_orders",token)
         if(existing){
-          if(JSON.stringify(existing.items)!==JSON.stringify(order.items))fail(409,"Use a new order reference")
+          if(JSON.stringify(existing.items)!==JSON.stringify(order.items)||existing.express&&existing.express.to!==express?.to)fail(409,"Use a new order reference")
           return json(existing)
         }
-        return json(await add("shop_orders",{...order,status:"Submitted",currency:"GBP",simulation:true},token))
+        return json(await add("shop_orders",{...order,express,quoteReference:reference("MKT",token),status:"Submitted",currency:"GBP",simulation:true},token))
       }
       if(post && id==="quote"){
         const input=z.object({id:uuid}).strict().parse(data)
@@ -256,13 +298,34 @@ export async function handle(r: Request, e: Env) {
         let current
         try{current=calculate(order.items)}catch{return json("Review catalogue changes",409)}
         if(current.total!==order.total)fail(409,"Review updated total")
-        return json({simulation:true,expires:now+120000,rows:compareFees(current.total,0,0)})
+        return json({simulation:true,quoteReference:reference("PAY"),expires:now+120000,rows:compareFees(current.total,0,0)})
+      }
+      if(post && id==="simulate-delivery"){
+        // This route never produces a payment receipt or changes a provider session.
+        if(e.STRIPE_KEY?.startsWith("sk_test_")&&e.STRIPE_SECRET)fail(409,"Use the configured test checkout")
+        const input=z.object({id:uuid,total:z.number().int().positive()}).strict().parse(data)
+        const order=await need("shop_orders",input.id)
+        if(order.status==="Delivery simulated"&&order.deliveryId&&order.total===input.total)return json(true)
+        if(order.status!=="Submitted"||order.session||!order.express||order.simulation!==true||
+           order.currency!=="GBP"||order.total!==input.total||calculate(order.items).total!==order.total)
+          fail(409,"Refresh and check your Express test order")
+        await checkCapacity(q,t)
+        const deliveryId=uid()
+        const [saved]=await e.DB.batch([
+          q("UPDATE records SET body=?,revision=revision+1 WHERE tenant=? AND kind='shop_orders' AND id=? AND revision=?",
+            JSON.stringify({...order,deliveryId,status:"Delivery simulated"}),t,order.id,order.rev),
+          prepaidJob(q,t,order,deliveryId,now,true),
+          audit("shop_orders.simulate-delivery",order.id)
+        ])
+        if(!saved.meta.changes)fail(409,"Refresh and check delivery status")
+        return json(true)
       }
       if(post && id==="checkout"){
         if(!e.STRIPE_KEY?.startsWith("sk_test_")||!e.STRIPE_SECRET)fail(409,"Stripe test setup required")
         const order=await need("shop_orders",uuid.parse(data.id))
         if(order.status==="Awaiting test payment")return json({url:order.checkout})
         if(order.status!=="Submitted"||!order.simulation||calculate(order.items).total!==order.total)fail(409,"Order unavailable")
+        if(order.express)await checkCapacity(q,t)
         const back=url.origin+"/orders"
         const body=new URLSearchParams({
           mode:"payment","payment_method_types[0]":"card",client_reference_id:t,
@@ -418,6 +481,7 @@ export async function handle(r: Request, e: Env) {
           const mode=z.enum(["audio","video","broadcast"]).parse(data.mode)
           if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Choose a current friend")
           if(await q("SELECT id FROM calls WHERE host=? AND guest=?",me,peer).first())fail(409,"Invitation already open")
+          if(await q("SELECT id FROM calls WHERE host=? AND guest=?",peer,me).first())fail(409,"Incoming call pending")
           if(mode==="broadcast"){
             const count=await q("SELECT count(*) AS n FROM calls WHERE host=? AND mode='broadcast'",me).first<Row>()
             if(Number(count?.n)>=3)fail(409,"This private broadcast is full")
@@ -436,7 +500,8 @@ export async function handle(r: Request, e: Env) {
         const [lo,hi]=[c.host,c.guest].sort()
         if(!await q("SELECT lo FROM friendships WHERE lo=? AND hi=? AND accepted=1",lo,hi).first())fail(403,"Friendship ended")
         if(data.action==="answer" && me===c.guest && !c.answer){
-          await q("UPDATE calls SET answer=?,expires=? WHERE id=?",z.string().min(1).max(9500).parse(data.answer),now+1800000,key).run()
+          const updated=await q("UPDATE calls SET answer=?,expires=? WHERE id=? AND answer IS NULL AND expires>?",z.string().min(1).max(9500).parse(data.answer),now+1800000,key,now).run()
+          if(!updated.meta.changes)fail(409,"Invitation no longer available")
           return json(true)
         }
         const seat=c.mode==="broadcast"?await q("SELECT state FROM live_seats WHERE call_id=?",key).first<Row>():null
@@ -676,7 +741,34 @@ export async function handle(r: Request, e: Env) {
           },
         });
       }
-      if (post && id === "posts" && !a) {
+      let dispatch:string|undefined
+      if(id==="schedule"){
+        if(get){
+          const queue=(await list("studio_queue")).sort((x,y)=>x.due-y.due)
+          const stats=await q("SELECT count(DISTINCT p.id) posts,count(r.post) likes FROM posts p LEFT JOIN reactions r ON r.post=p.id AND r.kind='like' WHERE p.creator=?",me).first()
+          return json({profile:true,queue,stats})
+        }
+        if(del&&a){
+          const result=await q("DELETE FROM records WHERE tenant=? AND kind='studio_queue' AND id=?",t,uuid.parse(a)).run()
+          if(!result.meta.changes)fail(404,"Post already handled or unavailable")
+          return json({canceled:true})
+        }
+        if(!post||!e.creativeAccess||!await e.creativeAccess())fail(403,"Active creative subscription required")
+        if(!a){
+          const entry=z.object({original:z.literal(true),approved:z.literal(true),caption:text(470),due:z.number().int().nonnegative()}).strict().parse(data)
+          if(entry.due&&(entry.due<=now||entry.due>now+14*86400000))fail(400,"Choose a time within two weeks")
+          const [count]=(await q("SELECT count(*) n FROM records WHERE tenant=? AND kind='studio_queue'",t).all<Row>()).results
+          if(count.n>=10)fail(409,"Remove a scheduled post first")
+          return json(await add("studio_queue",{caption:"AI-assisted · "+entry.caption,due:entry.due||now,creator:me}))
+        }
+        if(data.dispatch!==true)fail(400,"Dispatch confirmation missing")
+        dispatch=uuid.parse(a)
+        const entry=await need("studio_queue",dispatch)
+        if(entry.creator!==me||entry.due>now||entry.due+300000<now)fail(409,"Posting time or profile changed. Cancel expired posts.")
+        // Never allow the dispatch request to change the approved text or monetise it.
+        Object.assign(data,{caption:entry.caption,topic:"Creative Pilot",link:"",price:0,original:true,ads:false})
+      }
+      if (post && ((id === "posts" && !a)||dispatch)) {
         const pid = uid();
         const price = data.price ? pennies.parse(data.price) : 0;
         const premium = price ? text(6000).parse(data.premium) : "";
@@ -733,6 +825,7 @@ export async function handle(r: Request, e: Env) {
             ),
             q("INSERT INTO offers VALUES(?,?,?,?)", pid, price, premium, ads),
             q("INSERT INTO credits VALUES(?,?,?)", pid, actor!.name, receipt),
+            ...(dispatch?[q("DELETE FROM records WHERE tenant=? AND kind='studio_queue' AND id=?",t,dispatch),audit("studio.publish",pid)]:[]),
             ...digests.map((d) =>
               q("INSERT INTO fingerprints VALUES(?,?)", d, pid),
             ),
@@ -1032,13 +1125,16 @@ export async function handle(r: Request, e: Env) {
         return json({...counts,asOf:now})
       }
       if(id==="operations"&&(get||post)){
-        const review=await localJobs(q,e,t,"review",post?data:{},url.origin)
+        const refund=post&&data.action==="refundReview"
+        const review=await localJobs(q,e,t,"review",post&&!refund?data:{},url.origin)
+        if(refund)await localJobs(q,e,t,"refundReview",data,url.origin)
+        const refunds=await refundQueue(q,t)
         const counts=(await q("SELECT kind,count(*) AS total FROM records WHERE kind IN ('devices','uploads','enquiries','audit','billing_events','shop_orders','incidents') GROUP BY kind").all<Row>()).results
         const total=(kind:string)=>Number(counts.find(r=>r.kind===kind)?.total||0)
         const community=await q("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('creators','posts')").first<number>("n")
         const social=community===2?await q("SELECT (SELECT count(*) FROM creators) AS Creators,(SELECT count(*) FROM posts) AS Posts").first<Row>():{}
         const metrics={...social,"Marketplace orders":total("shop_orders"),"Local requests":await q("SELECT count(*) AS n FROM local_jobs").first<number>("n"),Incidents:total("incidents"),Devices:total("devices"),"Clip records":total("uploads"),Enquiries:total("enquiries"),"Audit events":total("audit"),"Test billing events":total("billing_events"),"Courier profiles":Array.isArray(review)?review.length:0}
-        return json({review,metrics,capacity:sharedBytes,available:await e.availableBytes?.()})
+        return json({review,refunds,metrics,capacity:sharedBytes,available:await e.availableBytes?.()})
       }
       return json(
         (
@@ -1069,7 +1165,7 @@ export async function handle(r: Request, e: Env) {
         insert("notifications", d.episode, alert),
         q(
           "UPDATE records SET body=json_set(body,'$.until',max(json_extract(body,'$.until'),?),'$.saved',1) WHERE tenant=? AND kind='uploads' AND id=? AND json_extract(body,'$.until')>?",
-          now + 30 * 86400000,
+          now + (e.limits?.days??30) * 86400000,
           t,
           latest || "",
           now,
@@ -1119,11 +1215,55 @@ export async function handle(r: Request, e: Env) {
       "SELECT coalesce(sum(json_extract(body,'$.bytes')),0) AS total FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')!='Deleted'",
       t,
     ).first<number>("total"))
+    const quota=e.limits
+    const capacity=quota?.storageBytes??workspaceBytes
+    const cameraCount=async()=>Number(await q(
+      "SELECT count(*) AS total FROM records WHERE tenant=? AND kind='devices' AND coalesce(json_extract(body,'$.revoked'),0)=0",t
+    ).first<number>("total"))
+    async function checkCamera(device:string){
+      if(!quota)return
+      const allowed=await q("SELECT id FROM records WHERE tenant=? AND kind='devices' AND coalesce(json_extract(body,'$.revoked'),0)=0 ORDER BY created,id LIMIT ?",t,quota.cameras).all<Row>()
+      if(!allowed.results.some(x=>x.id===device))fail(403,"Camera allowance exceeded. Review your plan or revoke unused cameras.")
+    }
+    // Team seats share aggregate reports only. Never switch the authenticated tenant.
+    if(k==="team"){
+      if(get&&!id){
+        const grants=(await q("SELECT id,body FROM records WHERE kind='team' AND json_extract(body,'$.recipient')=?",await hash(t)).all<Row>()).results
+        return json({seats:await list("team"),reports:grants.map(g=>({id:g.id,label:JSON.parse(g.body).label}))})
+      }
+      if(post&&!id){
+        if(!quota?.team)fail(403,"Business required")
+        const recipient=z.string().regex(/^[a-f0-9]{64}$/).parse(data.recipient)
+        if(recipient===await hash(t))fail(400,"Choose another account")
+        const seats=await list("team")
+        if(seats.length>=quota!.team||seats.some(x=>x.recipient===recipient))fail(409,"Seat unavailable")
+        return json(await add("team",{recipient,label:str.parse(data.label)}))
+      }
+      if(del&&id){
+        await q("DELETE FROM records WHERE kind='team' AND id=? AND (tenant=? OR json_extract(body,'$.recipient')=?)",id,t,await hash(t)).run()
+        return json({removed:true})
+      }
+      fail(404,"Unknown team action")
+    }
+    if (k === "company" && get){
+      if(id){
+        const owner=await q("SELECT tenant FROM records WHERE kind='team' AND id=? AND json_extract(body,'$.recipient')=?",id,await hash(t)).first<string>("tenant")
+        if(!owner||!e.teamSeats) return json("Access unavailable",403)
+        const n=await e.teamSeats(owner)
+        const seats=(await q("SELECT id FROM records WHERE kind='team' AND tenant=? ORDER BY created,id LIMIT ?",owner,n).all<Row>()).results
+        if(!seats.some(s=>s.id===id))fail(403,"Seat unavailable")
+        return json(await q("SELECT count(*) AS incidents,sum(CASE WHEN json_extract(body,'$.status')='Confirmed' THEN 1 ELSE 0 END) AS confirmed FROM records WHERE tenant=? AND kind='incidents'",owner).first())
+      }
+      if(!quota||quota.analytics==="none")fail(403,"Company analytics requires Professional or Business.")
+      const result=await q("SELECT count(*) AS incidents,sum(CASE WHEN json_extract(body,'$.status')='Confirmed' THEN 1 ELSE 0 END) AS confirmed FROM records WHERE tenant=? AND kind='incidents'",t).first()
+      const trend=quota?.analytics==="advanced"?(await q("SELECT date(created/1000,'unixepoch') AS day,count(*) AS clips,sum(json_extract(body,'$.bytes')) AS bytes FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND created>=? GROUP BY day ORDER BY day DESC",t,now-30*86400000).all()).results:undefined
+      return json({cameras:await cameraCount(),bytes:await reserved(),result,trend})
+    }
     if (k === "account" && get){
       const usage=await reserved()
       const available=e.availableBytes?await e.availableBytes():sharedBytes
       return json({
-        usage,workspaceBytes,sharedBytes,clipBytes,
+        usage,workspaceBytes:capacity,sharedBytes,clipBytes,storageAlert:e.storageAlert,limits:quota,cameras:await cameraCount(),
         sharedLow:available<clipBytes*2,
         sharedFull:available<clipBytes,
         registered: !!(await read("profiles", "me")),
@@ -1132,6 +1272,7 @@ export async function handle(r: Request, e: Env) {
     }
     if (k === "account" && post)
       return json(await put("profiles", "me", { accepted: true }));
+    if(k==="settings"&&post&&data.alerts===true&&!data.delete&&e.alerts===false)fail(403,"Alerts are disabled")
     if (k === "settings" && post)
       return json(
         data.delete
@@ -1145,8 +1286,8 @@ export async function handle(r: Request, e: Env) {
     if (k === "devices") {
       if (get) return json((await list(k)).map(({ secret, ...x }) => x));
       if (post && !id) {
-        if ((await list(k)).filter((x) => !x.revoked).length >= 5)
-          fail(409, "Pilot device limit reached");
+        if (await cameraCount() >= (quota?.cameras??5))
+          fail(409, "Camera limit reached. Review subscription options.");
         return json(
           await add(k, {
             label: str.parse(data.label),
@@ -1161,6 +1302,7 @@ export async function handle(r: Request, e: Env) {
           await edit(k, d, { revoked: true, secret: null, status: "Revoked" }),
         );
       if (d.revoked) fail(403, "Device revoked");
+      if(post&&["pair","heartbeat","simulate"].includes(a))await checkCamera(id)
       if (post && a === "simulate") {
         const event = z
           .enum(["Removal", "Power cut", "Impact"])
@@ -1220,6 +1362,7 @@ export async function handle(r: Request, e: Env) {
     }
     const valid = async (i: string, key: string) => {
       const d = await need("devices", i);
+      await checkCamera(i)
       if (
         d.revoked ||
         !d.secret ||
@@ -1256,7 +1399,7 @@ export async function handle(r: Request, e: Env) {
             );
           return json(x);
         }
-        if ((await reserved()) + b.bytes > workspaceBytes)
+        if ((await reserved()) + b.bytes > capacity)
           fail(409, "Storage full. Your account has reached its recording limit.");
         if(e.availableBytes && (await e.availableBytes())<b.bytes)
           fail(409,"Storage full. Shared capacity is low. Keep your local copy and contact support.");
@@ -1300,7 +1443,7 @@ export async function handle(r: Request, e: Env) {
           ticket: null,
           received: obj.uploaded.getTime(),
           verified: ok ? Date.now() : null,
-          until: now + (ok ? 7 : 1) * 86400000,
+          until: now + (ok ? (e.pilot?7:quota?.days??7) : 1) * 86400000,
           status: ok ? "Verified" : "Quarantined",
         });
         if (ok)
@@ -1406,11 +1549,12 @@ export async function handle(r: Request, e: Env) {
         return json(true);
       }
       const x = await clip(id);
+      if(post&&a==="save"&&quota&&!quota.days)fail(403,"Subscription required for extended retention")
       if (post && a === "save")
         return json(
           await edit("uploads", x, {
             saved: true,
-            until: Math.max(x.until, now + 30 * 86400000),
+            until: Math.max(x.until, now + (quota?.days??30) * 86400000),
           }),
         );
       if (get && a === "media") {
@@ -1456,25 +1600,105 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "incidents") {
-      if (get) return json(await list(k));
-      const b = z
-        .object({
-          title: str.optional(),
-          notes: z.string().max(1500).optional(),
-          status: z.enum(["Review", "Confirmed", "Rejected"]).optional(),
-          clip: uuid.optional(),
-          severity: z.enum(["Low", "Medium", "High"]).optional(),
-        })
-        .parse(data);
-      if (b.clip) await clip(b.clip);
-      if (post && !id)
-        return json(
-          await add(k, { status: "Review", ...b, title: str.parse(b.title) }),
-        );
-      if (m === "PATCH" || (post && a === "evidence"))
-        return json(await edit(k, await need(k, id), b));
+      if (a && (!id || !["evidence","context"].includes(a) || !post || sub)) fail(405, "Unknown case action");
+      if (get) return json(id ? await need(k, id) : await list(k));
+      // Preserve a reference even after retention ends. Never copy playback
+      // grants, device keys or raw upload records into the incident.
+      async function referenceFor(id: string) {
+        const {capture, bytes, sha256} = await clip(id);
+        return {capture, bytes, sha256};
+      }
+      const fields = z.object({
+        title: str.optional(),
+        notes: z.string().max(1500).optional(),
+        status: z.enum(["Review", "Confirmed", "Rejected"]).optional(),
+        clip: uuid.optional(),
+        reviewer: z.string().trim().min(1).max(48).optional(),
+        severity: z.enum(["Low", "Medium", "High"]).optional(),
+      });
+      if (post && !id) {
+        const input = fields.strict().parse(data);
+        const recording = input.clip ? {recording: await referenceFor(input.clip)} : {};
+        const created = await add(k, {
+          status: "Review", reviewer: "Account owner", severity: "Medium",
+          ...input, ...recording, title: str.parse(input.title),
+        });
+        return json({...created,rev:0,created:now});
+      }
+      if (id && ((m === "PATCH" && !a) || (post && (a === "evidence" || a === "context")))) {
+        const current = await need(k, id);
+        const currentContext:Source[] = current.context ?? [];
+        const {rev,supporting,...input} = fields.extend({
+          supporting:z.array(uuid).max(caseClipLimit-1).optional(),
+          rev:z.number().int().nonnegative(),
+          moments:z.array(z.object({
+            ms:z.number().int().min(0).max(86400000), note:z.string().max(140),clip:uuid.optional(),
+          }).strict()).max(caseMomentLimit).optional(),
+        }).strict().parse(data);
+        if (rev !== current.rev) fail(409, "Case changed. Compare your draft with the latest version.");
+        if (a !== "context" && supporting) fail(400,"Use the case timeline to change supporting clips.");
+        if (a === "context") {
+          if (!current.clip || !supporting || Object.keys(input).length ||
+              supporting.includes(current.clip) || new Set(supporting).size!==supporting.length)
+            fail(400,"Choose distinct supporting clips for a linked case.");
+          const requested = supporting!;
+          if (currentContext.length===requested.length && currentContext.every(c=>requested.includes(c.id)))
+            return json(current);
+          if (current.moments?.some((m:Row)=>m.clip && !requested.includes(m.clip)))
+            fail(409,"Remove and save the marked moments on that clip before unlinking it.");
+          // Only server-read, owner-scoped references may enter a case. Unlinking
+          // expired footage must remain possible even if another clip expired.
+          const added = requested.filter(i=>!currentContext.some(c=>c.id===i));
+          const removed = currentContext.filter(c=>!requested.includes(c.id));
+          const context=currentContext.filter(c=>requested.includes(c.id));
+          for (const id of added) context.push({id,...await referenceFor(id)});
+          context.sort(byCapture);
+          const recording = current.recording ?? await referenceFor(current.clip);
+          if (added.length) {
+            const main = await referenceFor(current.clip);
+            if (main.sha256!==recording.sha256 || main.capture!==recording.capture || main.bytes!==recording.bytes)
+              fail(409,"Original recording details changed. Keep your backup.");
+            if (!validSources([{id:current.clip,...recording},...context]))
+              fail(400,"Choose up to 8 clips with a combined size of 16 MB.");
+          }
+          const changes=[...added.map(i=>"Added clip "+i),...removed.map(c=>"Unlinked clip "+c.id)];
+          const event={time:now,rev:rev+1,changes,status:"Review",
+            reviewer:current.reviewer??"Account owner",severity:current.severity??"Medium"};
+          const history=[...(current.history??[]),event].slice(-30);
+          const updated=await edit(k,current,{context,recording,status:"Review",history});
+          return json({...updated,rev:rev+1});
+        }
+        if (a === "evidence" && (!input.clip || Object.keys(input).length !== 1))
+          fail(400, "Choose one verified clip");
+        if (input.moments && !current.clip) fail(400,"Link a recording before marking a moment.");
+        if (input.moments && !validMarkers(input.moments,currentContext))
+          fail(400,"Mark distinct moments in order on linked clips only.");
+        if (input.moments && JSON.stringify(input.moments)===JSON.stringify(current.moments||[])) delete input.moments;
+        const attaching = !!input.clip && input.clip !== current.clip;
+        if (attaching && current.clip) fail(409, "This case already has a recording. Create another case for a different clip.");
+        const recording = attaching ? {recording: await referenceFor(input.clip!)} : {};
+        // A decision made without this footage cannot stand in for its review.
+        if (attaching) input.status = "Review";
+        const changes = Object.keys(input).filter(key => current[key] !== (input as Row)[key]);
+        if (!changes.length) return json(current);
+        const event = {
+          time: now, rev: rev+1, changes,
+          reviewer: input.reviewer ?? current.reviewer ?? "Account owner",
+          status: input.status ?? current.status,
+          severity: input.severity ?? current.severity ?? "Medium",
+        };
+        // Only server-generated summaries are retained. Do not duplicate prior notes.
+        const history = [...(current.history ?? []), event].slice(-30);
+        const updated = await edit(k,current,{...input,...recording,history});
+        return json({...updated,rev:rev+1});
+      }
+      fail(405,"Unknown case action");
     }
     if (k === "arrival-id") {
+      if(!get&&!del&&quota&&!quota.arrival)fail(403,"ArrivalID requires a subscription.")
+      if(post&&id==="consents"&&quota&&!quota.advanced&&
+        (z.array(z.string()).parse(data.attributes??["alias"]).some(v=>v!=="alias")||data.hours===168))
+        fail(403,"Extended sharing requires advanced ArrivalID.")
       if (get && id === "profile") return json(await read("arrival", "me"));
       if (m==="PUT"&&id==="profile")z.object({name:str}).strict().parse(data)
       if(post&&id==="consents")z.object({recipient:str,attributes:z.array(z.string()).optional(),hours:z.number().optional()}).strict().parse(data)
@@ -1553,6 +1777,7 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "billing") {
+      if(e.limits&&!get)fail(410,"Use the subscription page for billing.")
       if (get)
         return json({
           plans,

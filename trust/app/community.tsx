@@ -104,6 +104,14 @@ export default function Community() {
   const [peer,chat]=useState("");
   const [people, findPeople] = useState("");
   const [expanded, expand] = useState(false);
+  function openFinder(){
+    expand(true);
+    requestAnimationFrame(()=>{
+      const target=document.getElementById("friend-search") ?? document.getElementById("social-name");
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView({block:"center"});
+    });
+  }
   useEffect(() => {
     if (new URLSearchParams(location.search).get("view")==="friends") expand(true);
     const view=new URLSearchParams(location.search).get("view"); if(view==="profile") edit(true); if(view==="saved") choose("Saved");
@@ -111,17 +119,28 @@ export default function Community() {
   const friendButton = (peer:string, action:string, label:string) =>
     <button className="pill" type="button" disabled={busy} onClick={()=>{
       if(action==="remove" && !window.confirm("Remove this friend?")) return;
-      void run(async()=>{ await api("creators/friends",{peer,action}); },label+" · Done");
+      void run(async()=>{ await api("creators/friends",{peer,action}); findPeople(""); },label+" · Done");
     }}>{label}</button>;
   const profile = data?.profile;
+  const loaded = !!data;
+  const profileId = profile?.id;
+  const friendQuery = people.trim().toLowerCase();
+  const matches = (member: {name:string}) => member.name.toLowerCase().includes(friendQuery);
+  const connections = data?.friends?.filter(matches) ?? [];
+  const known = new Set(data?.friends?.map(f=>f.id));
+  const suggestions = data?.directory?.filter(m=>!known.has(m.id)&&matches(m)).slice(0,10) ?? [];
   useEffect(()=>{
-    if(!profile||editing)return
     const mode=new URLSearchParams(location.search).get("view")
+    if(!profileId||editing){
+      if(mode!=="friends"||!loaded)return
+      const frame=requestAnimationFrame(()=>document.getElementById("social-name")?.scrollIntoView({block:"center"}))
+      return ()=>cancelAnimationFrame(frame)
+    }
     if(mode==="saved"||mode==="friends"||mode==="design"){
       const frame=requestAnimationFrame(()=>document.getElementById("social-"+mode)?.scrollIntoView({block:"start"}))
       return ()=>cancelAnimationFrame(frame)
     }
-  },[profile?.id,editing]);
+  },[profileId,editing,loaded]);
   const info = advise(caption, platform);
   const load = async () => set(await api("creators" + location.search));
   const refresh = useEffectEvent(async () => {
@@ -180,6 +199,7 @@ export default function Community() {
               Meet other creators, publish your latest work and give supporters
               a way to buy from you.
             </p>
+            {data&&!editing&&<button type="button" className="btn" onClick={openFinder}>Find friends</button>}{" "}
             <a className="btn" href="/matchmaking">Request matchmaking · 18+</a>
           </div>
           <div className="art" aria-hidden="true">
@@ -222,6 +242,7 @@ export default function Community() {
                 );
                 void run(async () => {
                   await api("creators/profile", fields);
+                  if(!profile)expand(true);
                   edit(false);
                 }, "Creator profile saved");
               }}
@@ -231,13 +252,13 @@ export default function Community() {
                 {profile ? "Edit profile" : "Join as a member or creator"}
               </h3>
               <p>
-                Only signed-in members of this site can view the community. Your
+                Create a profile to search for friends, send messages and receive calls. Only signed-in members of this site can view the community. Your
                 camera library stays private.
               </p>
               <label>
                 Member or creator name
                 <input
-                  name="name"
+                  id="social-name" name="name"
                   required
                   maxLength={42}
                   defaultValue={profile?.name}
@@ -245,7 +266,7 @@ export default function Community() {
                 />
               </label>
               <label>
-                Short bio
+                Short bio (optional)
                 <textarea
                   name="bio"
                   maxLength={180}
@@ -309,10 +330,15 @@ export default function Community() {
             {!data.wall && <Calls friends={data.friends}/>}
             <section id="social-friends" className="connections">
               <button type="button" aria-expanded={expanded} onClick={()=>expand(!expanded)}>
-                Unread · {data.friends.reduce((sum,f)=>sum+(f.accepted?f.unread:0),0)} · Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}
+                Find friends · Unread · {data.friends.reduce((sum,f)=>sum+(f.accepted?f.unread:0),0)} · Friends · {data.friends.filter(f=>f.accepted).length} · Requests received · {data.friends.filter(f=>!f.accepted && f.sender!==profile.id).length} {expanded?"▴":"▾"}
               </button>
               {expanded && <>
-                {data.friends.map(f=><div className="row" key={f.id}>
+                <label>Search by name
+                  <input id="friend-search" type="search" value={people} onChange={e=>findPeople(e.target.value)} placeholder="Search by name" />
+                </label>
+                <small>Search your friends, requests and the 100 newest members by Social Hub name.</small>
+                {friendQuery&&!connections.length&&!suggestions.length&&<p role="status">No match. Check the name and ask your friend to create a Social Hub profile.</p>}
+                {connections.map(f=><div className="row" key={f.id}>
                   <a href={"/trust/creators?wall="+f.id}>{f.name}</a>
                   {!!f.accepted && <button onClick={()=>chat(peer===f.id?"":f.id)}>{peer===f.id?"Close chat":"Message"} ({f.unread})</button>}
                   {f.accepted ? friendButton(f.id,"remove","Remove friend") :
@@ -320,10 +346,7 @@ export default function Community() {
                     <>{friendButton(f.id,"accept","Accept")}{friendButton(f.id,"decline","Decline")}</>}
                 </div>)}
                 {data.friends.filter(f=>f.accepted && f.id===peer).map(f=><Thread key={f.id} peer={f.id} name={f.name}/>)}
-                <label>Find people in the latest 100 members
-                  <input value={people} onChange={e=>findPeople(e.target.value)} placeholder="Search by name" />
-                </label>
-                {data.directory.filter(m=>!data.friends.some(f=>f.id===m.id) && m.name.toLowerCase().includes(people.trim().toLowerCase())).slice(0,10).map(m=>
+                {suggestions.map(m=>
                   <div className="row" key={m.id}><a href={"/trust/creators?wall="+m.id}>{m.name}</a>{friendButton(m.id,"send","Add friend")}</div>)}
               </>}
             </section>

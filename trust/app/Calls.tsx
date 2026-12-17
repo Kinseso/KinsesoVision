@@ -1,5 +1,6 @@
 "use client"
 import {useState,useRef,useEffect} from "react"
+import {PhoneOff} from "lucide-react"
 import {mediaRoute,relayAvailable} from "../lib/media-route"
 import {useEffectEvent} from "./event"
 import {linkHealth} from "../lib/link-health"
@@ -24,6 +25,8 @@ export default function Calls({friends}:{friends:Friend[]}){
  const local=useRef<HTMLVideoElement>(null),remote=useRef<HTMLVideoElement>(null),media=useRef<MediaStream|null>(null)
  const waiting=useRef(new Map<string,number>())
  const [privateRoute,requireRelay]=useState(false),[route,reportRoute]=useState("")
+ const [phase,setPhase]=useState("")
+ const occupied=useRef(false)
  const [interrupted,interrupt]=useState(false)
  const peers=useRef(new Map<string,RTCPeerConnection>()),generation=useRef(0)
  const [muted,mute]=useState(false),[off,disable]=useState(false),[blocked,block]=useState(false)
@@ -135,7 +138,7 @@ export default function Calls({friends}:{friends:Friend[]}){
    void signal("leave",{id}).catch(()=>{})
  }
  function end(){
-   interrupt(false);reportRoute("")
+   occupied.current=false;setPhase("");interrupt(false);reportRoute("")
    generation.current++
    releaseStage();watching.current="";busy.current=false;wait(false)
    if(audio.current)void audio.current.close().catch(()=>{})
@@ -155,8 +158,9 @@ export default function Calls({friends}:{friends:Friend[]}){
     if(!alive||running)return
     running=true
     try{
-     if(!media.current&&!peers.current.size&&!document.hidden){
-       const rows=await signal("list");if(alive){receive(rows);block(false)}
+     if(!occupied.current&&!document.hidden){
+       const epoch=generation.current
+       const rows=await signal("list");if(alive&&epoch===generation.current){receive(rows);block(false)}
      }
      let recovering=false
      for(const [id,pc] of [...peers.current]){
@@ -165,7 +169,11 @@ export default function Calls({friends}:{friends:Friend[]}){
         const before=stage.current[id]
         const c=await signal("check",{id})
         if(!alive||peers.current.get(id)!==pc)continue
-        if(c.answer&&!pc.remoteDescription)await pc.setRemoteDescription({type:"answer",sdp:c.answer})
+        if(c.answer&&!pc.remoteDescription){
+         await pc.setRemoteDescription({type:"answer",sdp:c.answer})
+         if(!alive||peers.current.get(id)!==pc)continue
+         setPhase("Connecting media…")
+        }
         if(c.stage&&!busy.current&&before===stage.current[id]){
          onStatus(id,c.stage)
          if(!watching.current&&c.stage==="live"&&pc.connectionState==="connected")await onRelay(id,pc)
@@ -176,7 +184,7 @@ export default function Calls({friends}:{friends:Friend[]}){
          waiting.current.set(id,health.since)
          if(health.interrupted)recovering=true
         }else waiting.current.delete(id)
-       }catch{onClose(id)}
+       }catch{if(!alive||peers.current.get(id)!==pc)continue;onClose(id)}
        if(alive&&!peers.current.size){onEnd();say(expired?"Media connection failed. Try a different network and invite again.":"Call ended or connection lost.")}
      }
      if(alive)interrupt(recovering&&peers.current.size>0)
@@ -198,9 +206,14 @@ export default function Calls({friends}:{friends:Friend[]}){
    window.addEventListener("pagehide",onEnd)
    return ()=>{alive=false;clearInterval(interval);window.removeEventListener("pagehide",onEnd);onEnd()}
  },[])
- async function start(invite?:Invite){
+ async function start(invite?:Invite,direct?:{peer:string;kind:"audio"|"video"}){
+  if(occupied.current)return
+  occupied.current=true
+  setPhase("Checking connection…")
+  receive([])
+  document.getElementById("call-panel")?.scrollIntoView()
   block(false)
-  const kind=invite?.mode||mode,watch=!!invite&&kind==="broadcast"
+  const kind=invite?.mode||direct?.kind||mode,watch=!!invite&&kind==="broadcast"
   const epoch=++generation.current
   watching.current=watch?invite!.id:""
   set(watch?"Watching":kind);say("")
@@ -215,11 +228,13 @@ export default function Calls({friends}:{friends:Friend[]}){
    }
    say(privateRoute?"Relay only":available?"Relay available":"Direct connection only. Restrictive networks may block this call.")
    if(!watch){
+    setPhase(kind==="audio"?"Waiting for microphone…":"Waiting for camera and microphone…")
     const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind!=="audio"})
     if(epoch!==generation.current){stream.getTracks().forEach(t=>t.stop());return}
     media.current=stream;if(local.current)local.current.srcObject=stream
    }
-   for(const peer of invite?[invite.host]:selected){
+   setPhase(invite?"Answering…":"Preparing invitation…")
+   for(const peer of invite?[invite.host]:direct?[direct.peer]:selected){
     if(generation.current!==epoch)return
     const pc=new RTCPeerConnection({iceServers,iceTransportPolicy:privateRoute?"relay":"all"})
     try{
@@ -247,40 +262,62 @@ export default function Calls({friends}:{friends:Friend[]}){
      }
      if(epoch!==generation.current){pc.close();void signal("leave",{id}).catch(()=>{});return}
      peers.current.set(id,pc)
+     setPhase(invite?"Connecting media…":kind==="broadcast"?"Waiting for viewers…":"Calling "+(friends.find(f=>f.id===peer)?.name||"friend")+" · Waiting for an answer (up to 90 seconds)")
      setNames(old=>new Map(old).set(id,friends.find(f=>f.id===peer)?.name||"Friend"))
     }catch(err){pc.close();throw err}
    }
-  }catch(error){if(epoch===generation.current){end();say(error instanceof NetworkUnavailable?"No media route available. Try another network or ask the administrator to check the relay.":"Could not connect. Check permissions, invitation and network.")}}
+  }catch(error){if(epoch===generation.current){end();say(error instanceof Error&&error.message==="Incoming call pending"?"Your friend is already calling. Wait for the invitation and select Answer.":error instanceof NetworkUnavailable?"No media route available. Try another network or ask the administrator to check the relay.":"Could not connect. Check permissions, invitation and network.")}}
  }
  const people=friends.filter(f=>f.accepted)
  useEffect(()=>{
    if(new URLSearchParams(location.search).get("view")!=="live")return
-   const frame=requestAnimationFrame(()=>{choose("broadcast");document.getElementById("call-panel")?.scrollIntoView()})
+   const frame=requestAnimationFrame(()=>{document.getElementById("call-panel")?.scrollIntoView()})
    return ()=>cancelAnimationFrame(frame)
  },[])
  return <section className="panel" id="call-panel" data-occupied={!!active||inbox.length>0} style={{scrollMarginTop:120}}>
  <h3>Calls and private broadcasts</h3>
- <p>Open this panel to answer or watch. Watching does not share your camera or microphone. You can request one guest spot per invitation. Requests and approvals expire after 90 seconds.</p>
+ <p>Keep Social Hub open to receive calls. Only the caller starts a call. The other friend selects Answer. Watching does not share your camera or microphone. You can request one guest spot per invitation. Requests and approvals expire after 90 seconds.</p>
  <p>Starting or answering uses Cloudflare for network discovery. Direct connections can reveal network addresses to invited friends. Use trusted contacts on a compatible network. Invitations expire in 90 seconds. Sessions last up to 30 minutes. No replay.</p>
  {active&&route&&<p role="status">{route}</p>}
  {!active&&<>
  <label><input type="checkbox" checked={privateRoute} onChange={e=>requireRelay(e.target.checked)}/> Require a relay for this device</label>
  <p>Prevents a direct media connection. If a relay is unavailable, the call will stop. This preference resets when you leave the page.</p>
- {inbox.map(i=>{const host=people.find(f=>f.id===i.host);return host&&<div className="row" key={i.id}>{host.name} · {i.mode}
- <button onClick={()=>start(i)}>{i.mode==="broadcast"?"Watch":"Answer"}</button><button onClick={()=>{close(i.id);receive(inbox.filter(x=>x!==i))}}>Decline</button></div>})}
- <button type="button" aria-pressed={mode==="broadcast"} onClick={()=>{choose("broadcast");pick([])}}>Go live with friends</button>
- {mode==="broadcast"&&<p>Private live · Select up to three friends, then start. Viewers can ask to join on camera. Approve one guest at a time. Everyone invited can see and hear the guest.</p>}
- <select aria-label="Call type" value={mode} onChange={e=>{choose(e.target.value);pick([])}}>
- <option value="video">Video call</option><option value="audio">Voice call</option><option value="broadcast">Broadcast to up to three friends</option></select>
+ {inbox.some(i=>people.some(f=>f.id===i.host))&&
+ <div role="alert" style={{position:"fixed",top:"12vh",left:"50%",transform:"translateX(-50%)",width:"min(92vw,430px)",maxHeight:"60vh",overflowY:"auto",background:"#10243c",color:"white",padding:16,border:"2px solid #60e4d9",borderRadius:16,zIndex:10000}}>
+ {inbox.map(i=>{
+   const host=people.find(f=>f.id===i.host)
+   return host&&<div key={i.id}>
+    <strong>{i.mode==="broadcast"?"Private broadcast":i.mode==="audio"?"Incoming voice call":"Incoming video call"} from {host.name}</strong>
+    <div className="row"><button onClick={()=>start(i)}>{i.mode==="broadcast"?"Watch":"Answer"}</button>
+    <button onClick={()=>{close(i.id);receive(inbox.filter(x=>x.id!==i.id))}}>Decline</button></div>
+   </div>
+ })}
+ </div>}
+ <h4>Call a friend</h4>
  {!people.length&&<p>Accept a friend request to invite someone.</p>}
- <div className="row">{people.map(f=><button key={f.id} aria-pressed={selected.includes(f.id)} disabled={!selected.includes(f.id)&&selected.length>=3} onClick={()=>pick(selected.includes(f.id)?selected.filter(x=>x!==f.id):mode==="broadcast"?[...selected,f.id].slice(-3):[f.id])}>{selected.includes(f.id)?"✓ ":""}{f.name}</button>)}</div>
- <button disabled={!selected.length||selected.some(id=>!people.some(f=>f.id===id))} onClick={()=>start()}>{mode==="broadcast"?"Start private broadcast":"Start and invite"}</button></>}
+ {people.map(f=>{
+   const incoming=inbox.some(i=>i.host===f.id)
+   return <div className="row" key={f.id}>
+     <strong>{f.name}</strong>
+     <button disabled={incoming} aria-label={"Voice call "+f.name} onClick={()=>start(undefined,{peer:f.id,kind:"audio"})}>Voice call</button>
+     <button disabled={incoming} aria-label={"Video call "+f.name} onClick={()=>start(undefined,{peer:f.id,kind:"video"})}>Video call</button>
+   </div>
+ })}
+ <hr/>
+ <button type="button" aria-expanded={mode==="broadcast"} onClick={()=>{choose(mode==="broadcast"?"video":"broadcast");pick([])}}>{mode==="broadcast"?"Close broadcast setup":"Go live with friends"}</button>
+ {mode==="broadcast"&&<>
+ <p>Private live · Select up to three friends, then start. Viewers can ask to join on camera. Approve one guest at a time. Everyone invited can see and hear the guest.</p>
+ <div className="row">{people.map(f=><button key={f.id} aria-pressed={selected.includes(f.id)} disabled={!selected.includes(f.id)&&selected.length>=3} onClick={()=>pick(selected.includes(f.id)?selected.filter(x=>x!==f.id):[...selected,f.id].slice(-3))}>{selected.includes(f.id)?"✓ ":""}{f.name}</button>)}</div>
+ <button disabled={!selected.length||selected.some(id=>!people.some(f=>f.id===id))} onClick={()=>start()}>Start private broadcast</button></>}</>}
  <div className="row"><video aria-label="My camera" autoPlay muted playsInline hidden={!active||active==="Watching"&&!onStage||active==="audio"} ref={local} style={{width:200}}/>
  <video aria-label="Incoming live media" autoPlay controls playsInline hidden={!active||active==="broadcast"&&!onStage} ref={remote} style={{width:"min(100%,480px)"}}/></div>
- {active&&<div className="row"><strong>{count?"Connected · "+count:"Connecting…"} · {active}</strong>
+ {active&&<div className="row"><strong role="status">{count?"Connected · "+count:phase} · {active}</strong>
  {(active!=="Watching"||!!onStage)&&<><button onClick={()=>{media.current?.getAudioTracks().forEach(t=>t.enabled=muted);mute(!muted)}}>{muted?"Unmute":"Mute"}</button>
  {active!=="audio"&&<button onClick={()=>{media.current?.getVideoTracks().forEach(t=>t.enabled=off);disable(!off)}}>{off?"Camera on":"Camera off"}</button>}</>}
- <button onClick={end}>End session</button></div>}
+ <button type="button" className="hang-up" onClick={()=>{end();say(active==="broadcast"?"Broadcast ended.":active==="Watching"?"You left the broadcast.":"Call ended.")}}>
+   <PhoneOff aria-hidden="true" size={20}/>
+   {active==="broadcast"?"End broadcast":active==="Watching"?"Leave broadcast":"End call"}
+ </button></div>}
  <StageControls active={active} count={count} seats={seats} names={names} pending={pending} seatAction={seatAction}/>
  {interrupted&&<p role="status">Connection interrupted. Waiting up to 30 seconds for media to return.</p>}
  <output>{blocked?"Invitation service unavailable":note}</output>

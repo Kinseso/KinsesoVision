@@ -80,6 +80,11 @@ try:
         label("Provider").first.fill("=Synthetic")
         label("Annual premium (£)").first.fill("389.99")
         label("Other fees (£)").first.fill("10.01")
+        with page.expect_download() as quote:button("Download quote A CSV").click()
+        with quote.value.path().open(encoding="utf-8-sig") as handle:single=dict(csv.reader(handle))
+        assert single["Quote reference"]==main.locator("article .kv-reference b").first.inner_text()
+        assert single["Total for the year (GBP)"]=="400.00" and single["Provider"]=="'=Synthetic"
+        assert single["Planning only"]=="No cover issued" and "Payments left" not in single
         main.get_by_role("combobox",name="Payment schedule").nth(1).select_option("monthly")
         label("Initial payment (£)").fill("100")
         label("Payments left").fill("11")
@@ -89,11 +94,25 @@ try:
         with page.expect_download() as sheet:button("Download comparison CSV").click()
         with sheet.value.path().open(encoding="utf-8-sig") as handle:rows=list(csv.reader(handle))
         assert len(rows)==3 and rows[1][2]=="'=Synthetic" and rows[2][3:5]==["467.50","67.50"]
+        refs=main.locator("article .kv-reference b").all_inner_texts()
+        assert len(set(refs))==2 and all(r.startswith("INS-") for r in refs)
+        assert [row[-1] for row in rows[1:]]==refs
+        with page.expect_download() as quote:button("Download quote B CSV").click()
+        with quote.value.path().open(encoding="utf-8-sig") as handle:single=dict(csv.reader(handle))
+        assert single["Quote reference"]==refs[1] and single["Payments left"]=="11"
+        assert single["Total for the year (GBP)"]=="467.50" and "Annual premium (£)" not in single
         check()
         main.get_by_role("combobox",name="Cover type").select_option("Home")
         assert not main.get_by_text("Yearly cost comparison").count()
         main.get_by_role("combobox",name="Cover type").select_option("Car")
+        assert main.locator("article .kv-reference b").all_inner_texts()==refs
+        label("Limits and exclusions").first.fill("Sample terms")
+        assert main.locator("article .kv-reference b").all_inner_texts()==refs
+        label("Annual premium (£)").first.fill("399")
+        updated=main.locator("article .kv-reference b").all_inner_texts()
+        assert updated[0]!=refs[0] and updated[1]==refs[1]
         button("Clear all entries").click()
+        assert main.locator(".kv-reference").count()==0
         assert not main.get_by_text("Yearly cost comparison").count()
         button("Renewal").click()
         main.get_by_text("Before renewal").wait_for()
@@ -101,6 +120,20 @@ try:
         main.locator('a[href="/report"]').wait_for()
         button("Change vehicle").click()
         main.get_by_text("1. Replacement details").wait_for()
+        for field,value in [("Current vehicle","Test car"),("Replacement make, model and year","Sample vehicle"),
+                            ("Effective date and time","2027-03-09T10:30"),("Annual mileage","5000"),("Other changes","None")]:
+            label(field).fill(value)
+        main.get_by_role("combobox",name="Vehicle use").select_option("Delivery")
+        label("Provider or sample quote label").fill("Test provider")
+        main.get_by_role("combobox",name="Premium adjustment").select_option("credit")
+        label("Adjustment before fees (£)").fill("75")
+        label("Separate admin fee (£) · enter 0 if none").fill("20")
+        vehicle_ref=main.locator(".kv-reference b").inner_text()
+        assert vehicle_ref.startswith("INS-") and vehicle_ref not in refs
+        button("Review change").click()
+        assert main.locator(".kv-reference b").inner_text()==vehicle_ref
+        label("Annual mileage").fill("6000")
+        assert main.locator(".kv-reference").count()==0
         check()
         print(width,"quote costs, separation, clearing and planning tools passed")
         go("/arrival-partners")

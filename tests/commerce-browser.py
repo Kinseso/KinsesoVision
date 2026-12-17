@@ -55,6 +55,13 @@ try:
         button("Add look to plan").click()
         button("Review plan").click()
         estimate=download("Download estimate")
+        def read_estimate():
+            rows=list(csv.reader(download("Download estimate").splitlines()))
+            ref=main.locator(".kv-reference b").first.inner_text()
+            assert ref.startswith("MKT-") and rows[0][-1]=="Quote reference"
+            assert all(r[-1]==ref for r in rows[1:])
+            return [r[:-1] for r in rows],ref
+        contents,original_ref=read_estimate()
         assert "83.50" in estimate and "108 cm" in estimate and "Sand" in estimate
         main.get_by_text("Save or reopen a plan",exact=True).click()
         saved=download("Save plan file")
@@ -79,10 +86,13 @@ try:
             main.get_by_text("Crypto payment simulator",exact=False).click()
             button("Review simulated quote").click()
         review()
+        btc=main.locator("details .kv-reference b").inner_text()
+        assert btc.startswith("PAY-")
         main.get_by_text("0.00149107 BTC",exact=False).wait_for()
         main.get_by_role("combobox",name="Demo currency").select_option("ETH")
         assert not button("Confirm simulation").count()
         button("Review simulated quote").click()
+        assert main.locator("details .kv-reference b").inner_text()!=btc
         button("Confirm simulation").click()
         main.get_by_text("Simulation finished.",exact=False).wait_for()
         main.locator('select[aria-label^="Quantity for jacket"]').select_option("2")
@@ -93,11 +103,13 @@ try:
         main.get_by_text("Save or reopen a plan",exact=True).click()
         upload(saved)
         button("Use imported choices").click()
-        assert download("Download estimate")==estimate
+        reopened,new_ref=read_estimate()
+        assert reopened==contents and new_ref!=original_ref
         main.locator('select[aria-label^="Quantity for jacket"]').select_option("2")
         upload(saved)
         button("Replace current selections").click()
-        assert download("Download estimate")==estimate
+        replaced,last_ref=read_estimate()
+        assert replaced==contents and last_ref!=new_ref
         button("Clear selections").click()
         button("Browse the catalogue").click()
         label("Category").select_option("Services")

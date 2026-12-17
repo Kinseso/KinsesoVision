@@ -11,6 +11,9 @@ if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
 def prisma(*args):
  subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 prisma("push","--skip-generate")
+for migration in ["configuration","creative-storage","studio","care"]:
+ prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
+
 uid=secrets.token_hex(12)
 ref=hmac.new(env['TRUST_PREVIEW_SECRET'].encode(),('support:user:'+uid).encode(),hashlib.sha256).hexdigest()[:32]
 key=secrets.token_bytes(20)
@@ -263,6 +266,19 @@ try:
   dashboard.get_by_text("Status unavailable. Check Stripe directly.",exact=True).wait_for()
   assert dashboard.evaluate("document.documentElement.scrollWidth<=innerWidth")
   print("MFA review, aggregate counts, non-admin denial and closed Stripe fallback passed")
+
+  dashboard.get_by_text("Creative Pilot cost check",exact=True).click()
+  panel=dashboard.locator("details").filter(has=dashboard.get_by_text("Creative Pilot cost check",exact=True)).last
+  inputs=panel.locator("input[type=file]")
+  start=1797206400
+  fixture=dict(project="proj_sample",pendingUSD=0.01,through=start+86400,report=dict(has_more=False,data=[dict(start_time=start,end_time=start+86400,results=[dict(project_id="proj_sample",amount=dict(currency="usd",value=0.03))])]))
+  inputs.set_input_files(dict(name="fixture.json",mimeType="application/json",buffer=json.dumps(fixture).encode()))
+  panel.get_by_text("Posted $0.030000",exact=False).wait_for()
+  assert "$0.960000" in panel.inner_text()
+  fixture["report"]["has_more"]=True
+  inputs.set_input_files(dict(name="fixture.json",mimeType="application/json",buffer=json.dumps(fixture).encode()))
+  panel.get_by_text("Incomplete cost evidence",exact=False).wait_for()
+  print("Admin cost review with synthetic complete and partial bills passed")
 
   # Real disposable administrator session. Simulate a failed check without
   # replacing any valid session response with artificial privileges.

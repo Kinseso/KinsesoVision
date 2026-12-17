@@ -1,0 +1,14 @@
+.player {min-width:0}
+.player video {width:100%;aspect-ratio:16/9;display:block;background:#071b2d;border-radius:12px;margin:0 0 16px}
+.player button {min-height:44px}
+.player small,.player output {display:block;font-size:14px;margin-top:7px;color:#345263}
+.player ol {padding:0;margin:12px 0;list-style:none}
+.player li {margin:8px 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.player li input {min-width:0;margin:0}
+.player li button {color:#035b56;background:white;border:1px solid #c2d9dc;padding:8px 10px;font-variant-numeric:tabular-nums}
+.player li button:last-child {color:#933751}
+.player li button:hover {background:#dff4f1;color:#082b42}
+@media(max-width:1100px){
+ .player li {grid-template-columns:minmax(0,1fr) auto;gap:5px;margin:15px 0}
+ .player li input {grid-row:2;grid-column:1/-1}
+}

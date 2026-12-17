@@ -8,7 +8,7 @@ function load(file,mocks,runtime=process){
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
   }).outputText;
   const exports={};
-  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key),runtime);
+  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key==="./lib/accountName"?"../app/lib/accountName.ts":key==="../trust/lib/references"?"../trust/lib/references.ts":key),runtime);
   return exports;
 }
 test("Guest, loading and signed-in menu render separately",()=>{
@@ -173,7 +173,7 @@ test("Support tickets isolate accounts, ignore spoofed roles, deduplicate retrie
   }
  })}
  let staffVerified=false
- const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/support/answers":require("../app/support/answers.ts")},{env})
+ const route=load("app/api/v1/support/route.ts",{"next-auth":{getServerSession:async()=>uid?{user:{id:uid,staffVerified}}:null},"@/app/lib/auth":{authOptions:{secret:"unit-test"}},"@/lib/prisma":{prisma:db},"@/app/lib/config-store":{},"@/app/lib/business-settings":require("../app/lib/business-settings.ts"),"@/app/lib/entitlements":require("../app/lib/entitlements.ts"),"@/app/support/answers":require("../app/support/answers.ts")},{env})
  const ask=(body,origin="https://test.invalid",cookie="")=>route[body?"POST":"GET"](new NextRequest("https://test.invalid/api/v1/support",{method:body?"POST":"GET",headers:{origin,cookie,"content-type":"application/json"},body:body?JSON.stringify(body):undefined}))
  const body={nonce:crypto.randomUUID(),text:"Order issue",staff:true,close:true}
  assert.equal((await ask(body,"https://other.invalid")).status,403)
@@ -242,6 +242,34 @@ test("Retired insurance report fails closed even without middleware",async()=>{
  assert.equal(response.status,403)
  assert.equal(response.headers.get("Cache-Control"),"no-store")
 })
+test("Plan finder respects administrative feature switches, amounts and unavailable offers",async()=>{
+ let entries={images:"1"}
+ const Compare=load("app/pricing/Compare.tsx",{
+  react:{...React,useState:()=>[entries,()=>{}]},"./compare.module.css":{}
+ }).default
+ const plan={name:"Sample",eventMinutes:10,period:"year",pence:12500,images:20,storageGB:20,days:30,cameras:3,team:2,advanced:false,analytics:"none",priority:false,arrival:false,creative:false,recording:false}
+ const settings={mediaRates:{reservePercent:15},plans:{essential:plan,professional:{...plan,name:"Hidden",available:false}},maintenance:true,checkout:true,trialEligible:false}
+ const page=load("app/pricing/page.tsx",{
+  "./Recording":load("app/pricing/Recording.tsx",{react:React,"./compare.module.css":{},"../lib/recording-cost":require("../app/lib/recording-cost.ts")}).default,"./Compare":Compare,"@/app/lib/business-settings":{tierKeys:["essential","professional"]},
+  "@/app/lib/config-store":{current:async()=>({settings})},"@/app/lib/auth":{},
+  "@/app/lib/billing-access":{billingAccess:async()=>({limits:{name:"Free"},status:"inactive"})},
+  "next-auth":{getServerSession:async()=>({user:{id:"fixture"}})},
+  "@/app/lib/stripe-billing":{checkoutConfig:()=>assert.fail("Maintenance must keep checkout off")}
+ }).default
+ const html=async()=>renderToStaticMarkup(await page())
+ assert.match(await html(),/No subscriptions are currently listed/)
+ plan.available=true
+ const first=await html()
+ assert.match(first,/£125.00/)
+ assert.match(first,/No listed plan meets/)
+ assert.doesNotMatch(first,/Hidden|<form|days free/)
+ plan.creative=true
+ assert.match(await html(),/Matching plans · Sample/)
+ entries={cameras:"1"}
+ assert.match(await html(),/No listed plan meets/)
+ plan.recording=true
+ assert.match(await html(),/Matching plans · Sample/)
+})
 
 test("Stripe review requires administrator, origin and rate budget and returns counts only",async()=>{
  let user={id:"staff",staffVerified:true},allowed=true,calls=0
@@ -286,4 +314,38 @@ test("relay credential requests are limited before contacting provider and filte
   assert.deepEqual((await check()).iceServers[1].urls,["turn:turn.cloudflare.com:3478?transport=udp"])
   assert.equal(calls,1)
  }finally{global.fetch=old}
+})
+test("Only a usable saved name can appear on the home page and account button",()=>{
+  const user={id:"member",email:"owner@example.test",name:null}
+  const hooks={"next-auth/react":{useSession:()=>({status:"authenticated",data:{user}})}}
+  const Welcome=load("app/Welcome.tsx",hooks).default
+  const Menu=load("app/AccountMenu.tsx",hooks).default
+  const html=()=>[Welcome,Menu].map(component=>renderToStaticMarkup(React.createElement(component))).join("")
+  for(const name of [null,undefined,"   ",user.email,"A <different@example.com>","Alias＠example.com","\u200b"]){
+    user.name=name
+    assert.match(html(),/Welcome back.*Add your name.*My account/)
+    assert.doesNotMatch(html(),/example|@|＠/)
+  }
+  for(const name of ["Élodie","O’Connor","王小明","أمينة","Ana María"]){
+    user.name="  "+name+" "
+    const result=html()
+    assert.equal(result.split(name).length,3)
+    assert.match(result,/Welcome, .*Edit welcome name/)
+    assert.doesNotMatch(result,/example/)
+  }
+})
+test("Order search and customer downloads join test quotes to deliveries without sharing private job data",()=>{
+ const {findOrders,orderSummary}=load("app/Market.tsx",{"./FashionLook":()=>null,"./CryptoDemo":()=>null,"./PlanFile":()=>null,"./lib/planning":require("../app/lib/planning.ts"),"../trust/lib/catalog":{},"./MediaGuide":()=>null})
+ const order={created:1700000000000,status:"Test paid",total:6899,id:"aa116677-8888-4111-9111-0000bb22cc33",
+  deliveryId:"privateID",express:{window:"Afternoon",to:"privateAddress"},
+  items:[{name:"City jacket",seller:"Sample seller",option:"Medium",qty:1,price:6400},{name:"Express",seller:"Demo",option:"Afternoon",qty:1,price:499}],
+  delivery:{trackingNumber:"KIN-0000-1111-2222-ABCD",state:"Handover missed",pin:"secretCode"}}
+ for(const query of ["kin000011112222abcd","MKT aa11 6677 bb22 cc33","city JACKET","sample seller"]){
+  assert.deepEqual(findOrders([order],query,"Handover missed"),[order])
+  assert.deepEqual(findOrders([order],query,"Delivered"),[])
+ }
+ assert.deepEqual(findOrders([order],"privateAddress","All orders"),[])
+ const file=JSON.stringify(orderSummary(order))
+ for(const value of ["MKT-AA11-6677-BB22-CC33",order.delivery.trackingNumber,"Handover missed","68.99","64.00","4.99","Afternoon"])assert.ok(file.includes(value))
+ assert.doesNotMatch(file,/private|secretCode|8888-4111/)
 })

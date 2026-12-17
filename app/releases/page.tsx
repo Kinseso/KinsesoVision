@@ -6,6 +6,26 @@ export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Choose your welcome name</h2>
+   <p>Sign in and tap the pencil on the <a className="underline text-teal-200" href="/">home page</a>. If an email address was saved as your name, choose Add your name. This leaves your sign-in and Social Hub profile unchanged.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Review an incident from several cameras</h2>
+   <p>Use the <a className="underline text-teal-200" href="/trust/demo">staged camera films</a> to practise marking an incident. Link verified clips in the Vault, order them by capture time and protect a downloaded case with a passphrase. Keep the passphrase and original fingerprint somewhere safe.</p>
+   <p><a className="underline text-teal-200" href="/recording-check#timeline">Try the three-clip example</a> to check playback and estimated gaps. A file check cannot prove what happened in a scene.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Follow a test order from quote to delivery</h2>
+   <p>Save a basket estimate in the <a className="underline text-teal-200" href="/marketplace">Marketplace</a>. Search <a className="underline text-teal-200" href="/orders">My orders</a> by MKT reference. Choose Simulate Express delivery on an eligible sample order to get a KIN tracking number.</p>
+   <p>Under <a className="underline text-teal-200" href="/logistics">Shopping Call</a>, check a KIN number or SHP quote reference, compare revised prices and download the delivery history. No money changes hands and no courier is dispatched.</p>
+   <p><a className="underline text-teal-200" href="/insurance">Insurance</a> gives each complete quote an INS reference. Download a single quote or a comparison. These planning tools cannot issue cover.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Call a friend and share your work</h2>
+   <p>In <a className="underline text-teal-200" href="/trust/creators?view=friends">Friends and messages</a>, find a friend by their creator name. Call an accepted friend, try a private broadcast and use the end control to close the session.</p>
+   <p>Use the <a className="underline text-teal-200" href="/studio/local">local editor</a> to prepare a video with captions. Paid generation and live subscription checkout remain unavailable.</p>
+  </article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">About Kinseso and your privacy</h2><p>Find service limitations, support options and privacy requests directly from the homepage. The public sitemap now includes our About page and pilot privacy notice.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Switch roles from your name</h2><p>Enrolled team members can select their name to move between assigned roles without signing out. Use a fresh authenticator code for higher access. Select Member to return to your personal account.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Account closure and creator activity</h2><p>Eligible members can close sign-in and request erasure from Privacy and access. Remaining records require review. Your private creator activity summary starts at zero with no follower threshold. Cash rewards remain unavailable.</p></article>

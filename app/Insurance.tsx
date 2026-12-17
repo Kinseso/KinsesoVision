@@ -1,5 +1,6 @@
 "use client"
 import {useState} from "react"
+import {reference} from "../trust/lib/references"
 const covers={
  Car:["Annual mileage and use","Named drivers","Courtesy car and windscreen limits"],
  Van:["Business use and deliveries","Tools left overnight","Replacement van"],
@@ -21,7 +22,7 @@ function Summary({info,kind}:{info:Record<string,string>,kind:Cover}){
  const quotes=["A","B","C"].flatMap(letter=>{
   const val=(field:string)=>info[kind+letter+field]||""
   const {total}=annualCost(val)
-  return total===null?[]:[{letter,total,provider:val("Provider"),excess:val("Total excess per claim"),limits:val("Limits and exclusions"),extras:val("Optional extras")}]
+  return total===null?[]:[{letter,total,ref:val("ref"),provider:val("Provider"),excess:val("Total excess per claim"),limits:val("Limits and exclusions"),extras:val("Optional extras")}]
  })
  if(quotes.length<2)return <p>Complete two prices to see the difference in yearly cost.</p>
  const low=Math.min(...quotes.map(x=>x.total))
@@ -29,6 +30,7 @@ function Summary({info,kind}:{info:Record<string,string>,kind:Cover}){
  <p>Includes entered fees. The lowest cost may have different exclusions, cover limits or excess. Compare the policy documents before deciding.</p>
  <div className="cards">{quotes.map(x=><div key={x.letter} style={{overflowWrap:"anywhere"}}>
  <strong>Quote {x.letter} · {x.provider||"Unnamed"}</strong>
+ <small className="kv-reference">{x.ref}</small>
  <p>{money(x.total)} · {x.total===low?"Lowest entered cost":money(x.total-low)+" above lowest"}</p>
  <p>Excess per claim · {x.excess||"Check policy"}</p>
  </div>)}</div>
@@ -36,8 +38,8 @@ function Summary({info,kind}:{info:Record<string,string>,kind:Cover}){
  <button type="button" onClick={async()=>{
   const {downloadCSV}=await import("./lib/planning")
   downloadCSV("kinseso-cover-comparison",[
-   ["Planning only","Reference","Provider","Annual total with fees (GBP)","Difference from lowest (GBP)","Excess","Limits and exclusions","Optional extras"],
-   ...quotes.map(x=>[kind,x.letter,x.provider,(x.total/100).toFixed(2),((x.total-low)/100).toFixed(2),x.excess,x.limits,x.extras])
+   ["Planning only","Quote","Provider","Annual total with fees (GBP)","Difference from lowest (GBP)","Excess","Limits and exclusions","Optional extras","Quote reference"],
+   ...quotes.map(x=>[kind,x.letter,x.provider,(x.total/100).toFixed(2),((x.total-low)/100).toFixed(2),x.excess,x.limits,x.extras,x.ref])
   ])
  }}>Download comparison CSV</button></article>
 }
@@ -46,6 +48,7 @@ export default function Insurance(){
  return <main className="suite">
  <small>UK INSURANCE　/　PLANNING TOOL</small><h1>Compare your cover</h1>
  <p>Use figures from quotes you already have. Kinseso does not recommend, arrange or sell policies here. Entries are temporary. Leave out personal, medical and payment details.</p>
+ <p>Each completed quote gets a Kinseso planning reference. Editing the price creates a new reference. Print or download your figures before leaving. Your insurer may use a different reference.</p>
  <div className="bar">{["Compare","Renewal","Claim preparation",...(["Car","Van","Fleet"].includes(kind)?["Change vehicle"]:[])].map(x=><button key={x} aria-pressed={step===x} onClick={()=>go(x)}>{x}</button>)}</div>
  <p className="print-cover">{kind} · {step}</p><label>Cover type<select value={kind} onChange={e=>{pick(e.target.value as Cover);go("Compare")}}>{Object.keys(covers).map(x=><option key={x}>{x}</option>)}</select></label>
  <article><h2>{kind} cover questions</h2>{covers[kind].map(x=><p key={x}>{x} — what does the policy include or exclude?</p>)}</article>
@@ -53,13 +56,32 @@ export default function Insurance(){
  <div className="cards">{["A","B","C"].map(letter=>{
  const key=kind+letter
  const val=(n:string)=>info[key+n]||""
- const field=(n:string,numeric=false)=><label key={n}>{n}<input inputMode={numeric?"decimal":"text"} maxLength={numeric?11:120} value={val(n)} onChange={e=>set({...info,[key+n]:e.target.value})}/></label>
+ function edit(name:string,value:string){
+  const next={...info,[key+name]:value}
+  const updated=annualCost(n=>next[key+n]||"")
+  next[key+"ref"]=updated.total===null?"":updated.total===total&&updated.split===split&&val("ref")?val("ref"):reference("INS")
+  set(next)
+ }
+ const field=(n:string,numeric=false)=><label key={n}>{n}<input inputMode={numeric?"decimal":"text"} maxLength={numeric?11:120} value={val(n)} onChange={e=>edit(n,e.target.value)}/></label>
  const {split,total}=annualCost(val)
- return <article key={letter}><h2>Quote {letter}</h2>{field("Provider")}
- <label>Payment schedule<select value={val("mode")||"annual"} onChange={e=>set({...info,[key+"mode"]:e.target.value})}><option value="annual">Annual</option><option value="monthly">Instalments</option></select></label>
+ return <article key={letter}><h2>Quote {letter}</h2>
+ {total!==null&&<small className="kv-reference">Quote reference <b>{val("ref")}</b></small>}
+ {field("Provider")}
+ <label>Payment schedule<select value={val("mode")||"annual"} onChange={e=>edit("mode",e.target.value)}><option value="annual">Annual</option><option value="monthly">Instalments</option></select></label>
  {(split?["Initial payment (£)","Payments left","Each payment (£)"]:["Annual premium (£)"]).map(x=>field(x,true))}
  {field("Other fees (£)",true)}<output>{total===null?"Enter valid prices to see the total":"Total for the year · "+money(total)}</output>
- {field("Total excess per claim")}{field("Limits and exclusions")}{field("Optional extras")}</article>
+ {field("Total excess per claim")}{field("Limits and exclusions")}{field("Optional extras")}
+ {total!==null&&<button type="button" onClick={async()=>{
+  const {downloadCSV}=await import("./lib/planning")
+  downloadCSV("kinseso-"+val("ref"),[
+    ["Planning only","No cover issued"],["Quote reference",val("ref")],["Cover type",kind],
+    ["Provider",val("Provider")],["Payment schedule",split?"Instalments":"Annual"],
+    ...(split?["Initial payment (£)","Payments left","Each payment (£)"]:["Annual premium (£)"]).map(key=>[key,val(key)]),
+    ["Other fees (£)",val("Other fees (£)")||"0"],["Total for the year (GBP)",(total/100).toFixed(2)],
+    ...["Total excess per claim","Limits and exclusions","Optional extras"].map(key=>[key,val(key)])
+  ])
+ }}>Download quote {letter} CSV</button>}
+ </article>
  })}</div><Summary info={info} kind={kind}/></>:step==="Renewal"?<article><h2>Before renewal</h2><p>Check the renewal date, automatic renewal setting and cancellation charges in your documents. Compare equivalent cover, excesses and the total payable. Confirm the replacement start date before ending existing cover.</p><label>Renewal date<input type="date" value={info[kind+"date"]||""} onChange={e=>set({...info,[kind+"date"]:e.target.value})}/></label></article>:
  <article><h2>Prepare for a claim</h2><div className="bar"><a href="/report" target="_blank" rel="noopener">Review incident reports ↗</a><a href="/trust/app/evidence" target="_blank" rel="noopener">Find a saved clip ↗</a></div><p>Use the claims contact in your policy documents. Check the reporting deadline and ask which evidence to provide. Keep the original files and a record of conversations. This page cannot submit a claim.</p><a href="/trust/app/incidents">Review test incidents</a> · <a href="/trust/app/evidence">Open test evidence vault</a></article>}
  <div className="bar"><button onClick={()=>window.print()}>Print this section</button><button onClick={()=>{if(confirm("Clear all quote and renewal entries?"))set({})}}>Clear all entries</button>
@@ -79,7 +101,7 @@ function Vehicle({info,set,kind}:{info:Values;set:(v:Values)=>void;kind:Cover}){
  const v=kind+"Vehicle:",q=kind+"Quote:"
  const val=(key:string)=>info[v+key]||""
  const quote=(key:string)=>info[q+key]||""
- const update=(key:string,value:string)=>set({...info,[q+key]:value,[q+"review"]:""})
+ const update=(key:string,value:string)=>set({...info,[q+key]:value,[q+"review"]:"",[q+"ref"]:reference("INS")})
  const fields=["Current vehicle","Replacement make, model and year","Effective date and time","Annual mileage","Vehicle use","Other changes"]
  const ready=fields.every(x=>val(x).trim())&&Number.isInteger(Number(val(fields[3])))&&Number(val(fields[3]))>0
  const total=changeCost(quote("adjustment"),quote("fee"),quote("direction")==="credit")
@@ -100,6 +122,7 @@ function Vehicle({info,set,kind}:{info:Values;set:(v:Values)=>void;kind:Cover}){
  <label>Adjustment before fees (£)<input inputMode="decimal" value={quote("adjustment")} onChange={e=>update("adjustment",e.target.value)}/></label>
  <label>Separate admin fee (£) · enter 0 if none<input inputMode="decimal" value={quote("fee")} onChange={e=>update("fee",e.target.value)}/></label>
  <output>{total===null||!complete?"Enter the new quote figures.":total===0?"No net change":(total>0?"Extra cost · ":"Net credit · ")+money(Math.abs(total))}</output>
+ {complete&&<small className="kv-reference">Quote reference <b>{quote("ref")}</b></small>}
  <button disabled={!complete} onClick={()=>set({...info,[q+"review"]:"yes"})}>Review change</button></>}
  </article></div>
  {ready&&complete&&quote("review")==="yes"&&<article><h2>3. Proposed change only</h2><p>{val(fields[0])} → {val(fields[1])} · {val(fields[2]).replace("T"," ")}</p>

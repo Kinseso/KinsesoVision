@@ -1,0 +1,17 @@
+# Adult care requests
+
+## Public Health planner
+
+Use the Health menu for adult non-emergency care planning. Choose inclusive dates, days, an arrangement and tasks. Overnight dates refer to the start of the night. A live-in carer needs rest and is not equivalent to continuous staffing. Request professional assessment for specialist or regulated activities. The planner does not arrange treatment, determine eligibility or confirm availability.
+
+The browser holds the working copy until the page closes. Private files include the relationship, selected schedule, a random request ID and agency totals. Agency requests omit the relationship, journal, personal contact data and other quotes. The agency returns the same request ID and schedule, its business name and total price. Matching files are checked against both ID and schedule. Estimates assume one price for every scheduled visit, hour, day/night or the whole period plus specified extras. Verify staffing ratios, travel, equipment, bank holidays, sleep interruptions and cancellation terms in writing.
+
+Files are encrypted locally using AES-GCM, a fresh random IV and salt, and a PBKDF2-SHA256 key with 600,000 iterations. Keep the private file to reopen the request. Use a unique strong passphrase for every agency and communicate it via a different trusted channel. Anyone with both the file and passphrase can read and modify the contents. External file exchange cannot authenticate the agency, recall a copy or enforce its retention. Independently check the agency, registration, location coverage and price. Never use this for emergencies or include identifiers and medical records.
+
+## Direct agency exchange · isolated development only
+
+The production endpoint refuses submissions. The approved development branch can exercise a synthetic request inbox. Run scripts/care.sql only in a disposable test database. The signed-in test harness generates its own random encryption key, test accounts and mock agency directory. It runs the migration and sets the sandbox switch for that process. No test credentials should be copied to another environment.
+
+Requests are scoped to the account, one postcode area and up to five selected directory entries. An agency can view only its own response and update its total. Server checks cover session, origin, rate limits, consent, ownership, current agency membership, area and schedule. Payloads use authenticated encryption bound to the request ID. Owner and recipient references are pseudonymous. Withdrawals delete the request with its embedded offers. The pilot hides expired records after 30 days and prunes them on subsequent writes. This is not a scheduled deletion guarantee. The pilot inbox is limited to the latest 100 accessible requests.
+
+Before real agency routing, complete provider identity and jurisdiction-specific registration checks, safeguarding and complaints procedures, data protection impact assessment, controller agreements, lawful basis and special category data review. Verify consent and representative authority, agency role revocation and MFA, secure contact handoff, audit access, encryption key rotation, automated deletion and backups, export and erasure. Validate service coverage, professional qualifications, quote expiry, offline price changes and staffing with participating agencies. Do not enable commercial booking, payment or clinical use on the strength of a sandbox test.

@@ -1,4 +1,5 @@
 "use client";
+import CreativeBrief from "./CreativeBrief"
 import MediaGuide from "../../app/MediaGuide"
 import {useEffect,useRef,useState} from "react";
 export default function Creative({draft}:{draft:(v:string)=>void}){
@@ -52,7 +53,7 @@ export default function Creative({draft}:{draft:(v:string)=>void}){
   const id=setInterval(()=>{const f=(Date.now()-start)/5000;paint(f);if(f>=1||!canvas.current){clearInterval(id);r.stop()}},42)
  }
  return <section id="social-design" className="panel"><MediaGuide name="create"/>
- <a href="/studio/local" className="underline">AI Creative Pilot · local timeline editor</a>
+ <a href="/studio" className="underline">Open AI Creative Pilot · projects and timeline</a>
  <div className="row">{[["design","Design a post"],["live","Camera rehearsal"]].map(([v,title])=><button type="button" disabled={busy} key={v} onClick={()=>{stop();say("");show(mode===v?"":v)}}>{title}</button>)}</div>
  {mode==="live"&&<><p>Private rehearsal only. Use Calls and private broadcasts above for invitations. No recording or upload.</p>
  <video style={{maxWidth:"100%",maxHeight:320}} autoPlay playsInline muted ref={video}/>
@@ -60,6 +61,7 @@ export default function Creative({draft}:{draft:(v:string)=>void}){
  <button onClick={()=>{stream.current?.getVideoTracks().forEach(t=>t.enabled=!camera);cam(!camera)}}>{camera?"Camera off":"Camera on"}</button><button onClick={()=>{stop();show("")}}>End rehearsal</button></div></>}
  {mode==="design"&&<fieldset disabled={busy}><p>Private template editor · export your own artwork or copy the caption into New post.</p>
  <label>Headline<input maxLength={90} value={idea} onChange={e=>edit(e.target.value)}/></label>
+ <CreativeBrief idea={idea} edit={edit} draft={draft}/>
  <label>Colour<input type="color" value={color} onChange={e=>tint(e.target.value)}/></label>
  <label>Optional background photo you own<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{
   const f=e.target.files?.[0];if(!f)return
