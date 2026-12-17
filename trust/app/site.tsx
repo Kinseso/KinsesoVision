@@ -126,7 +126,7 @@ export async function api(
     headers: { "Content-Type": "application/json" },
     body: method !== "DELETE" && data ? JSON.stringify(data) : undefined,
     cache: "no-store",
-    ...(typeof AbortSignal.timeout==="function"&&/^(creators\/calls|uploads\/|devices\/[^/]+\/pair)/.test(path)?{signal:AbortSignal.timeout(20000)}:{}),
+    ...(typeof AbortSignal.timeout==="function"&&/^(watch$|creators\/calls|uploads\/|devices\/[^/]+\/pair)/.test(path)?{signal:AbortSignal.timeout(20000)}:{}),
   });
   await checkAccess(r);
   const x: any = await r.json();

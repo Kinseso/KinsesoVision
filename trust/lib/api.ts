@@ -1184,7 +1184,16 @@ export async function handle(r: Request, e: Env) {
       for (const d of devices)
         if (d.armed && now - d.lastSeen > 30000)
           await alarm(d, "Connection lost");
-      if (k === "watch") return json(await list("notifications"));
+      if (k === "watch") {
+        const notifications=await list("notifications")
+        if(data.dashboard!==true)return json(notifications)
+        // Re-read after alarm() so the camera and alert reflect the same observation.
+        const cameras=(await list("devices")).filter(x=>!x.revoked)
+          .map(({id,label,status,lastSeen,armed})=>({id,label,status,lastSeen,armed:!!armed}))
+        const open=await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='incidents' AND json_extract(body,'$.status')='Review'",t).first<number>("n")
+        const alerts=e.alerts!==false&&(await read("settings","me"))?.alerts!==false
+        return json({notifications:alerts?notifications:[],checked:now,cameras,alerts,open:open??0})
+      }
     }
     if (k === "maintenance" && post) {
       const expired = await q(

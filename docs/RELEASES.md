@@ -36,3 +36,10 @@ The production baseline is 79a28da1611a, served by dpl_8m1ESfUb2ztiKs6xJMo4hCYHB
 - Synthetic camera tests covered two connection interruptions and 19 verified recordings. A separate run recovered 24 queued clips and checked encrypted case restoration. Physical camera and in-car road tests remain outstanding.
 - Keep checkout, paid generation, hosted media expansion and real dispatch off. Insurance and crypto are simulations. Local signed events exercised all three plans. Confirm the tax setup and verify Professional and Business renewals in Stripe test mode before any decision to open billing.
 - After publishing, verify the exact GitHub revision, the canonical release monitor, public menu and GitHub workflow. Record live results in the release handover.
+
+## Beta 46 release checklist
+
+The verified Beta 45 baseline is 6e1294238ae2, deployment dpl_8ZwL6JyDRi6Z9sWfDvbWCFZpWGdm. GitHub Verify release 50038626688 passed and all 56 menu links returned HTTP 200. Remote rollback tag `rollback/pre-beta46-6e12942` points to the same commit.
+
+- Carry forward Beta 45 and refresh the TrustCloud dashboard from the latest camera status, alert preference and review count. Display unknown status when offline and recheck after reconnecting. Keep older watch clients compatible. No database migration or payment changes.
+- A local account with a staged cabin clip detected a missing signal after 39.3 seconds. One incident opened, the protected recording matched the original and another account could not access it. Manual refresh and offline recovery passed. Dashboard monitoring requires an open browser. Hardware testing remains separate.

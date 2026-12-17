@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Monitor a camera from another device</h2>
+   <p>Keep your <a href="/trust/app/dashboard" className="underline text-teal-200">TrustCloud dashboard</a> open while recording. Check the last signal from each camera and open a connection alert to review its incident. Choose Check now to refresh. When the dashboard loses its own connection it marks camera status as unknown.</p>
+   <p>Alerts appear in the dashboard only. Browser sleep can delay checks. Use staged recordings for testing.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Choose your welcome name</h2>
    <p>Sign in and tap the pencil on the <a className="underline text-teal-200" href="/">home page</a>. If an email address was saved as your name, choose Add your name. This leaves your sign-in and Social Hub profile unchanged.</p>
   </article>

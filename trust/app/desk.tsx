@@ -8,7 +8,7 @@ import {useSession} from "next-auth/react"
 import PlanPanel from "./PlanPanel"
 import {organisations} from "../lib/arrival-options"
 import SocialLink from "./social-link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {useEffectEvent} from "./event";
 import {
   LayoutDashboard,
@@ -153,19 +153,41 @@ function MemberView({ page: p }: { page: string }) {
   useEffect(() => {
     initialLoad().catch((e) => say(e.message));
   }, []);
-  useEffect(() => {
-    if (p !== "dashboard") return;
-    const timer = setInterval(
-      () =>
-        api("watch", {})
-          .then((notifications) =>
-            set((old: any) => (old ? { ...old, notifications } : old)),
-          )
-          .catch(() => say("Monitor offline. Reconnect to check for alerts.")),
-      10000,
-    );
-    return () => clearInterval(timer);
-  }, [p]);
+  const [checking,checkingNow]=useState(false)
+  const [offline,monitorOffline]=useState(false)
+  const inFlight=useRef(false)
+  const refreshMonitor=useEffectEvent(async()=>{
+    if(inFlight.current||!d||p!=="dashboard")return
+    if(!navigator.onLine){monitorOffline(true);return}
+    inFlight.current=true
+    checkingNow(true)
+    try{
+      const info=await api("watch",{dashboard:true})
+      if(!Array.isArray(info?.cameras)||!Array.isArray(info.notifications))throw Error("Invalid response")
+      set((old:any)=>old&&({...old,devices:info.cameras,notifications:info.notifications,
+        monitor:info,settings:{...old.settings,alerts:info.alerts}}))
+      monitorOffline(!navigator.onLine)
+    }catch{monitorOffline(true)}
+    finally{inFlight.current=false;checkingNow(false)}
+  })
+  const monitoring=p==="dashboard"&&!!d
+  useEffect(()=>{
+    if(!monitoring)return
+    const refresh=()=>void refreshMonitor()
+    const disconnect=()=>monitorOffline(true)
+    const visible=()=>{if(!document.hidden)refresh()}
+    refresh()
+    const timer=setInterval(refresh,10000)
+    window.addEventListener("online",refresh)
+    window.addEventListener("offline",disconnect)
+    document.addEventListener("visibilitychange",visible)
+    return ()=>{
+      clearInterval(timer)
+      window.removeEventListener("online",refresh)
+      window.removeEventListener("offline",disconnect)
+      document.removeEventListener("visibilitychange",visible)
+    }
+  },[monitoring,refreshMonitor])
   const act = (path: string, b: any = {}, m = "POST", message = "Saved") =>
     run(() => api(path, b, m), message);
   const devices: any[] = d?.devices || [],
@@ -203,7 +225,7 @@ function MemberView({ page: p }: { page: string }) {
   const stats = (
     <div className="grid">
       {[
-        ["Active devices", (d?.account?.cameras??0) + " / "+(d?.account?.limits?.cameras??0)],
+        ["Active devices", (d?.monitor?.cameras.length??d?.account?.cameras??0) + " / "+(d?.account?.limits?.cameras??0)],
         ["Recent verified clips", clips.length],
         ["Storage", used.toFixed(2) + " / "+capacity+" MB reserved"],
       ].map(([label, value]) => (
@@ -249,8 +271,43 @@ function MemberView({ page: p }: { page: string }) {
               {p === "dashboard" && (
                 <>
                   <SocialLink />
+                  <section className="panel" aria-labelledby="monitor-heading" style={{overflowWrap:"anywhere"}}>
+                    <div className="row">
+                      <h3 id="monitor-heading">Camera alerts</h3>
+                      <button type="button" disabled={checking} onClick={()=>void refreshMonitor()}>Check now</button>
+                    </div>
+                    <p role="status">{offline?"Monitor offline. The last camera status may be out of date.":!d.monitor?"Checking cameras…":
+                      "Last checked "+new Date(d.monitor.checked).toLocaleTimeString("en-GB")}</p>
+                    {active.map(camera=><div key={camera.id} className="row">
+                      <b>{camera.label}</b>
+                      <span>{offline||!d.monitor?"Status unknown":camera.armed?"Signal received":
+                        camera.status==="Interrupted"?"Signal lost":camera.status||"Not recording"}</span>
+                      <small>Last signal · {time(camera.lastSeen)}</small>
+                    </div>)}
+                    {!active.length&&<a className="link" href="/trust/app/devices">Register a camera</a>}
+                    <small>Keep this dashboard open on a second device. It checks every 10 seconds and flags a missing signal after 30 seconds. Browser sleep can delay checks. Alerts appear here only.</small>
+                    {!d.settings.alerts&&<p>Alerts are off. <a className="link" href="/trust/app/settings">Review settings</a></p>}
+                    <div aria-live="polite" aria-relevant="additions">
+                  {d.settings.alerts &&
+                    d.notifications
+                      .filter((n: any) => n.interruption)
+                      .slice(0, 5)
+                      .map((n: any) => (
+                        <a
+                          className="notice row"
+                          key={n.id}
+                          href={"/trust/app/incidents#case-"+n.id}
+                        >
+                          {n.title} · {time(n.created)} ·{" "}
+                          {n.clip
+                            ? "Check the expiry of the last verified clip in Evidence Vault"
+                            : "No confirmed clip found"}
+                        </a>
+                      ))}
+                    </div>
+                  </section>
                   {stats}
-                  <a href="/trust/app/incidents" className="btn">Review incidents · {cases.filter(x=>x.status==="Review").length} open</a>
+                  <a href="/trust/app/incidents" className="btn">Review incidents · {d.monitor?.open??cases.filter(x=>x.status==="Review").length} open</a>
                   {expiring.length > 0 && <section className="panel">
                     <h3>Expiring within 24 hours · {expiring.length}</h3>
                     <p>The first clip expires at {time(expiring[0].until)}. Download a copy or extend retention if your plan allows it.</p>
@@ -275,28 +332,6 @@ function MemberView({ page: p }: { page: string }) {
                       {active.length ? "Live capture" : "Register device"}
                     </a>
                   </section>
-                  <h3>Camera alerts</h3>
-                  <p>
-                    Keep this dashboard open on a second device. Connection
-                    checks run every ten seconds here. A lost signal may mean a
-                    power cut, network loss or camera removal.
-                  </p>
-                  {d.settings.alerts &&
-                    d.notifications
-                      .filter((n: any) => n.interruption)
-                      .slice(0, 5)
-                      .map((n: any) => (
-                        <a
-                          className="notice row"
-                          key={n.id}
-                          href={"/trust/app/incidents#case-"+n.id}
-                        >
-                          {n.title} · {time(n.created)} ·{" "}
-                          {n.clip
-                            ? "Check the expiry of the last verified clip in Evidence Vault"
-                            : "No confirmed clip found"}
-                        </a>
-                      ))}
                   <h3>Recent activity</h3>
                   {!clips.length && <p>No verified clips yet.</p>}
                   {clips.slice(0, 4).map((x) => (

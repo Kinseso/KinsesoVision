@@ -402,6 +402,15 @@ test("camera interruption preserves last clip and creates a single alert", async
   const alerts = await call("watch", {}, who);
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].clip, x.id);
+  const monitor=await call("watch",{dashboard:true},who)
+  assert.equal(monitor.open,1)
+  assert.equal(monitor.cameras[0].status,"Interrupted")
+  assert.equal(monitor.cameras[0].armed,false)
+  assert.equal(monitor.notifications[0].clip,x.id)
+  assert.ok(!("secret" in monitor.cameras[0]))
+  assert.deepEqual((await call("watch",{dashboard:true},"other")).cameras,[])
+  await call("settings",{alerts:false},who)
+  assert.deepEqual((await call("watch",{dashboard:true},who)).notifications,[])
   const saved = await call("evidence/" + x.id, undefined, who);
   assert.ok(saved.until > Date.now() + 29 * 86400000);
   await call(root + "revoke", {}, who);
