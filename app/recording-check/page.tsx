@@ -1,5 +1,6 @@
 "use client"
 import {useState,useRef,useEffect} from "react"
+import ReportCheck from "./ReportCheck"
 import Timeline from "./Timeline"
 import ProtectCopy from "../../trust/app/ProtectCopy"
 import {protectCopy,isProtected,unlockCopy,maxProtectedBytes} from "../../trust/lib/protected-copy"
@@ -151,6 +152,7 @@ export default function Check(){
    </div>}
    <button className="min-h-11 underline" onClick={()=>{edit("");void read()}}>Clear check</button>
   </section>
+  <ReportCheck/>
   <p>A matching manifest cannot prove who recorded the clips, when they were recorded or whether they reached the cloud. Compare against a fingerprint kept separately. Keep the queue until upload is confirmed.</p>
   <a className="inline-block underline text-teal-200" href="/trust/app/live">Return to recording</a>
  </main>

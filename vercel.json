@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "app/api/v1/camera-check/route.ts": {
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "camera-check" }]
+    }
+  }
+}

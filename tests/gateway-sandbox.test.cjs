@@ -170,3 +170,29 @@ test("Connection checks reject absent keys, production, redirects, invalid auth 
  }
  assert.equal(count,0)
 })
+
+test("Automatic six-plan review reads only the verified owner's sandbox records and removes provider identifiers",async()=>{
+ const {gatewayReview}=require("../app/lib/gateway-review.ts")
+ const owner="9".repeat(32)
+ const fake=async(url,init)=>{
+  const path=new URL(url).pathname
+  if(path==="/v1/oauth2/token")return response({access_token:"secret",token_type:"Bearer"})
+  assert.equal(init.method,"GET")
+  if(path==="/creditors")return response({creditors:[]})
+  if(path==="/v1/billing/plans")return response({plans:[]})
+  if(path==="/subscriptions/SB1234")return response({subscriptions:{id:"SB1234",metadata:{test_ref:ref},amount:499,currency:"GBP",interval_unit:"monthly",interval:1}})
+  if(path==="/payments")return response({payments:[bank]})
+  throw Error("Unexpected route")
+ }
+ const rows=[{slot:owner+"-gocardless-essential",ref,state:{subscription:"SB1234"}},
+  {slot:owner+"-paypal-professional",ref,state:{approval:"https://example.invalid"}},
+  {slot:"other-gocardless-premium",ref,state:{subscription:"SB5678"}}]
+ const result=await gatewayReview(env,owner,rows,fake)
+ assert.deepEqual(result.checks.map(x=>x.stage),["new","incomplete","new","checked","new","new"])
+ assert.equal(result.checks[3].counts.collected,1)
+ for(const raw of ["SB1234","SB5678","secret","example.invalid",ref,owner])assert.ok(!JSON.stringify(result).includes(raw))
+ const offline=await gatewayReview({...env,GOCARDLESS_SANDBOX_TOKEN:""},owner,rows,async()=>{throw Error()})
+ assert.deepEqual(offline.checks.map(x=>x.stage),["unavailable","unavailable","unavailable","missing","missing","missing"])
+ await assert.rejects(gatewayReview({...env,VERCEL_ENV:"production"},owner,rows,fake))
+ await assert.rejects(gatewayReview(env,owner,[rows[0],rows[0]],fake))
+})

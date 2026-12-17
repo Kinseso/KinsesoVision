@@ -1,5 +1,6 @@
 "use client"
 import {useState} from "react"
+import Review from "./Review"
 import type {Collections} from "../lib/test-collections"
 import {monthlyPence} from "../lib/subscription-summary"
 const methods={paypal:"PayPal",gocardless:"GoCardless"}
@@ -37,6 +38,7 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
  return <section id="sandbox" className="space-y-4 rounded-2xl border border-teal-600 bg-slate-900 p-5 text-white">
   <p className="text-xs font-bold tracking-widest text-teal-200">ADMINISTRATOR · SANDBOX</p>
   <h2 className="text-xl font-semibold">Test a subscription</h2>
+  <Review configured={ready.paypal||ready.gocardless}/>
   <p>Use a sandbox buyer and fictional bank details only. Tests are separate for each provider and plan. No real payment or change to account access.</p>
   <fieldset disabled={busy} className="flex flex-wrap gap-3">
    {(Object.keys(methods) as Method[]).map(k=><button key={k} type="button" aria-pressed={method===k} onClick={()=>{clear();choose(k)}}

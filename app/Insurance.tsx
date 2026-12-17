@@ -43,6 +43,36 @@ function Summary({info,kind}:{info:Record<string,string>,kind:Cover}){
   ])
  }}>Download comparison CSV</button></article>
 }
+export function renewalReminder(date:string,today:string,stamp:Date){
+ const asDay=(input:string)=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(input))return NaN
+  const n=Date.parse(input+"T00:00:00Z")
+  return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===input?n:NaN
+ }
+ const renew=asDay(date),start=asDay(today),day=86400000
+ if(!Number.isFinite(renew)||!Number.isFinite(start)||renew<start||date>"9999-12-30")return
+ const check=Math.max(start,renew-21*day)
+ const compact=(time:number)=>new Date(time).toISOString().slice(0,10).replaceAll("-","")
+ const body=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Kinseso//Renewal planner//EN","BEGIN:VEVENT",
+  "UID:cover-"+compact(renew)+"@kinsesogroups.co.uk","DTSTAMP:"+stamp.toISOString().replace(/[-:]/g,"").slice(0,15)+"Z",
+  "DTSTART;VALUE=DATE:"+compact(check),"DTEND;VALUE=DATE:"+compact(check+day),"SUMMARY:Review insurance renewal",
+  "DESCRIPTION:Check renewal on "+date+" with your insurer.","CLASS:PRIVATE","TRANSP:TRANSPARENT",
+  "BEGIN:VALARM","TRIGGER:PT9H","ACTION:DISPLAY","DESCRIPTION:Review renewal","END:VALARM","END:VEVENT","END:VCALENDAR",""].join("\r\n")
+ return {body,day:new Date(check).toISOString().slice(0,10)}
+}
+function Reminder({date}:{date:string}){
+ if(!date)return null
+ const now=new Date(),today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+ const reminder=renewalReminder(date,today,now)
+ if(!reminder)return <p role="status">Choose a current or future renewal date.</p>
+ return <><p>Review on {reminder.day}, up to 21 days before renewal. The calendar file contains the dates and a private reminder. Import it in your calendar and confirm alerts are enabled.</p>
+  <button type="button" onClick={()=>{
+   const a=document.createElement("a")
+   a.href=URL.createObjectURL(new Blob([reminder.body],{type:"text/calendar;charset=utf-8"}))
+   a.download="kinseso-renewal-"+date+".ics";a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }}>Save calendar reminder</button></>
+}
 export default function Insurance(){
  const [kind,pick]=useState<Cover>("Car"),[info,set]=useState<Record<string,string>>({}),[step,go]=useState("Compare")
  return <main className="suite">
@@ -82,7 +112,7 @@ export default function Insurance(){
   ])
  }}>Download quote {letter} CSV</button>}
  </article>
- })}</div><Summary info={info} kind={kind}/></>:step==="Renewal"?<article><h2>Before renewal</h2><p>Check the renewal date, automatic renewal setting and cancellation charges in your documents. Compare equivalent cover, excesses and the total payable. Confirm the replacement start date before ending existing cover.</p><label>Renewal date<input type="date" value={info[kind+"date"]||""} onChange={e=>set({...info,[kind+"date"]:e.target.value})}/></label></article>:
+ })}</div><Summary info={info} kind={kind}/></>:step==="Renewal"?<article><h2>Before renewal</h2><p>Check the renewal date, automatic renewal setting and cancellation charges in your documents. Compare equivalent cover, excesses and the total payable. Confirm the replacement start date before ending existing cover.</p><label>Renewal date<input type="date" value={info[kind+"date"]||""} onChange={e=>set({...info,[kind+"date"]:e.target.value})}/></label><Reminder date={info[kind+"date"]||""}/></article>:
  <article><h2>Prepare for a claim</h2><div className="bar"><a href="/report" target="_blank" rel="noopener">Review incident reports ↗</a><a href="/trust/app/evidence" target="_blank" rel="noopener">Find a saved clip ↗</a></div><p>Use the claims contact in your policy documents. Check the reporting deadline and ask which evidence to provide. Keep the original files and a record of conversations. This page cannot submit a claim.</p><a href="/trust/app/incidents">Review test incidents</a> · <a href="/trust/app/evidence">Open test evidence vault</a></article>}
  <div className="bar"><button onClick={()=>window.print()}>Print this section</button><button onClick={()=>{if(confirm("Clear all quote and renewal entries?"))set({})}}>Clear all entries</button>
  <a href="https://www.fca.org.uk/consumers/fca-firm-checker" target="_blank" rel="noreferrer">Check a firm with the FCA ↗</a><a href="/blog/compare-cover">How to compare quotes</a></div></main>
@@ -127,6 +157,15 @@ function Vehicle({info,set,kind}:{info:Values;set:(v:Values)=>void;kind:Cover}){
  </article></div>
  {ready&&complete&&quote("review")==="yes"&&<article><h2>3. Proposed change only</h2><p>{val(fields[0])} → {val(fields[1])} · {val(fields[2]).replace("T"," ")}</p>
  <p>Confirm the final price and effective time with your insurer. Check your updated certificate before driving the replacement. No policy has been changed or cover issued here.</p>
+ <button type="button" onClick={async()=>{
+  const {downloadCSV}=await import("./lib/planning")
+  downloadCSV("kinseso-"+quote("ref"),[
+   ["Planning only","No cover or policy change"],["Quote reference",quote("ref")],["Cover type",kind],
+   ...fields.map(f=>[f,val(f)]),["Provider",quote("provider")],["Premium adjustment",quote("direction")],
+   ["Adjustment before fees (GBP)",quote("adjustment")],["Admin fee (GBP)",quote("fee")],
+   ["Net change (GBP) • negative is credit",((total??0)/100).toFixed(2)]
+  ])
+ }}>Download vehicle change quote CSV</button>
  <button onClick={()=>set(Object.fromEntries(Object.entries(info).filter(([name])=>!name.startsWith(v)&&!name.startsWith(q))))}>Start another change</button></article>}
  </>
 }

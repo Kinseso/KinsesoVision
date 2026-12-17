@@ -51,6 +51,20 @@ test("Placement waits for visibility, cancels a hidden read and displays the ser
     delete global.document;delete global.window;delete global.IntersectionObserver;
   }
 });
+test("Renewal calendar validates dates and schedules an early private reminder without time zone drift",()=>{
+ const {renewalReminder}=load("app/Insurance.tsx",{})
+ const when=new Date("2026-12-17T12:34:56Z")
+ const check=date=>renewalReminder(date,"2026-12-17",when)
+ assert.equal(check("2026-12-16"),undefined)
+ assert.equal(check("2027-02-29"),undefined)
+ assert.equal(check("2027-01-01\nSUMMARY:bad"),undefined)
+ assert.equal(check("2026-12-21").day,"2026-12-17")
+ const plan=check("2027-01-16")
+ assert.equal(plan.day,"2026-12-26")
+ assert.match(plan.body,/DTSTAMP:20261217T123456Z\r\nDTSTART;VALUE=DATE:20261226\r\nDTEND;VALUE=DATE:20261227/)
+ assert.match(plan.body,/CLASS:PRIVATE/)
+ assert.doesNotMatch(plan.body,/ATTENDEE|ORGANIZER|mailto:/)
+})
 test("Quotes keep cover categories separate and total instalments including fees",()=>{
  let kind="Car"
  const info={"CarAmode":"monthly","CarAInitial payment (£)":"80","CarAPayments left":"11","CarAEach payment (£)":"45","CarAOther fees (£)":"3.50","CarBAnnual premium (£)":"540"}

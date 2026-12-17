@@ -2,7 +2,7 @@ import {z} from "zod"
 import {reference} from "./references.ts"
 type Row=Record<string,any>
 type DB=(sql:string,...values:any[])=>D1PreparedStatement
-type Config={STRIPE_KEY?:string;STRIPE_SECRET?:string;LOCAL_COURIERS?:string}
+type Config={push?:{event:(owner:string,type:"delivery")=>void};STRIPE_KEY?:string;STRIPE_SECRET?:string;LOCAL_COURIERS?:string}
 const area=z.string().trim().toUpperCase().regex(/^[A-Z]{1,2}\d[A-Z0-9]?$/)
 const text=z.string().trim().min(1).max(120)
 const money=z.number().int().min(0).max(25000)
@@ -167,6 +167,12 @@ export async function localJobs(q:DB,e:Config,user:string,action:string,data:Row
   const history=[...(b.history||[{state:"Open",time:job!.created}]),{state,time:now,total:extra.total??undefined,event}].slice(-30)
   const result=await q("UPDATE local_jobs SET state=?,body=?,courier=?,rev=rev+1 WHERE id=? AND rev=?",state,JSON.stringify({...b,...extra,history,updated:now}),courier,id,job!.rev).run()
   if(!result.meta.changes)deny(409,"Request changed. Refresh to review.")
+  // Notify only the other participant after a successful revision. The
+  // generic message never contains a PIN, quote, name or tracking number.
+  if(state!=="Checkout"&&action!=="receipt"){
+   const recipient=mine?job!.courier:job!.owner
+   if(recipient&&recipient!==user)e.push?.event(recipient,"delivery")
+  }
   return true
  }
  const state=job!.state

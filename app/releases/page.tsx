@@ -6,6 +6,14 @@ export default function Releases(){
  return <main className="mx-auto max-w-3xl px-5 py-12 space-y-5">
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Get camera alerts when the dashboard is closed</h2>
+   <p>On a private device, open <a href="/trust/app/dashboard#monitor-heading" className="underline text-teal-200">Camera alerts</a> and expand Background alerts. You can include incoming calls from friends and test delivery updates. Enable notifications and send a test. On iPhone, add the site to your Home Screen and open it there.</p>
+   <p>Keep the recording device awake. Delivery depends on your connection and browser. Keep a separate alarm for emergencies.</p>
+   <p>In <a href="/insurance" className="underline text-teal-200">Insurance</a>, use Renewal to save a calendar reminder or review a proposed vehicle change and download the quote. These are planning tools only.</p>
+   <h2 className="text-2xl font-bold">Check a signed recording report</h2>
+   <p>In <a href="/trust/app/incidents" className="underline text-teal-200">Incidents</a>, open a saved case, check recordings and download the report. Use <a href="/recording-check#report-signature" className="underline text-teal-200">Verify a signed case report</a> to check whether its contents have changed. Reports contain no footage. Keep a separate copy of the recordings.</p>
+  </article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">About Kinseso and your privacy</h2><p>Find service limitations, support options and privacy requests directly from the homepage. The public sitemap now includes our About page and pilot privacy notice.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Switch roles from your name</h2><p>Enrolled team members can select their name to move between assigned roles without signing out. Use a fresh authenticator code for higher access. Select Member to return to your personal account.</p></article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4"><h2 className="text-2xl font-bold">Account closure and creator activity</h2><p>Eligible members can close sign-in and request erasure from Privacy and access. Remaining records require review. Your private creator activity summary starts at zero with no follower threshold. Cash rewards remain unavailable.</p></article>
