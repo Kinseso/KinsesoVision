@@ -1,3 +1,4 @@
+import {searchWindow,type Candidate} from "./interruption-clips.ts"
 import {maxBundleBytes} from "./recovery.ts"
 import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
 import {playback} from "./playback.ts"
@@ -1163,7 +1164,7 @@ export async function handle(r: Request, e: Env) {
       };
       const result = await e.DB.batch([
         insert("incidents", d.episode, alert),
-        insert("notifications", d.episode, alert),
+        insert("notifications", d.episode, {...alert,waitingForSignal:true}),
         q(
           "UPDATE records SET body=json_set(body,'$.until',max(json_extract(body,'$.until'),?),'$.saved',1) WHERE tenant=? AND kind='uploads' AND id=? AND json_extract(body,'$.until')>?",
           now + (e.limits?.days??30) * 86400000,
@@ -1388,6 +1389,15 @@ export async function handle(r: Request, e: Env) {
           episode: current.armed ? current.episode : uid(),
           expires: now + 3600000,
         });
+        // Save the first return on the original alert, even after re-pairing.
+        // The owner's incident revision and any open edits are independent.
+        if(!current.armed)await q(`
+          UPDATE records SET body=json_set(body,'$.signalReturned',?,'$.waitingForSignal',0)
+          WHERE tenant=? AND kind='notifications' AND id=(
+            SELECT id FROM records WHERE tenant=? AND kind='notifications'
+            AND json_extract(body,'$.interruption')=1 AND json_extract(body,'$.device')=?
+            ORDER BY created DESC,id DESC LIMIT 1)
+          AND json_extract(body,'$.waitingForSignal')=1 AND created<=?`,now,t,t,id,now).run()
         return json(true);
       }
       fail(403, "Pair device again");
@@ -1632,6 +1642,34 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "incidents") {
+      if(a==="recovery"&&id&&get&&!sub){
+        const item=await need(k,id)
+        if(!item.interruption||!item.device)fail(404,"Camera interruption unavailable.")
+        const alert=await need("notifications",id)
+        if(!alert.interruption||alert.device!==item.device)fail(404,"Camera interruption unavailable.")
+        const period=searchWindow(alert.lastSeen,alert.created,now,alert.signalReturned,alert.waitingForSignal)
+        if(!period)return fail(409,"Check the camera times in the Vault.")
+        const main=item.clip?await read("uploads",item.clip):null
+        const mainUnavailable=!!item.clip&&(!main||main.status!=="Verified"||main.until<=now)
+        const linked=[...(item.clip?[item.clip]:[]),...(item.context??[]).map((x:Source)=>x.id)]
+        const used=(item.recording?.bytes??main?.bytes??0)+(item.context??[]).reduce((total:number,x:Source)=>total+x.bytes,0)
+        // Select only verified, unexpired uploads for this camera and account.
+        // A clip can arrive before the next heartbeat triggers a delayed alarm.
+        const rows=(await q(`
+          SELECT id,json_extract(body,'$.device') AS device,json_extract(body,'$.capture') AS capture,
+            json_extract(body,'$.verified') AS verified,json_extract(body,'$.bytes') AS bytes,
+            json_extract(body,'$.until') AS until,json_extract(body,'$.sha256') AS sha256
+          FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified'
+            AND json_extract(body,'$.device')=? AND json_extract(body,'$.until')>?
+            AND json_extract(body,'$.capture') BETWEEN ? AND ?
+            AND json_extract(body,'$.verified')>? AND json_extract(body,'$.verified')<=?
+            AND id NOT IN (SELECT value FROM json_each(?))
+          ORDER BY capture,id LIMIT 41`,t,item.device,now,period.from,period.end,alert.lastSeen,now,
+          JSON.stringify(linked)).all<Candidate>()).results
+        return json({caseId:id,rev:item.rev,checked:now,lastSeen:alert.lastSeen,
+          end:period.end,endReason:period.endReason,linked:linked.length,used,mainUnavailable,
+          more:rows.length>40,clips:rows.slice(0,40)})
+      }
       if(a==="retention"&&id&&post&&!sub){
         const {rev,action}=z.object({
           rev:z.number().int().nonnegative(),action:z.enum(["check","keep"])

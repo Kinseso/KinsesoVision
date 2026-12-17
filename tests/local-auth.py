@@ -42,7 +42,7 @@ if os.environ.get("SUBSCRIPTION_ONLY")=="yes":
  stripe_fixture=TemporaryDirectory(prefix="kinseso-billing-")
  env.update(QA_STRIPE_DIR=stripe_fixture.name,STRIPE_TEST_SECRET_KEY="sk_test_"+secrets.token_hex(16),
             STRIPE_TEST_WEBHOOK_SECRET=secrets.token_hex(32))
-if os.environ.get("RETENTION_ONLY")=="yes" or os.environ.get("ALERTS_ONLY")=="yes":
+if any(os.environ.get(mode+"_ONLY")=="yes" for mode in ("RETENTION","ALERTS","RECOVERY")):
  env.update(NODE_OPTIONS="--require="+os.path.abspath("tests/local-recordings.cjs"),
             VERCEL_ENV="development",VERCEL_GIT_COMMIT_REF="main",NEXTAUTH_SECRET=env["TRUST_PREVIEW_SECRET"])
 server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p','3456'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
@@ -50,7 +50,7 @@ try:
  time.sleep(3)
  with sync_playwright() as p:
   calls=os.environ.get("CALLS_ONLY")=="yes"
-  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls or os.environ.get("CAMERA_ONLY")=="yes" else []
+  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls or os.environ.get("CAMERA_ONLY")=="yes" or os.environ.get("RECOVERY_ONLY")=="yes" else []
   b=p.chromium.launch(executable_path='/usr/bin/chromium',args=flags)
   def login(who):
    ctx=b.new_context(viewport={'width':390,'height':844})
@@ -66,12 +66,18 @@ try:
    return ctx.request.post(url+'/api/v1/'+route,headers={'origin':origin},data=data)
   def get(ctx,route):
    return ctx.request.get(url+'/api/v1/'+route)
-  if os.environ.get("RETENTION_ONLY")=="yes" or os.environ.get("ALERTS_ONLY")=="yes":
+  if any(os.environ.get(mode+"_ONLY")=="yes" for mode in ("RETENTION","ALERTS","RECOVERY")):
    from incident_retention import check_retention
    owner,other=login("free"),login("agencyone")
    for ctx in (owner,other):
     ctx.route("**/*",lambda r:r.continue_() if r.request.url.startswith((url+"/","blob:","data:")) else r.abort())
-   if os.environ.get("ALERTS_ONLY")=="yes":
+   if os.environ.get("RECOVERY_ONLY")=="yes":
+    from case_recovery import check_recovery,check_first_clip
+    monitor=login("free")
+    monitor.route("**/*",lambda r:r.continue_() if r.request.url.startswith((url+"/","blob:","data:")) else r.abort())
+    check_recovery(url,owner,monitor,other,post,get,os.environ.get("RECOVERY_TEST_OUTPUT"))
+    check_first_clip(url,owner,post,get,os.environ.get("RECOVERY_TEST_OUTPUT"))
+   elif os.environ.get("ALERTS_ONLY")=="yes":
     from camera_alerts import check_alerts
     check_alerts(url,owner,other,post,get,os.environ.get("ALERT_TEST_OUTPUT"))
    else:

@@ -1917,3 +1917,120 @@ test("Clip time comparison exposes old footage and camera clock discrepancies",(
  assert.match(recordingGap(5,5+2*86400000),/^2d 0h /)
  assert.match(recordingGap(60000,50000),/^After/)
 })
+
+import {searchWindow,fitsCase} from "../trust/lib/interruption-clips.ts"
+test("Signal window uses the first return, the search time for ongoing loss and the detection time for legacy cases",()=>{
+ assert.deepEqual(searchWindow(5000,8000,15000,12000),{from:1000,end:12000,endReason:"return"})
+ assert.deepEqual(searchWindow(5000,8000,15000,undefined,true),{from:1000,end:15000,endReason:"search"})
+ assert.deepEqual(searchWindow(5000,8000,15000),{from:1000,end:8000,endReason:"alert"})
+ assert.equal(searchWindow(5000,8000,15000,19000).end,8000)
+ assert.equal(searchWindow(5000,2000,15000),null)
+ assert.equal(searchWindow(undefined,2000,15000),null)
+})
+test("Recovery respects existing linked footage, byte and count limits",()=>{
+ const result={linked:7,used:15000000}
+ assert.ok(fitsCase(result,[{bytes:1000000}]))
+ assert.ok(!fitsCase(result,[{bytes:1000001}]))
+ assert.ok(!fitsCase(result,[{bytes:14},{bytes:15}]))
+ assert.ok(!fitsCase({...result,mainUnavailable:true},[{bytes:14}]))
+})
+async function lossFixture(tenant){
+ const d=(await call("devices",{label:"Camera one"},tenant)).id
+ const root="devices/"+d+"/"
+ const {key}=await call(root+"pair",{},tenant)
+ await call(root+"heartbeat",{key},tenant)
+ db.prepare("UPDATE records SET body=json_set(body,'$.lastSeen',?) WHERE tenant=? AND kind='devices' AND id=?")
+   .run(Date.now()-42000,tenant,d)
+ const event=(await call("watch",{dashboard:true},tenant)).interruptions[0]
+ const path="incidents/"+event.id
+ const lookup=()=>call(path+"/recovery",undefined,tenant)
+ async function seed(delta,override={},owner=tenant){
+   const id=crypto.randomUUID()
+   const bytes=new TextEncoder().encode("test clip "+id).buffer
+   const body={device:d,capture:event.lastSeen+delta,bytes:bytes.byteLength,status:"Verified",
+     ticket:"private-access",key:"private-device",verified:Date.now(),sha256:await hash(bytes),until:Date.now()+86400000,...override}
+   db.prepare("INSERT INTO records(tenant,kind,id,body,created) VALUES(?,'uploads',?,?,?)").run(owner,id,JSON.stringify(body),Date.now())
+   await env.BUCKET.put("clips/"+id,bytes)
+   return id
+ }
+ return {d,root,key,event,path,lookup,seed}
+}
+test("Recovery lists only this camera's verified unexpired matches, respects ownership and omits credentials",async()=>{
+ const who="late-search"
+ const {event,seed,path,lookup}=await lossFixture(who)
+ const b=await seed(19000),a=await seed(-4000)
+ await seed(-4001)
+ await seed(1000,{device:crypto.randomUUID()})
+ await seed(2000,{status:"Deleted"})
+ await seed(3000,{status:"Quarantined"})
+ await seed(4000,{status:"Pending"})
+ await seed(4500,{until:Date.now()-1})
+ await seed(5000,{verified:event.lastSeen})
+ await seed(6000,{},"foreign-clips")
+ await seed(100000)
+ await call(path+"/recovery",undefined,"foreign-clips",404)
+ const r=await lookup()
+ assert.equal(r.endReason,"search")
+ assert.equal(r.rev,0)
+ assert.deepEqual(r.clips.map(c=>c.id),[a,b])
+ assert.doesNotMatch(JSON.stringify(r),/ticket|private-|notes|key|playback/)
+ const x=await call("incidents",{title:"Other incident"},who)
+ await call("incidents/"+x.id+"/recovery",undefined,who,404)
+ await call(path+"/recovery",{},who,405)
+})
+test("A first returning signal closes only that interruption, including after a new pairing",async()=>{
+ const who="late-pair"
+ const {root,path,lookup,seed,event}=await lossFixture(who)
+ const {key}=await call(root+"pair",{},who)
+ await call(root+"heartbeat",{key},who)
+ const initial=await lookup()
+ assert.equal(initial.endReason,"return")
+ assert.ok(initial.end>=event.created)
+ await new Promise(r=>setTimeout(r,5))
+ await call(root+"heartbeat",{key},who)
+ const late=await seed(15000)
+ await seed(initial.end-event.lastSeen+1)
+ const after=await lookup()
+ assert.equal(after.end,initial.end)
+ assert.deepEqual(after.clips.map(x=>x.id),[late])
+ assert.equal((await call(path,undefined,who)).rev,0)
+ await call(root+"interruption",{key},who)
+ await call(root+"heartbeat",{key},who)
+ assert.equal((await lookup()).end,initial.end)
+})
+test("Attaching a late main clip and supporting clips preserves retention, reopens review and resists stale changes",async()=>{
+ const who="late-attach"
+ const {seed,path,lookup}=await lossFixture(who)
+ const main=await seed(1000),extra=await seed(3000),support=await seed(9000)
+ const dates=(await lookup()).clips.map(c=>c.until)
+ await call(path,{rev:0,status:"Confirmed",notes:"Keep this text"},who,200,"PATCH")
+ await call(path+"/evidence",{rev:0,clip:main},who,409)
+ const item=await call(path+"/evidence",{rev:1,clip:main},who)
+ assert.equal(item.status,"Review")
+ assert.deepEqual((await lookup()).clips.map(c=>c.id),[extra,support])
+ await call(path+"/context",{rev:2,supporting:[support]},who)
+ const found=await lookup()
+ assert.equal(found.linked,2)
+ assert.equal(found.clips[0].id,extra)
+ const complete=await call(path+"/context",{rev:3,supporting:[support,extra]},who)
+ assert.equal(complete.notes,"Keep this text")
+ assert.deepEqual(complete.context.map(c=>c.id),[extra,support])
+ assert.equal((await lookup()).clips.length,0)
+ const receipt=await call(path+"/retention",{rev:4,action:"check"},who)
+ assert.ok(receipt.complete)
+ assert.deepEqual(receipt.rows.map(r=>r.until),dates)
+ await call("evidence/"+main,undefined,who,200,"DELETE")
+ assert.equal((await lookup()).mainUnavailable,true)
+})
+test("The search covers uploads outside the latest Vault page, limits results and excludes previously linked IDs",async()=>{
+ const who="late-window"
+ const {seed,path,lookup}=await lossFixture(who)
+ const ids=[]
+ for(let i=0;i<42;i++)ids.push(await seed(1000+i))
+ for(let i=0;i<101;i++)await seed(-9000)
+ const r=await lookup()
+ assert.equal(r.more,true)
+ assert.deepEqual(r.clips.map(c=>c.id),ids.slice(0,40))
+ await call(path+"/evidence",{rev:0,clip:ids[0]},who)
+ assert.deepEqual((await lookup()).clips.map(c=>c.id),ids.slice(1,41))
+})

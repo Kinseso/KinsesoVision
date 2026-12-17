@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Find footage after a camera reconnects</h2>
+   <p>Open a camera interruption in <a href="/trust/app/incidents" className="underline text-teal-200">Incidents</a> and choose Find related clips. Preview recordings from the same camera, compare recording and verification times, then choose what to link. If a case has no main recording, select one first.</p>
+   <p>Only verified uploads appear. Reconnect the recording device and retry pending uploads if needed. Camera clocks can differ. Linking does not extend expiry dates. Choose Check recordings to review retention.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Hear when a camera loses its signal</h2>
    <p>Open the <a className="underline text-teal-200" href="/trust/app/dashboard#monitor-heading">TrustCloud dashboard</a> on a second device. Choose Turn on sound to hear a test chime. New camera interruptions can then sound while this dashboard stays open. Sleep, a muted device or a lost internet connection can delay or silence alerts.</p>
    <p>Filter recent interruptions by Needs review. See whether a signal returned and whether the case lists a recording. Open the case and choose Check recordings to verify the files. The time shown by a camera may differ from the server clock.</p>

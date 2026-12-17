@@ -2,6 +2,8 @@
 import {useState,type ReactNode} from "react";
 import {timestamp,type Moment} from "./ReviewPlayer";
 import {api} from "./site";
+import InterruptionClips from "./InterruptionClips";
+import type {Candidate} from "../lib/interruption-clips";
 import TimelinePicker, {type Option} from "./TimelinePicker";
 import {type Source} from "../lib/case-timeline";
 
@@ -9,7 +11,7 @@ type Decision = {
   rev:number; time:number; reviewer:string; severity:string; status:string; changes:string[];
 };
 export type Incident = {
-  title:string; created:number; capture?:number; model?:string; score?:number;
+  title:string; created:number; interruption?:boolean; capture?:number; model?:string; score?:number;
   clip?:string; context?:Source[]; recording?:{capture:number; bytes:number; sha256:string};
   id:string; rev:number; status:string; severity?:string; reviewer?:string;
   notes?:string; moments?:Moment[]; history?:Decision[];
@@ -27,13 +29,15 @@ export function decisionLine(event:Decision) {
   ].join(" · ");
 }
 
-export default function CaseReview({item, options, player, onUpdate, onDirty}:{
+export default function CaseReview({item, options, player, onUpdate, onDirty, remember}:{
+  remember:(clips:Candidate[])=>void;
   player:(moments:Moment[],onChange:(next:Moment[])=>void)=>ReactNode;
   options:Option[]; onDirty:(changed:boolean)=>void;
   item:Incident; onUpdate:(updated:Incident)=>void;
 }) {
   const [draft, setDraft] = useState<Draft>();
   const [clip, choose] = useState("");
+  const [recovering, setRecovering] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [busy, lock] = useState(false);
   const [message, say] = useState("");
@@ -45,7 +49,7 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
     onDirty(true);
     setDraft(d => ({rev:d?.rev ?? item.rev, changes:{...d?.changes,...changes}}));
   }
-  async function save(status:string,attach=false,supporting?:string[]) {
+  async function save(status:string,attach=false,supporting?:string[],main=clip) {
     if (busy || stale) return;
     const path="incidents/"+item.id;
     lock(true);
@@ -54,9 +58,9 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
       const saved=supporting
         ? await api(path+"/context",{rev:item.rev,supporting})
         : attach
-        ? await api(path+"/evidence",{rev:item.rev,clip})
+        ? await api(path+"/evidence",{rev:item.rev,clip:main})
         : await api(path,{rev:item.rev,...draft?.changes,status},"PATCH");
-      setSelecting(false);
+      setSelecting(false);setRecovering(false);
       choose("");
       onDirty(false);
       setDraft(undefined);
@@ -67,7 +71,7 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
       try {
         const latest=await api(path);
         if(latest.rev!==item.rev){
-          setSelecting(false);
+          setSelecting(false);setRecovering(false);
           onDirty(true);
           setDraft(d=>d ?? {rev:item.rev,changes:{}});
           onUpdate(latest);
@@ -80,14 +84,20 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
   return <>
     <small>Version {item.rev+1} · {current.reviewer} · {current.severity} priority</small>
     <fieldset disabled={busy} style={{minWidth:0,border:0,padding:0}}>
-      {item.clip && <fieldset disabled={selecting} style={{minWidth:0,border:0,padding:0}}>
+      {item.interruption&&<InterruptionClips key={"recovery-"+item.rev} id={item.id} rev={item.rev}
+        disabled={!!draft||selecting||!!clip} remember={remember}
+        onChange={pending=>{setRecovering(pending);onDirty(pending);say("")}}
+        link={ids=>item.clip
+          ?void save("Review",false,[...(item.context??[]).map(c=>c.id),...ids])
+          :void save("Review",true,undefined,ids[0])}/>}
+      {item.clip && <fieldset disabled={selecting||recovering} style={{minWidth:0,border:0,padding:0}}>
         {player(fields.moments,moments=>change({moments}))}
       </fieldset>}
-      {item.clip && <TimelinePicker key={item.rev} item={item} options={options} disabled={!!draft}
+      {item.clip && !recovering && <TimelinePicker key={item.rev} item={item} options={options} disabled={!!draft}
         onSelection={pending=>{setSelecting(pending);onDirty(pending);say("");}}
         save={ids=>void save("Review",false,ids)}/>}
       {selecting && <p role="status">Save the timeline or reset your selection to continue reviewing.</p>}
-      <fieldset disabled={selecting} style={{minWidth:0,border:0,padding:0}}>
+      <fieldset disabled={selecting||recovering} style={{minWidth:0,border:0,padding:0}}>
       {!item.clip && <div>
         {options.length ? <>
           <label>Link a verified recording

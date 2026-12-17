@@ -58,3 +58,11 @@ The verified Beta 47 baseline is a45485306f38, production deployment dpl_GYpEWiB
 - TrustCloud Dashboard can play a test sound and chime for new interruptions in the open tab. The sound starts off. It is silent on initial load, repeated checks, case edits and recovery. A browser that sleeps or goes offline may delay alerts. There are no background or external notifications.
 - Show the latest 20 interruptions with current review status, signal recovery, the main clip's listed expiry and its timing relative to the last signal. The camera clock is untrusted. Verify stored bytes in Incidents. No schema, payment or retention policy changes.
 - Run the release browser checks, ALERTS_ONLY and RETENTION_ONLY with a disposable local database. Check muted, offline and recovered states, correct clip availability after automatic retention, review filtering, case playback and other-account denial. A real camera and phone speaker need separate testing.
+
+## Beta 49 release checklist
+
+The verified Beta 48 baseline is 7cd07b0c9a30, deployment dpl_fgCD3811CfZEx23Cd3AEA6Yd78ti. Remote rollback tag `rollback/pre-beta49-7cd07b0` points to that commit.
+
+- Select a camera interruption in Incidents and choose Find related clips. Search only verified, unexpired recordings for this account and camera, excluding any already on the timeline. The first returning signal sets the upper time limit for new alerts. Older alerts without a return time use the original alert time. Check the footage because camera clocks can differ.
+- Preview and select a main recording if necessary, then add supporting clips. Linking does not extend expiry dates. Check recordings remains the separate integrity and retention step. No schema, billing or external notification changes.
+- Run the 318 automated tests, release browser checks and RECOVERY_ONLY, RETENTION_ONLY and ALERTS_ONLY locally. Use a disposable database and a virtual camera to check reconnection, access restrictions, empty results, first clip selection, timeline persistence and expiry. Verify release health, guest access and public menus after deployment. Test the real camera and phone separately.

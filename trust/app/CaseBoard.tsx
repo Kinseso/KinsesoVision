@@ -305,6 +305,7 @@ export default function CaseBoard({initial, clips, name}:{initial:Incident[];cli
         <h2>{item.title}</h2><small>Case {item.id}</small>
         {item.model && <p>{item.model} · {Math.round((item.score||0)*100)}% of sampled pixels changed. Review the original before making a decision.</p>}
         <CaseReview item={item} onUpdate={update} onDirty={mark}
+          remember={rows=>setList(old=>[...rows,...old.filter(c=>!rows.some(x=>x.id===c.id))])}
           player={(moments,onChange)=><Recording key={[item.clip,...(item.context??[]).map(c=>c.id)].join(":")} item={item} clips={list} name={name} moments={moments} onChange={onChange}/>}
           options={list.map(c=>({id:c.id,label:describe(c,name),bytes:c.bytes,capture:c.capture,device:c.device}))}/>
         {item.clip&&<CaseRetention key={"retention-"+item.rev} item={item} clips={list} dirty={dirty} onChecked={rows=>{
