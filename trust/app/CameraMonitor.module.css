@@ -1,0 +1,65 @@
+.monitor {
+  color:#102b42;
+  border:1px solid #cfdee6;
+  border-radius:18px;
+  background:#fff;
+  padding:clamp(16px,3vw,26px);
+  overflow-wrap:anywhere;
+  margin:20px 0;
+  box-shadow:0 5px 20px rgba(32,68,90,.04);
+}
+.monitor h3,.monitor h4,.heading,.signal,.signals,.meta,.filters,.sound,.link,.clip span,
+.done,.back,.lost,.pending {display:flex;align-items:center;gap:9px}
+.heading,.signal,.meta,.filters,.sound {flex-wrap:wrap}
+.heading,.signal,.link {justify-content:space-between}
+.monitor h3,.monitor h4 {font-weight:700;letter-spacing:-.025em;line-height:1.25;margin:0}
+.monitor h3 {font-size:23px;scroll-margin-top:84px}
+.monitor h4 {font-size:19px}
+.monitor svg {flex:none}
+.monitor h3 svg,.link svg {color:#007970}
+.monitor button {min-height:44px;padding:10px 15px;max-width:100%;gap:7px}
+.monitor :focus-visible {outline:3px solid #a65900;outline-offset:3px}
+.monitor small {display:block;line-height:1.48;font-size:14px;color:#496276}
+.monitor .checked,.monitor .offline {font-size:14px;font-weight:600;margin:5px 0 17px}
+.monitor .offline {color:#862a30}
+.signals {display:grid;gap:8px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.signals:empty {margin:0}
+.signal {min-width:0;background:#f3f7fa;border-radius:12px;padding:13px 16px}
+.signal>div {min-width:0}
+.signal b {font-size:16px}
+.signal small {margin-top:3px;font-size:13px}
+.done,.back,.lost,.pending {border-radius:8px;padding:5px 9px;font-size:13px;font-weight:bold;gap:6px;line-height:1.4}
+.done {background:#e5edf3;color:#31536c}
+.back {background:#d6f6eb;color:#075f50}
+.lost {background:#ffe0dc;color:#952f24}
+.pending {background:#fff0ce;color:#754800}
+.sound {gap:11px 16px;margin:15px 0 10px}
+.sound small {flex:1 1 235px;min-width:0}
+.monitor .sound button,.monitor .more {color:#065e58;background:#f4fcfb;border:1px solid #9ecfc8}
+.monitor .sound button:hover,.monitor .more:hover {color:#064b47;background:#dff6f1}
+.history {border-top:1px solid #d9e5eb;margin-top:19px;padding-top:19px}
+.filters {gap:3px;border-radius:11px;background:#edf3f7;padding:3px}
+.monitor .filters button {font-size:14px;padding:9px 11px;color:#334e64;background:transparent}
+.monitor .filters button[aria-pressed=true] {background:#153b52;color:white}
+.monitor .filters button:hover {text-decoration:underline}
+.cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,293px),1fr));gap:12px;margin:14px 0}
+.event {min-width:0;padding:16px;border:1px solid #d7e4eb;border-radius:14px;position:relative;background:#fff}
+.event:hover {border-color:#29857b}
+.meta {gap:6px}
+.link {font-size:17px;line-height:1.34;font-weight:700;margin:12px 0 5px;color:#005e59}
+.link span {min-width:0}
+.link::after {content:"";position:absolute;inset:0;border-radius:14px}
+.link:hover {text-decoration:underline}
+.clip,.missing {display:block;font-size:14px;border-top:1px solid #e2ecf1;margin-top:12px;padding-top:10px}
+.clip span {font-weight:600;gap:6px}
+.clip small {margin-top:4px}
+.missing {color:#765007}
+.monitor .more {margin:6px 0 12px}
+.sr {clip-path:inset(50%);position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap}
+@media(max-width:520px){
+  .monitor h3 {font-size:21px}
+  .monitor button {font-size:14px;padding:10px 12px}
+  .filters {width:100%}
+  .monitor .filters button {flex:1 1 auto;font-size:13px;padding:8px}
+  .event,.signal {padding:13px}
+}

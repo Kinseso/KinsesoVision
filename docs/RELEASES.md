@@ -50,3 +50,11 @@ The verified Beta 46 baseline is 860bfd951cc2, deployment dpl_F5q8i9FDcEixefPJXd
 
 - TrustCloud Incidents checks the stored files against their SHA-256 fingerprints, shows expiry dates and exports a private JSON report. A user can extend all linked clips together within the plan allowance. An unavailable or changed clip prevents the extension. There is no automatic renewal, schema change or payment change.
 - Run the 307 automated checks, the local release browser test and the RETENTION_ONLY fixture. Check a three-camera case, a denied second account, a missing recording, a stale edit and the downloaded dates. Verify release health and the public menus after deployment. Separate hardware testing is still needed.
+
+## Beta 48 release checklist
+
+The verified Beta 47 baseline is a45485306f38, production deployment dpl_GYpEWiBbmAEXP9RCCQS6XaqPdMdh. The rollback reference is `rollback/pre-beta48-a454853`.
+
+- TrustCloud Dashboard can play a test sound and chime for new interruptions in the open tab. The sound starts off. It is silent on initial load, repeated checks, case edits and recovery. A browser that sleeps or goes offline may delay alerts. There are no background or external notifications.
+- Show the latest 20 interruptions with current review status, signal recovery, the main clip's listed expiry and its timing relative to the last signal. The camera clock is untrusted. Verify stored bytes in Incidents. No schema, payment or retention policy changes.
+- Run the release browser checks, ALERTS_ONLY and RETENTION_ONLY with a disposable local database. Check muted, offline and recovered states, correct clip availability after automatic retention, review filtering, case playback and other-account denial. A real camera and phone speaker need separate testing.

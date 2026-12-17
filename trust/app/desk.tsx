@@ -1,6 +1,7 @@
 "use client";
 import {includesClip} from "../lib/case-timeline";
 import CaseBoard from "./CaseBoard";
+import CameraMonitor from "./CameraMonitor";
 import PendingUploads from "./PendingUploads";
 import {DemoLink} from "./CameraStories"
 import CloseAccount from "./CloseAccount"
@@ -102,6 +103,7 @@ function MemberView({ page: p }: { page: string }) {
     [device, choose] = useState(""),
     [url, share] = useState("");
   useEffect(()=>{
+    if(p==="dashboard" && d && location.hash==="#monitor-heading") document.getElementById("monitor-heading")?.scrollIntoView()
     if(p==="evidence" && d && location.hash==="#expiring") document.getElementById("expiring")?.scrollIntoView()
   },[p,!!d])
   async function load() {
@@ -163,7 +165,7 @@ function MemberView({ page: p }: { page: string }) {
     checkingNow(true)
     try{
       const info=await api("watch",{dashboard:true})
-      if(!Array.isArray(info?.cameras)||!Array.isArray(info.notifications))throw Error("Invalid response")
+      if(!Array.isArray(info?.cameras)||!Array.isArray(info.notifications)||!Array.isArray(info.interruptions))throw Error("Invalid response")
       set((old:any)=>old&&({...old,devices:info.cameras,notifications:info.notifications,
         monitor:info,settings:{...old.settings,alerts:info.alerts}}))
       monitorOffline(!navigator.onLine)
@@ -271,41 +273,8 @@ function MemberView({ page: p }: { page: string }) {
               {p === "dashboard" && (
                 <>
                   <SocialLink />
-                  <section className="panel" aria-labelledby="monitor-heading" style={{overflowWrap:"anywhere"}}>
-                    <div className="row">
-                      <h3 id="monitor-heading">Camera alerts</h3>
-                      <button type="button" disabled={checking} onClick={()=>void refreshMonitor()}>Check now</button>
-                    </div>
-                    <p role="status">{offline?"Monitor offline. The last camera status may be out of date.":!d.monitor?"Checking cameras…":
-                      "Last checked "+new Date(d.monitor.checked).toLocaleTimeString("en-GB")}</p>
-                    {active.map(camera=><div key={camera.id} className="row">
-                      <b>{camera.label}</b>
-                      <span>{offline||!d.monitor?"Status unknown":camera.armed?"Signal received":
-                        camera.status==="Interrupted"?"Signal lost":camera.status||"Not recording"}</span>
-                      <small>Last signal · {time(camera.lastSeen)}</small>
-                    </div>)}
-                    {!active.length&&<a className="link" href="/trust/app/devices">Register a camera</a>}
-                    <small>Keep this dashboard open on a second device. It checks every 10 seconds and flags a missing signal after 30 seconds. Browser sleep can delay checks. Alerts appear here only.</small>
-                    {!d.settings.alerts&&<p>Alerts are off. <a className="link" href="/trust/app/settings">Review settings</a></p>}
-                    <div aria-live="polite" aria-relevant="additions">
-                  {d.settings.alerts &&
-                    d.notifications
-                      .filter((n: any) => n.interruption)
-                      .slice(0, 5)
-                      .map((n: any) => (
-                        <a
-                          className="notice row"
-                          key={n.id}
-                          href={"/trust/app/incidents#case-"+n.id}
-                        >
-                          {n.title} · {time(n.created)} ·{" "}
-                          {n.clip
-                            ? "Check the expiry of the last verified clip in Evidence Vault"
-                            : "No confirmed clip found"}
-                        </a>
-                      ))}
-                    </div>
-                  </section>
+                  <CameraMonitor monitor={d.monitor} cameras={active} checking={checking}
+                    offline={offline} check={()=>void refreshMonitor()}/>
                   {stats}
                   <a href="/trust/app/incidents" className="btn">Review incidents · {d.monitor?.open??cases.filter(x=>x.status==="Review").length} open</a>
                   {expiring.length > 0 && <section className="panel">

@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Hear when a camera loses its signal</h2>
+   <p>Open the <a className="underline text-teal-200" href="/trust/app/dashboard#monitor-heading">TrustCloud dashboard</a> on a second device. Choose Turn on sound to hear a test chime. New camera interruptions can then sound while this dashboard stays open. Sleep, a muted device or a lost internet connection can delay or silence alerts.</p>
+   <p>Filter recent interruptions by Needs review. See whether a signal returned and whether the case lists a recording. Open the case and choose Check recordings to verify the files. The time shown by a camera may differ from the server clock.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Keep a case’s recordings together</h2>
    <p>Open a saved case in <a className="underline text-teal-200" href="/trust/app/incidents">Incidents</a> and choose Check recordings. TrustCloud compares each file to its saved fingerprint and lists its expiry date. Download a check report or extend all linked clips together if your plan allows.</p>
    <p>If a recording is unavailable or its fingerprint doesn’t match, expiry dates stay unchanged. Keep a separate encrypted backup of important clips.</p>
