@@ -1,6 +1,5 @@
 import {z} from "zod"
-export const organisations=["Demo airline","Demo airport","Demo seaport"] as const
-export const fields=["alias","check status","synthetic document present"] as const
+import {organisations,fields} from "./arrival-options.ts"
 export const previewRequest=z.object({
  consent:z.string().uuid(),recipient:z.enum(organisations)
 }).strict()

@@ -2,7 +2,7 @@
 import CloseAccount from "./CloseAccount"
 import {useSession} from "next-auth/react"
 import PlanPanel from "./PlanPanel"
-import {organisations} from "../lib/arrival-sandbox"
+import {organisations} from "../lib/arrival-options"
 import SocialLink from "./social-link";
 import { useState, useEffect } from "react";
 import {useEffectEvent} from "./event";

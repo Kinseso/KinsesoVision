@@ -1,6 +1,6 @@
 "use client"
 import {useState} from "react"
-import {organisations,fields} from "../../trust/lib/arrival-sandbox"
+import {organisations,fields} from "../../trust/lib/arrival-options"
 import styles from "../Showcase.module.css"
 
 export default function ArrivalPartners(){

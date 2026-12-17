@@ -1,5 +1,5 @@
 """Check production-build headers locally. Staff session and enrolment are browser fixtures."""
-import os,secrets,subprocess,time
+import os,re,secrets,subprocess,time
 from playwright.sync_api import sync_playwright
 origin="http://localhost:3495"
 env=dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], NEXTAUTH_URL=origin,
@@ -14,6 +14,35 @@ try:
   for width in (320,1366):
    page=browser.new_page(viewport=dict(width=width,height=890),service_workers="block")
    page.set_default_timeout(18000)
+   page.add_init_script("""window.violations=[];
+     addEventListener('securitypolicyviolation', e=>violations.push([e.effectiveDirective,e.blockedURI.split("?")[0]]))""")
+   def check_document(res):
+    h=res.headers
+    assert res.ok and h["x-frame-options"]=="DENY" and "no-store" in h["cache-control"],res.url
+    nonce=re.search(r"script-src 'nonce-([^']+)'",h["content-security-policy"])[1]
+    assert page.evaluate("n=>document.scripts.length>0 && [...document.scripts].every(s=>s.nonce===n)",nonce),res.url
+    assert page.evaluate("violations")==[],(res.url,page.evaluate("violations"))
+    assert page.evaluate("['camera','microphone','geolocation','display-capture'].every(k=>!document.featurePolicy.allowsFeature(k))")
+    return nonce
+   page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(origin+"/") and r.request.method=="GET" else r.abort())
+   page.goto(origin+"/")
+   with page.expect_response(lambda r:r.url==origin+"/login" and r.request.resource_type=="document") as login:
+    page.locator('header a[href="/login"]').first.click()
+   previous=None
+   for path in ("/login","/login","/login/staff","/register","/access#sample","/admin","/trust/app/settings"):
+    res=login.value if previous is None else page.goto(origin+path)
+    page.locator('header a[href="/login"]').first.wait_for(state="attached")
+    if path in ("/login","/login/staff","/register"):
+     page.get_by_role("button",name="Show password",exact=True).click()
+     page.get_by_role("button",name="Hide password",exact=True).wait_for()
+    if path=="/access#sample":
+     page.locator('input[name="confirm"]').wait_for()
+     assert "#" not in page.url
+    nonce=check_document(res)
+    assert nonce!=previous
+    previous=nonce
+   page.unroute("**/*")
+   print(width,"account navigation, nonce, permissions, recovery and hydration passed")
    leaks=[]
    def route(r):
     req=r.request
@@ -31,6 +60,8 @@ try:
    page.route("**/*",route)
    page.clock.install()
    res=page.goto(origin+"/staff-setup",wait_until="domcontentloaded")
+   page.wait_for_load_state("load")
+   check_document(res)
    h=res.headers
    assert res.ok and h["x-frame-options"]=="DENY" and h["referrer-policy"]=="no-referrer"
    assert "no-store" in h.get("cache-control",""),h.get("cache-control")
