@@ -2,9 +2,11 @@
 import {useEffect,useRef,useState} from "react"
 import {ArrowUpRight,AudioLines,Camera,ChevronDown,Clock3,RefreshCw,Volume2,VolumeX,Wifi,WifiOff} from "lucide-react"
 import {newInterruptions,recordingGap,signalBack,type CameraSignal,type Interruption,type Observation} from "../lib/camera-alerts"
+import EvidenceAlerts from "./EvidenceAlerts"
+import type {Attention} from "../lib/evidence-alerts"
 import styles from "./CameraMonitor.module.css"
 
-type Monitor=Observation & {cameras:CameraSignal[];alerts:boolean}
+type Monitor=Observation & Attention & {moreDeadlines?:boolean;cameras:CameraSignal[];alerts:boolean}
 const time=(n:number)=>new Date(n).toLocaleTimeString("en-GB")
 const date=(n:number)=>new Date(n).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"})
 
@@ -165,6 +167,7 @@ export default function CameraMonitor({monitor,cameras,checking,offline,check}:{
       <Sound monitor={monitor} offline={offline}/>:
       <p>Alerts are off. <a className="link" href="/trust/app/settings">Review settings</a></p>)}
     <small>Keep this dashboard open on a second device. It checks every 10 seconds and flags a missing signal after 30 seconds. Browser sleep can delay alerts.</small>
+    {monitor?.alerts&&<EvidenceAlerts monitor={monitor} offline={offline}/>}
     {monitor?.alerts&&<History monitor={monitor} offline={offline}/>}
   </section>
 }

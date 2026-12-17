@@ -149,3 +149,17 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
    sub.currency==="GBP"&&sub.interval_unit==="monthly"&&sub.interval===1)
  return {stage:sub.status==="active"?"active":sub.status==="pending_customer_approval"?"pending":"stopped"}
 }
+
+// Authentication plus a provider read. Never create a product, mandate or
+// subscription while checking access. Discard all merchant and plan details.
+export async function checkConnection(env:Env,method:Method,send:typeof fetch=fetch){
+ const call=await sandboxClient(env,method,"0".repeat(32),send)
+ if(method==="paypal"){
+  const result=await call("/v1/billing/plans?page_size=1")
+  requireMatch(Array.isArray(result.plans))
+ }else{
+  const result=await call("/creditors?limit=1")
+  requireMatch(Array.isArray(result.creditors))
+ }
+ return {connected:true,method}
+}

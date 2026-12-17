@@ -140,3 +140,33 @@ test("Collection checks reject ambiguous histories and stay offline outside the 
  }
  assert.equal(calls,0)
 })
+
+const {checkConnection}=require("../app/lib/gateway-sandbox.ts")
+test("Connection checks use only sandbox authentication and reads and withhold provider data",async()=>{
+ const requests=[]
+ const fake=async(url,opts)=>{
+  requests.push([url,opts.method])
+  assert.equal(opts.redirect,"error")
+  assert.equal(opts.cache,"no-store")
+  if(url.endsWith("token"))return response({token_type:"Bearer",access_token:"fixture"})
+  if(url.includes("billing/plans"))return response({plans:[]})
+  return response({creditors:[{id:"CR_PRIVATE"}]})
+ }
+ for(const method of ["paypal","gocardless"])
+  assert.deepEqual(await checkConnection(env,method,fake),{connected:true,method})
+ assert.deepEqual(requests,[
+  ["https://api-m.sandbox.paypal.com/v1/oauth2/token","POST"],
+  ["https://api-m.sandbox.paypal.com/v1/billing/plans?page_size=1","GET"],
+  ["https://api-sandbox.gocardless.com/creditors?limit=1","GET"]
+ ])
+})
+test("Connection checks reject absent keys, production, redirects, invalid auth and malformed replies",async()=>{
+ let count=0
+ for(const method of ["paypal","gocardless"]){
+  for(const cfg of [{},{...env,VERCEL_ENV:"production"},{...env,KINSESO_BILLING_MODE:"live"}])
+   await assert.rejects(checkConnection(cfg,method,()=>{count++}))
+  await assert.rejects(checkConnection(env,method,async()=>new Response("",{status:302})))
+  await assert.rejects(checkConnection(env,method,async()=>response({})))
+ }
+ assert.equal(count,0)
+})

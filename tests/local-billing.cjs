@@ -41,7 +41,11 @@ async function run(plan,pence){
  const account=()=>db.billingAccount.findUniqueOrThrow({where:{userId}})
  const item={price:{id:cfg.prices[plan],currency:"gbp",unit_amount:pence,recurring:{interval:"month"}}}
  const state={customer,id:sub,livemode:false,items:{data:[item]},status:"trialing",trial_start:now,trial_end:trial}
- subs.set("subscriptions/"+sub,state)
+ Object.defineProperty(state,"latest_invoice",{enumerable:true,get:()=>({
+  status:"paid",livemode:false,customer,subscription:sub,currency:"gbp",amount_paid:pence,
+  amount_due:pence,amount_remaining:0,lines:{data:[{price:item.price,amount:pence,period:{end:item.current_period_end}}]}
+ })})
+ subs.set("subscriptions/"+sub+"?expand[]=latest_invoice",state)
  const created="evt_"+id()
  async function send(event="evt_"+id(),type="updated",extra="",live=false){
   const body=JSON.stringify({id:event,type:"customer.subscription."+type,livemode:live,data:{object:{id:sub}}})

@@ -23,3 +23,13 @@ The Payments page in the protected development preview has a separate test panel
 Once a test subscription exists, choose its provider and monthly price, then select **Check test payments**. This read-only check retrieves up to 30 days of PayPal transactions or the first 100 GoCardless payments. A notice flags additional pages. No subscription, invoice, entitlement or payment is created by this check.
 
 The totals separate collected, pending, failed or cancelled, and refunded or reversed payments. A partial refund puts the payment in the reversed count. A mismatch in the subscription reference, currency or gross price stops the check. The browser receives counts only. Confirm the individual transactions, settlement, renewal dates and any dispute in the provider dashboard before signing off a sandbox test.
+
+## Verify a connection before starting a subscription
+
+In the protected preview, choose Payments and select the test provider. Check connection authenticates and reads one page of plans from PayPal or creditors from GoCardless. The server discards the results and returns a connection status. A successful read proves neither subscription write access nor a collected payment. Check approval, collection, renewal, cancellation and failed payment recovery separately. The website never asks an administrator to paste credentials into the page.
+
+## Stripe renewal evidence
+
+An active subscription snapshot can precede collection of the renewal invoice. The application webhook now requires a paid, matching GBP invoice for the new period before approving a non-trial extension. Subscribe the application endpoint to invoice.paid in addition to lifecycle events before launch. Keep the previous period intact during an open invoice. Confirm the exact customer, subscription, price and invoice line end in the signed-event tests. Test the configured price catalogue before any change in plan terms. Credits, discounted or prorated invoices, refunds and disputes require separate acceptance testing.
+
+The isolated kinseso-stripe-sandbox receiver is a separate deployment. Its subscription ledger records provider status, including scheduled period changes before collection. Do not treat an updated ledger date as evidence of payment. Reconcile the provider invoice and test the application webhook separately. Keep live checkout disabled pending approval and payout verification.

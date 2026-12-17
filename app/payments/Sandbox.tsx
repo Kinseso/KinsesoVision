@@ -18,15 +18,17 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
  const [result,show]=useState<Result|null>(null)
  const [counts,report]=useState<Collections|null>(null)
  const [busy,wait]=useState(false)
+ const [connected,confirm]=useState(false)
  const [error,warn]=useState("")
- function clear(){show(null);report(null);warn("")}
- async function run(action:"trial"|"collections"){
+ function clear(){confirm(false);show(null);report(null);warn("")}
+ async function run(action:"trial"|"collections"|"connect"){
   if(busy)return
   clear();wait(true)
   try{
    const r=await fetch("/api/v1/gateway-sandbox",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({method,tier,action})})
    const res=await r.json()
    if(!r.ok)warn(res.error||"Check unavailable.")
+   else if(action==="connect"){if(res.connected===true&&res.method===method)confirm(true);else warn("Could not verify the sandbox connection.")}
    else if(action==="collections")report(res.collections)
    else show(res)
   }catch{warn("Connection lost. Check the provider before trying again.")}
@@ -40,6 +42,16 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
    {(Object.keys(methods) as Method[]).map(k=><button key={k} type="button" aria-pressed={method===k} onClick={()=>{clear();choose(k)}}
     className={"rounded-xl p-3 font-semibold "+(method===k?"bg-teal-200 text-slate-950":"border border-slate-500")}>{methods[k]}</button>)}
   </fieldset>
+  <div className="space-y-2 rounded-xl bg-slate-800 p-4">
+   {ready[method]?<>
+    <p>Check access without creating a subscription or requesting payment.</p>
+    <button type="button" disabled={busy} className="rounded-xl border border-teal-200 p-3" onClick={()=>void run("connect")}>Check {methods[method]} connection</button>
+    {connected&&<p role="status" className="text-teal-200">Connected to the {methods[method]} sandbox. Test buyer approval and collection still need checking.</p>}
+   </>:<>
+    <p>{method==="paypal"?"Add the sandbox app client ID and secret for a PayPal Business test account.":"Add a GoCardless sandbox access token."} Use the protected development branch in Vercel, then redeploy the preview. Keep all keys private.</p>
+    <a href={method==="paypal"?"https://developer.paypal.com/dashboard/applications/sandbox":"https://manage-sandbox.gocardless.com/"} target="_blank" rel="noreferrer" className="underline text-teal-200">Open {methods[method]} sandbox setup</a>
+   </>}
+  </div>
   <label className="block">Monthly test price
    <select disabled={busy} className="mt-2 block max-w-full rounded-xl bg-slate-800 p-3 text-white" value={tier} onChange={e=>{clear();plan(e.target.value as keyof typeof tiers)}}>
     {(Object.keys(tiers) as (keyof typeof tiers)[]).map(k=><option key={k} value={k}>{tiers[k]} · £{(monthlyPence[k]/100).toFixed(2)}</option>)}

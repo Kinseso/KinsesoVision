@@ -41,14 +41,14 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
   "@/app/lib/stripe-signature":require("../app/lib/stripe-signature.ts"),
   "@/app/lib/stripe-billing":{
    stripeConfig:()=>({secret,isLive:false,prices:{essential:"price_test"}}),
-   stripeRequest:async()=>{assert.ok(locked);return sub}
+   stripeRequest:async path=>{assert.ok(locked);assert.equal(path,"subscriptions/sub_test?expand[]=latest_invoice");return sub}
   }
  }
  const {POST}=load("app/api/billing/webhook/route.ts",deps)
  const {hasPaidAccess}=load("app/lib/billing-access.ts",deps)
  async function deliver(id,live=false,key=secret){
-  const type=sub.status==="canceled"?"customer.subscription.deleted":"customer.subscription.updated"
-  const body=JSON.stringify({id,livemode:live,type,data:{object:{id:"sub_test"}}})
+  const type=id==="renew"?"invoice.paid":sub.status==="canceled"?"customer.subscription.deleted":"customer.subscription.updated"
+  const body=JSON.stringify({id,livemode:live,type,data:{object:id==="renew"?{parent:{subscription_details:{subscription:"sub_test"}}}:{id:"sub_test"}}})
   const sig=createHmac("sha256",key).update(start+"."+body).digest("hex")
   return (await POST(new Request("http://localhost/api/billing/webhook",{
    method:"POST",body,headers:{"stripe-signature":"t="+start+",v1="+sig}
@@ -62,12 +62,32 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  assert.equal(await deliver("charge"),503)
  assert.equal(seen.size,1)
  sub.current_period_end=start+86400
+ sub.latest_invoice={status:"paid",customer:sub.customer,subscription:sub.id,livemode:false,
+  amount_paid:499,amount_due:499,amount_remaining:0,currency:"gbp",
+  lines:{data:[{price:item.price,amount:499,period:{end:sub.current_period_end}}]}}
  assert.equal(await deliver("charge"),200)
  assert.equal(account.accessUntil.getTime(),sub.current_period_end*1000)
  delete sub.current_period_end
  item.current_period_end=start+172800
  assert.equal(await deliver("charge"),200)
  assert.equal(account.accessUntil.getTime(),(start+86400)*1000)
+ const inv=sub.latest_invoice
+ const line=inv.lines.data[0]
+ const old=(start+86400)*1000
+ // A previous settled period, wrong price, wrong customer or open invoice
+ // must not unlock the next period.
+ for(const [index,patch] of [{},{status:"open"},{customer:"cus_other"},{subscription:"sub_other"},{amount_paid:0},{paid_out_of_band:true},{livemode:true},{currency:"usd"},{amount_remaining:1}].entries()){
+  sub.latest_invoice={...inv,...patch}
+  assert.equal(await deliver("unsettled_"+index),200)
+  assert.equal(account.accessUntil.getTime(),old)
+  line.period.end=item.current_period_end
+ }
+ sub.latest_invoice={...inv,subscription:undefined,parent:{subscription_details:{subscription:sub.id}}}
+ line.price=undefined
+ line.pricing={price_details:{price:"price_other"}}
+ assert.equal(await deliver("wrong_price"),200)
+ assert.equal(account.accessUntil.getTime(),old)
+ line.pricing.price_details.price="price_test"
  assert.equal(await deliver("renew"),200)
  assert.equal(account.accessUntil.getTime(),item.current_period_end*1000)
  assert.equal(hasPaidAccess(account),true)
@@ -78,7 +98,7 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  sub.status="active"
  assert.equal(await deliver("late"),200)
  assert.equal(account.status,"canceled")
- assert.equal(seen.size,5)
+ assert.equal(seen.size,15)
 })
 
 test("subscription estimates exclude expired, trial, past due and unknown plans",()=>{

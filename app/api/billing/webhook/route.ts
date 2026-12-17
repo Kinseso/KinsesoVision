@@ -3,6 +3,19 @@ import {prisma} from "@/lib/prisma"
 import {validStripeSignature} from "@/app/lib/stripe-signature"
 import {stripeConfig,stripeRequest} from "@/app/lib/stripe-billing"
 export const runtime="nodejs"
+// Active can arrive before Stripe has collected a new invoice. Only the
+// latest invoice for this exact period can extend non-trial access.
+function settled(sub:any,customer:string,price:string,end:number){
+ const inv=sub.latest_invoice
+ const parent=inv?.parent?.subscription_details?.subscription??inv?.subscription
+ return inv?.status==="paid"&&inv.livemode===sub.livemode&&inv.customer===customer&&
+   parent===sub.id&&!inv.paid_out_of_band&&inv.currency==="gbp"&&
+   Number.isSafeInteger(inv.amount_paid)&&inv.amount_paid>0&&inv.amount_remaining===0&&
+   inv.amount_paid===inv.amount_due&&Array.isArray(inv.lines?.data)&&
+   inv.lines.data.some((line:any)=>line.period?.end===end&&
+    (line.pricing?.price_details?.price??line.price?.id)===price&&line.amount>0)
+}
+
 export async function POST(req:Request){
  try{
  const cfg=stripeConfig()
@@ -16,14 +29,17 @@ export async function POST(req:Request){
  if(typeof checkout?.id==="string"&&typeof checkout?.customer==="string")await prisma.billingAccount.updateMany({where:{checkoutSessionId:checkout.id,stripeCustomerId:checkout.customer,stripeSubscriptionId:null,trialUsedAt:null},data:{checkoutSessionId:null,checkoutReservedAt:null}})
  return NextResponse.json({received:true})
  }
- if(!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
- const id=event.data?.object?.id
+ const paid=event.type==="invoice.paid"
+ if(!paid&&!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
+ const obj=event.data?.object
+ const id=paid?(obj?.parent?.subscription_details?.subscription??obj?.subscription):obj?.id
+ if(paid&&!id)return NextResponse.json({received:true})
  if(typeof id!=="string"||!/^sub_[a-zA-Z0-9]+$/.test(id))return new Response("Invalid subscription",{status:400})
  // Serialize the canonical read as well as the write. A slow earlier
  // delivery must never overwrite a newer payment or cancellation.
  return await prisma.$transaction(async tx=>{
  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(81233994,hashtext(${id}))`
- const sub=await stripeRequest("subscriptions/"+id)
+ const sub=await stripeRequest("subscriptions/"+id+"?expand[]=latest_invoice")
  const customer=typeof sub.customer==="string"?sub.customer:sub.customer?.id
  const item=sub.items?.data?.[0]
  if(sub.id!==id||sub.livemode!==cfg.isLive||typeof customer!=="string"||!/^cus_[a-zA-Z0-9]+$/.test(customer))return new Response("Invalid subscription",{status:400})
@@ -46,6 +62,12 @@ export async function POST(req:Request){
  if(account.stripeSubscriptionId&&account.stripeSubscriptionId!==id)return NextResponse.json({received:true})
  if(account.status==="canceled"&&sub.status!=="canceled")return NextResponse.json({received:true})
  if(account.status==="active"&&sub.status==="trialing")return NextResponse.json({received:true})
+ if(sub.status==="active"&&!settled(sub,customer,item.price.id,end)){
+  // Preserve only the previously approved period. The separate invoice.paid
+  // delivery re-reads the subscription, even if an older event arrives late.
+  if(!account.stripeSubscriptionId)await tx.billingAccount.update({where:{userId:account.userId},data:{stripeSubscriptionId:id}})
+  return NextResponse.json({received:true})
+ }
  await tx.$executeRaw`INSERT INTO "SubscriptionTerms"(subscription,price) VALUES(${id},${item.price.id}) ON CONFLICT(subscription) DO UPDATE SET price=excluded.price`
  await tx.billingAccount.update({where:{userId:account.userId},data:{stripeSubscriptionId:id,plan,status:sub.status,accessUntil:typeof end==="number"?new Date(end*1000):null,trialUsedAt:account.trialUsedAt??(sub.trial_start?new Date(sub.trial_start*1000):null)}})
  return NextResponse.json({received:true})

@@ -1,3 +1,4 @@
+import {warningPeriod} from "./evidence-alerts.ts"
 import {searchWindow,type Candidate} from "./interruption-clips.ts"
 import {maxBundleBytes} from "./recovery.ts"
 import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
@@ -1187,7 +1188,29 @@ export async function handle(r: Request, e: Env) {
           LEFT JOIN records u ON u.tenant=i.tenant AND u.kind='uploads' AND u.id=json_extract(i.body,'$.clip')
           WHERE n.tenant=? AND n.kind='notifications' AND json_extract(n.body,'$.interruption')=1
           ORDER BY n.created DESC,n.id DESC LIMIT 20`,t).all<Row>()).results:[]
-        return json({notifications:alerts?notifications:[],checked:now,cameras,alerts,open:open??0,
+        // Inspect deadline metadata for all linked cases, including supporting
+        // clips outside the latest uploads. No recording bytes or notes here.
+        const deadlines=alerts?(await q(`
+          WITH cases AS (
+            SELECT id,created,json_extract(body,'$.clip') AS main,json_extract(body,'$.context') AS supporting
+            FROM records WHERE tenant=? AND kind='incidents' AND json_extract(body,'$.clip') IS NOT NULL
+          ), links AS (
+            SELECT id,created,main AS clip FROM cases
+            UNION ALL
+            SELECT c.id,c.created,json_extract(j.value,'$.id') FROM cases c,json_each(c.supporting) j
+          ), dates AS (
+            SELECT l.id,l.created,CASE WHEN json_extract(u.body,'$.status')='Verified'
+              AND json_extract(u.body,'$.until') BETWEEN ? AND 8640000000000000
+              THEN json_extract(u.body,'$.until') END AS expiry
+            FROM links l LEFT JOIN records u ON u.tenant=? AND u.kind='uploads' AND u.id=l.clip
+          ), problems AS (
+            SELECT id,created,count(*) AS total,count(*)-count(expiry) AS missing,
+              sum(CASE WHEN expiry<=? THEN 1 ELSE 0 END) AS due,min(expiry) AS next
+            FROM dates GROUP BY id,created
+          )
+          SELECT * FROM problems WHERE missing>0 OR due>0
+          ORDER BY (due>0) DESC,next ASC,created DESC,id LIMIT 51`,t,now+1,t,now+warningPeriod).all<Row>()).results:[]
+        return json({deadlines:deadlines.slice(0,50),moreDeadlines:deadlines.length>50,notifications:alerts?notifications:[],checked:now,cameras,alerts,open:open??0,
           interruptions:interruptions.map(({attached,clipStatus,capture,until,...item})=>{
             // SQLite's json_set can encode extended dates as floating point
             // numbers. Validate the millisecond value after decoding.

@@ -3,11 +3,11 @@ import {getServerSession} from "next-auth"
 import {z} from "zod"
 import {authOptions,reference} from "@/app/lib/auth"
 import {allowAttempt} from "@/app/lib/accountLimits"
-import {gatewayKeys,rehearsal,readCollections,runTrial,type Trial} from "@/app/lib/gateway-sandbox"
+import {checkConnection,gatewayKeys,rehearsal,readCollections,runTrial,type Trial} from "@/app/lib/gateway-sandbox"
 import {prisma} from "@/lib/prisma"
 
 const input=z.object({
- action:z.enum(["trial","collections"]).default("trial"),
+ action:z.enum(["trial","collections","connect"]).default("trial"),
  method:z.enum(["paypal","gocardless"]),
  tier:z.enum(["essential","professional","premium"])
 }).strict()
@@ -29,6 +29,7 @@ export async function POST(req:Request){
  const slot=owner+"-"+method+"-"+tier
  const lease=randomBytes(16).toString("hex")
  try{
+  if(fields.data.action==="connect")return reply(await checkConnection(process.env,method))
   if(fields.data.action==="collections"){
    const [table]=await prisma.$queryRaw<{ready:boolean}[]>`SELECT to_regclass('public."GatewayRehearsal"') IS NOT NULL AS ready`
    const [row]=table.ready?await prisma.$queryRaw<{ref:string;state:Trial}[]>`

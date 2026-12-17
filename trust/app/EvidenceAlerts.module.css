@@ -1,0 +1,11 @@
+.box {border-top:1px solid #d4e2eb;margin:16px 0;padding-top:15px;color:#123049;overflow-wrap:anywhere}
+.control,.head,.entry,.entry span {display:flex;align-items:center;gap:8px}
+.control {flex-wrap:wrap;gap:12px}
+.control small {flex:1 1 225px}
+.box button {min-height:44px;padding:10px 14px;border-radius:10px}
+.head {margin:19px 0 6px;font-size:18px;font-weight:700}
+.entry {justify-content:space-between;padding:13px;margin:11px 0;border:1px solid #ebd0a1;border-left:4px solid #bd670f;border-radius:10px;background:#fff9ee;text-decoration:none;color:#183854}
+.entry:hover,.entry:focus-visible {border-color:#05766f;background:#f0faf8;color:#005651}
+.entry svg {flex:none}
+.entry span {line-height:1.45;font-size:14px;color:#794309;margin-top:4px}
+.sr {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
