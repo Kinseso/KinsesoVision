@@ -131,7 +131,7 @@ function History({monitor,offline}:{monitor:Monitor;offline:boolean}){
     </div>
     {items.length>count&&<button type="button" className={styles.more} onClick={()=>more(n=>n+3)}>
       <ChevronDown size={17} aria-hidden/>Show more interruptions</button>}
-    <small>{all.length===20?"Latest 20 interruptions. ":""}Open a case and choose Check recordings to verify its files.</small>
+    <small>{all.length===20?"Latest 20 interruptions. ":""}Open a case to find related clips after reconnection or check its saved recordings.</small>
   </div>
 }
 
