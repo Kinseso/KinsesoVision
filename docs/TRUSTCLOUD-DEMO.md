@@ -22,6 +22,16 @@ Open `/trust/demo#practice` or follow **Try a practice case** from the film. Mar
 3. For the full archive, choose **Download case and recording**. Keep its fingerprint separately. A linked recording cannot be replaced. Adding one to a closed case reopens review. Linking a clip does not extend retention. If it expires or is deleted, keep the saved notes and use a backup you already downloaded.
 4. **Print or save PDF** and **Export case** use the displayed saved revision. A ZIP download checks the revision against the server before fetching the recording. A reviewer label never grants access to a second person.
 
+## Play a case timeline
+
+Open **Play a three-clip case timeline** in the practice section or go to `/recording-check#timeline`. The checker downloads a small staged example and compares the ZIP with a fingerprint shipped with the page. Choose **Play in order** or select a marked moment to pause on that frame. These are three excerpts from one fictional film. Times are illustrative.
+
+1. In a private incident with a main recording, save any edits. Open **Add or manage supporting clips**. Choose clips from the recent Vault list or select the closest available recordings before and after the main clip from that camera.
+2. Check camera names and timestamps before choosing **Save timeline**. The limit is eight clips totalling 16 MB, including the main recording. Saving a change reopens the review. It does not extend storage. Unlinking leaves the original in the Vault until it expires. The main clip stays linked.
+3. **Play in order** follows camera capture times and skips gaps. Clocks may differ. Save up to ten marked moments across the case. Remove and save any marks on a clip before unlinking it.
+4. Choose **Download case and all clips** before any recording expires. This creates one unencrypted ZIP containing the original WebM files, the saved case and a checksum manifest. A missing recording stops the export. Store the ZIP privately and save its displayed SHA-256 fingerprint separately.
+5. Load `/recording-check`, choose the ZIP and enter the saved fingerprint to play a matching timeline on the device. You can go offline once the checker page has loaded. Playback requires a compatible WebM browser. The check cannot establish who captured the footage or whether the camera clock was correct.
+
 ## What was measured
 
 The dashcam scene is fictional. The actor, movement and glass were rendered for the film against an AI-generated car interior. The camera illustrations do not represent hardware tested or sold by Kinseso.
@@ -36,7 +46,7 @@ Run `npm run build`, then `python tests/trustcloud-media.py` and `python tests/f
 
 ## Private rehearsal
 
-In a disposable local setup, follow the PostgreSQL prerequisites in `tests/local-auth.py` and run `TRUSTCLOUD_DISPOSABLE_POSTGRES=yes QUEUE_ONLY=yes python tests/local-auth.py`. The script creates test accounts and a new temporary database. The queue test covers backup, interrupted responses, playback and recovery from a revoked camera. The case test opens the same saved review in two tabs and checks that a stale decision cannot replace newer work. It exports one recorded incident, verifies its ZIP offline and tests a modified copy.
+In a disposable local setup, follow the PostgreSQL prerequisites in `tests/local-auth.py` and run `TRUSTCLOUD_DISPOSABLE_POSTGRES=yes QUEUE_ONLY=yes python tests/local-auth.py`. The script creates test accounts and a new temporary database. The queue test covers backup, interrupted responses, playback and recovery from a revoked camera. The case test opens the same saved review in two tabs and checks that a stale decision cannot replace newer work. It checks single and multi-clip exports, missing footage, edits to the case file and offline playback with a separate ZIP fingerprint.
 
 The dashboard checks local queue counts for this account’s listed cameras in this browser. It cannot retrieve a queue on a lost device. A revoked camera offers a local backup only. The expiry reminder covers clips in the current vault listing. Reviewer labels are descriptive. They do not create staff permissions. Each case keeps its last 30 changes, and its unencrypted ZIP contains the saved review, original WebM and checksum manifest.
 

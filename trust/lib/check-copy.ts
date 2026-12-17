@@ -1,3 +1,4 @@
+import {caseClipLimit,sources,validMarkers,validSources,type CaseSources,type Marker} from "./case-timeline.ts"
 import {maxBundleBytes,recoveryBundle,recoveryCopy} from "./recovery.ts"
 import {archive} from "./archive.ts"
 import type {Segment} from "./spool"
@@ -13,8 +14,7 @@ function requireValid(value:unknown):asserts value{
 }
 
 type Clip = {id:string; capture:number; bytes:number; sha256:string; status:string}
-type Case = {id:string; rev:number; clip:string; title:string;
- recording?:Pick<Clip,"sha256"|"capture"|"bytes">}
+type Case = CaseSources & {id:string; rev:number; clip:string; title:string}
 
 function matchesRecording(item:Case, clip:Pick<Clip,"sha256"|"capture"|"bytes">){
  const saved=item.recording
@@ -23,14 +23,14 @@ function matchesRecording(item:Case, clip:Pick<Clip,"sha256"|"capture"|"bytes">)
 }
 type Report = {
  sha256:string; bytes:number; caseSHA256?:string;
- clips:{file:string;bytes:number;captureUTC:string;sha256:string}[]
+ clips:{file:string;bytes:number;captureUTC:string;sha256:string;main?:boolean}[]
 }
 const jsonBytes=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value,null,2))
 
 // The case file contains only the saved incident. Never include a playback
 // grant, upload credentials, or the account's unrelated audit activity.
 export async function caseArchive(item:Case, clip:Clip, video:Blob){
- requireValid(matchesRecording(item,clip) && item.clip===clip.id && typeof item.title==="string" && Number.isSafeInteger(item.rev) &&
+ requireValid(!item.context?.length && matchesRecording(item,clip) && item.clip===clip.id && typeof item.title==="string" && Number.isSafeInteger(item.rev) &&
   clip.status==="Verified" && video.size>0 && clip.bytes===video.size && video.size<=maxBundleBytes &&
   Number.isSafeInteger(clip.capture) && clip.capture>0 && await fingerprint(video)===clip.sha256)
  const data=jsonBytes(item)
@@ -41,10 +41,42 @@ export async function caseArchive(item:Case, clip:Clip, video:Blob){
    ["case.json",data],["manifest.json",jsonBytes(manifest)]])
 }
 
-// Accept only fixed filenames from our store-only writers. No path extraction,
-// decompression or media rendering. A matching hash does not establish provenance.
-export async function inspectCopy(file:Blob):Promise<Report>{
+export type CheckedClip={video:Blob; capture:number; main:boolean; moments:Marker[]}
+const partName=(i:number)=>"clip-"+String(i+1).padStart(2,"0")+".webm"
+
+// The case holds the locked main reference and server-selected supporting
+// references. Never accept a subset of them as a complete timeline.
+export async function timelineArchive(item:Case, videos:Map<string,Blob>) {
+ requireValid(typeof item.id==="string" && item.id && typeof item.title==="string" &&
+   Number.isSafeInteger(item.rev) && item.rev>=0 && Array.isArray(item.context) &&
+   item.context.length>=1 && item.context.length<caseClipLimit)
+ const rows=sources(item)
+ requireValid(validSources(rows) && rows.length===videos.size && validMarkers(item.moments??[],item.context))
+ const entries:[string,Uint8Array][]=[]
+ const clips=[]
+ for(const [i,ref] of rows.entries()){
+  const video=videos.get(ref.id)
+  requireValid(video && video.size===ref.bytes && await fingerprint(video)===ref.sha256)
+  const file=partName(i)
+  entries.push([file,new Uint8Array(await video.arrayBuffer())])
+  clips.push({file,id:ref.id,main:ref.id===item.clip,captureUTC:new Date(ref.capture).toISOString(),
+   bytes:ref.bytes,sha256:ref.sha256})
+ }
+ const data=jsonBytes(item)
+ requireValid(data.length<=56000)
+ const manifest={format:"kinseso-case-v2",caseId:item.id,revision:item.rev,main:item.clip,
+   caseSHA256:await fingerprint(new Blob([data])),clips}
+ entries.push(["case.json",data],["manifest.json",jsonBytes(manifest)])
+ const zip=archive(entries)
+ requireValid(zip.size<=maxZipBytes)
+ return zip
+}
+
+// Parsing only accepts our store-only ZIP layout. Provide local slices to
+// the caller only after all hashes and the complete directory have matched.
+export async function inspectCopy(file:Blob,onCase?:(clips:CheckedClip[])=>void):Promise<Report>{
  requireValid(file.size>0&&file.size<=maxZipBytes)
+ const parts:Blob[]=[]
  const binary=new DataView(await file.arrayBuffer())
  const clips:Segment[]=[]
  let original:Uint8Array<ArrayBuffer>|undefined,record:Uint8Array<ArrayBuffer>|undefined
@@ -60,6 +92,33 @@ export async function inspectCopy(file:Blob):Promise<Report>{
    length===binary.getUint32(offset+22,true))
   const name=decoder.decode(new Uint8Array(binary.buffer,offset+30,nameLength))
   const data=new Uint8Array(binary.buffer,start,length)
+  if(parts.length || (offset===0 && name===partName(0))){
+   offset=end
+   if(!record && name===partName(parts.length)){
+    bytes+=length
+    requireValid(bytes<=maxBundleBytes && parts.length<caseClipLimit)
+    parts.push(file.slice(start,end,"video/webm"))
+    continue
+   }
+   if(!record && name==="case.json"){
+    requireValid(parts.length>=2 && length<=56000)
+    record=data
+    continue
+   }
+   requireValid(record && name==="manifest.json" && length<=8192)
+   const item=JSON.parse(decoder.decode(record)) as Case
+   const rows=sources(item)
+   requireValid(rows.length===parts.length)
+   const rebuilt=await timelineArchive(item,new Map(rows.map((row,i)=>[row.id,parts[i]])))
+   const sha256=await fingerprint(file)
+   requireValid(rebuilt.size===file.size && await fingerprint(rebuilt)===sha256)
+   const manifest=JSON.parse(decoder.decode(data))
+   onCase?.(rows.map((row,i)=>({
+    video:parts[i],main:row.id===item.clip,capture:row.capture,
+    moments:(item.moments??[]).filter(m=>(m.clip??item.clip)===row.id)
+   })))
+   return {sha256,bytes,caseSHA256:manifest.caseSHA256,clips:manifest.clips}
+  }
   if(offset===0&&name==="original.webm"){
    requireValid(length<=maxBundleBytes)
    original=data
@@ -81,7 +140,7 @@ export async function inspectCopy(file:Blob):Promise<Report>{
    const entries:[string,Uint8Array][]=[["original.webm",original]]
    if(record){
     const item=JSON.parse(decoder.decode(record))
-    requireValid(meta.format==="kinseso-case-v1"&&typeof item.id==="string"&&item.id.length>0&&
+    requireValid(!item.context?.length&&meta.format==="kinseso-case-v1"&&typeof item.id==="string"&&item.id.length>0&&
      matchesRecording(item,meta)&&item.id===meta.caseId&&item.clip===meta.id&&Number.isSafeInteger(item.rev)&&item.rev===meta.revision&&
      meta.caseSHA256===await fingerprint(new Blob([record])))
     entries.push(["case.json",record])
@@ -106,7 +165,7 @@ export async function inspectCopy(file:Blob):Promise<Report>{
    const sha256=await fingerprint(file)
    requireValid(rebuilt.size===file.size&&await fingerprint(rebuilt)===sha256)
    return {sha256,bytes,clips:single?[{file:"pending.webm",...manifest}]:manifest.clips} as {
-    sha256:string;bytes:number;clips:{file:string;bytes:number;captureUTC:string;sha256:string}[]
+    sha256:string;bytes:number;clips:{file:string;bytes:number;captureUTC:string;sha256:string;main?:boolean}[]
    }
   }
   const match=/^pending-([1-9][0-9]{0,15})\.webm$/.exec(name)

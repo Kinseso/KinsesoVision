@@ -75,3 +75,44 @@ test("case exports must match any saved recording reference, including after ret
    ["case.json",notes],["manifest.json",Buffer.from(JSON.stringify(manifest))]])))
  }
 })
+
+test("three-clip sample only releases playable footage after the complete timeline matches",async()=>{
+ const {readFileSync}=require("node:fs")
+ const {caseArchive,timelineArchive}=require("../trust/lib/check-copy.ts")
+ const data=readFileSync("public/trustcloud/practice-timeline.zip")
+ let clips
+ const report=await inspectCopy(new Blob([data]),rows=>clips=rows)
+ assert.ok(readFileSync("app/recording-check/page.tsx","utf8").includes(report.sha256))
+ assert.deepEqual(clips.map(c=>c.main),[false,true,false])
+ assert.deepEqual(clips.map(c=>c.moments.length),[1,1,1])
+ assert.ok(clips[0].capture<clips[1].capture && clips[1].capture<clips[2].capture)
+ const entries=[]
+ for(let i=0;data.readUInt32LE(i)===0x04034b50;){
+   const head=i+30+data.readUInt16LE(i+26)
+   entries.push([data.toString("utf8",i+30,head),data.subarray(head,head+data.readUInt32LE(i+18))])
+   i=head+data.readUInt32LE(i+18)
+ }
+ const item=JSON.parse(entries[3][1]), meta=JSON.parse(entries[4][1])
+ assert.deepEqual(entries.map(e=>e[0]),["clip-01.webm","clip-02.webm","clip-03.webm","case.json","manifest.json"])
+ await assert.rejects(caseArchive(item,{...item.recording,id:item.clip,status:"Verified"},clips[1].video))
+ const videos=new Map(meta.clips.map((c,i)=>[c.id,clips[i].video]))
+ assert.equal(await fingerprint(await timelineArchive(item,videos)),report.sha256)
+ videos.delete(meta.clips[0].id)
+ await assert.rejects(timelineArchive(item,videos))
+ for(const modify of [
+   rows=>rows.splice(2,1),
+   rows=>{[rows[0][1],rows[2][1]]=[rows[2][1],rows[0][1]]},
+   rows=>rows[1][1][50]^=1,
+   rows=>rows[3][1]=Buffer.from(JSON.stringify({...item,moments:[]},null,2)),
+   rows=>rows[4][1]=Buffer.from(JSON.stringify({...meta,main:meta.clips[0].id},null,2)),
+ ]){
+   const rows=entries.map(([path,bin])=>[path,Buffer.from(bin)])
+   modify(rows)
+   let played=false
+   await assert.rejects(inspectCopy(archive(rows),()=>played=true))
+   assert.equal(played,false)
+ }
+ const tampered=Buffer.from(data)
+ tampered[tampered.length-30]^=1
+ await assert.rejects(inspectCopy(new Blob([tampered])))
+})

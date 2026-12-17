@@ -1,3 +1,4 @@
+import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
 import {playback} from "./playback.ts"
 import type {allowance} from "../../app/lib/business-settings.ts"
 import {localJobs} from "./local.ts"
@@ -1559,7 +1560,7 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "incidents") {
-      if (a && (a !== "evidence" || !post || sub)) fail(405, "Unknown case action");
+      if (a && (!id || !["evidence","context"].includes(a) || !post || sub)) fail(405, "Unknown case action");
       if (get) return json(id ? await need(k, id) : await list(k));
       // Preserve a reference even after retention ends. Never copy playback
       // grants, device keys or raw upload records into the incident.
@@ -1584,18 +1585,54 @@ export async function handle(r: Request, e: Env) {
         });
         return json({...created,rev:0,created:now});
       }
-      if (id && ((m === "PATCH" && !a) || (post && a === "evidence"))) {
+      if (id && ((m === "PATCH" && !a) || (post && (a === "evidence" || a === "context")))) {
         const current = await need(k, id);
-        const {rev,...input} = fields.extend({
+        const currentContext:Source[] = current.context ?? [];
+        const {rev,supporting,...input} = fields.extend({
+          supporting:z.array(uuid).max(caseClipLimit-1).optional(),
           rev:z.number().int().nonnegative(),
           moments:z.array(z.object({
-            ms:z.number().int().min(0).max(86400000), note:z.string().max(140),
-          }).strict()).max(10).refine(rows=>rows.every((m,i)=>!i || rows[i-1].ms<m.ms)).optional(),
+            ms:z.number().int().min(0).max(86400000), note:z.string().max(140),clip:uuid.optional(),
+          }).strict()).max(caseMomentLimit).optional(),
         }).strict().parse(data);
         if (rev !== current.rev) fail(409, "Case changed. Compare your draft with the latest version.");
+        if (a !== "context" && supporting) fail(400,"Use the case timeline to change supporting clips.");
+        if (a === "context") {
+          if (!current.clip || !supporting || Object.keys(input).length ||
+              supporting.includes(current.clip) || new Set(supporting).size!==supporting.length)
+            fail(400,"Choose distinct supporting clips for a linked case.");
+          const requested = supporting!;
+          if (currentContext.length===requested.length && currentContext.every(c=>requested.includes(c.id)))
+            return json(current);
+          if (current.moments?.some((m:Row)=>m.clip && !requested.includes(m.clip)))
+            fail(409,"Remove and save the marked moments on that clip before unlinking it.");
+          // Only server-read, owner-scoped references may enter a case. Unlinking
+          // expired footage must remain possible even if another clip expired.
+          const added = requested.filter(i=>!currentContext.some(c=>c.id===i));
+          const removed = currentContext.filter(c=>!requested.includes(c.id));
+          const context=currentContext.filter(c=>requested.includes(c.id));
+          for (const id of added) context.push({id,...await referenceFor(id)});
+          context.sort(byCapture);
+          const recording = current.recording ?? await referenceFor(current.clip);
+          if (added.length) {
+            const main = await referenceFor(current.clip);
+            if (main.sha256!==recording.sha256 || main.capture!==recording.capture || main.bytes!==recording.bytes)
+              fail(409,"Original recording details changed. Keep your backup.");
+            if (!validSources([{id:current.clip,...recording},...context]))
+              fail(400,"Choose up to 8 clips with a combined size of 16 MB.");
+          }
+          const changes=[...added.map(i=>"Added clip "+i),...removed.map(c=>"Unlinked clip "+c.id)];
+          const event={time:now,rev:rev+1,changes,status:"Review",
+            reviewer:current.reviewer??"Account owner",severity:current.severity??"Medium"};
+          const history=[...(current.history??[]),event].slice(-30);
+          const updated=await edit(k,current,{context,recording,status:"Review",history});
+          return json({...updated,rev:rev+1});
+        }
         if (a === "evidence" && (!input.clip || Object.keys(input).length !== 1))
           fail(400, "Choose one verified clip");
         if (input.moments && !current.clip) fail(400,"Link a recording before marking a moment.");
+        if (input.moments && !validMarkers(input.moments,currentContext))
+          fail(400,"Mark distinct moments in order on linked clips only.");
         if (input.moments && JSON.stringify(input.moments)===JSON.stringify(current.moments||[])) delete input.moments;
         const attaching = !!input.clip && input.clip !== current.clip;
         if (attaching && current.clip) fail(409, "This case already has a recording. Create another case for a different clip.");

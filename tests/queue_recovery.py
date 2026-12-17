@@ -115,7 +115,7 @@ def check_queue(ctx,url,output=None):
             assert partial.status==206 and partial.body()==clip.body()[:100]
     print("24 authenticated playback downloads, rejected invalid token and ranged seek passed")
     from incident_review import check_incident
-    check_incident(ctx,url,records[0],output)
+    check_incident(ctx,url,sorted(records,key=lambda row: row["capture"])[10],output)
     # Force a local write failure on a synthetic scene. The original must
     # remain downloadable without being marked as safely stored.
     page.evaluate("""()=>{

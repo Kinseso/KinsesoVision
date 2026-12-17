@@ -133,6 +133,86 @@ def check_incident(ctx, url, record, output=None):
         assert check.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
         if output: check.screenshot(path=str(output/f"incident-{width}.png"))
     print("Link after creation, reopened review, protected draft, search, filters and four layouts passed")
+    section.get_by_text("Add or manage supporting clips",exact=True).click()
+    button(section,"Select previous and next from this camera").click()
+    section.get_by_text("3 of 8 clips",exact=False).wait_for()
+    assert button(section,"Reject").is_disabled()
+    assert section.get_by_label("Review notes").is_disabled()
+    button(section,"Reset selection").click()
+    assert button(section,"Reject").is_enabled()
+    button(section,"Select previous and next from this camera").click()
+    button(section,"Save timeline").click()
+    section.get_by_text("Timeline saved · Review",exact=True).wait_for()
+    read_case=lambda:ctx.request.get(base+"/"+case["id"]).json()["data"]
+    saved=read_case()
+    assert saved["rev"]==3 and len(saved["context"])==2
+    before,after=saved["context"]
+    assert before["capture"]<record["capture"]<after["capture"]
+    for width in (320,390,1024,1366):
+        check.set_viewport_size(dict(width=width,height=820))
+        assert check.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+    group=section.get_by_role("group",name="Case timeline")
+    assert "Main clip" in group.get_by_role("button").nth(1).inner_text()
+    assert group.get_by_role("button").evaluate_all("""buttons=>buttons.every(b=>{
+        const luminance=color=>color.match(/[0-9.]+/g).slice(0,3).reduce((l,v,i)=>{
+            const n=Number(v)/255
+            return l+[.2126,.7152,.0722][i]*(n<=.04045?n/12.92:((n+.055)/1.055)**2.4)
+        },0)
+        const bg=luminance(getComputedStyle(b).backgroundColor)
+        const text=luminance(getComputedStyle(b.querySelector('small')).color)
+        return (Math.max(bg,text)+.05)/(Math.min(bg,text)+.05)>=4.5
+    })""")
+    button(section,"Play in order").click()
+    section.get_by_text("Timeline finished.",exact=True).wait_for()
+    group.get_by_role("button").first.click()
+    video=section.get_by_label("Case recording")
+    video.evaluate("async v=>{if(v.readyState<1)await new Promise(done=>v.addEventListener('loadedmetadata',done,{once:true}));v.pause();v.currentTime=.4}")
+    button(section,"Mark this moment").click()
+    section.get_by_label("Note at 00:00.400").fill("Before the event")
+    button(section,"Save notes").click()
+    section.get_by_text("Review saved · Review",exact=True).wait_for()
+    saved=read_case()
+    assert saved["rev"]==4 and saved["moments"]==[{"ms":400,"note":"Movement near the window"},
+        {"ms":400,"note":"Before the event","clip":before["id"]}]
+    if output: section.screenshot(path=str(output/"timeline-case.png"))
+    button(section,"Close player").click()
+    check.route("**/api/v1/evidence/"+after["id"]+"/playback",
+        lambda route: route.fulfill(status=404,json={"message":"Clip unavailable"}),times=1)
+    downloads=[]
+    check.on("download",lambda d:downloads.append(d))
+    button(section,"Download case and all clips").click()
+    section.get_by_text("No partial ZIP was created.",exact=False).wait_for()
+    assert not downloads
+    with check.expect_download() as event:
+        button(section,"Download case and all clips").click()
+    path=event.value.path()
+    digest=hashlib.sha256(path.read_bytes()).hexdigest()
+    section.get_by_text(digest,exact=True).wait_for()
+    with zipfile.ZipFile(path) as archive:
+        assert json.loads(archive.read("case.json"))==saved
+        meta=json.loads(archive.read("manifest.json"))
+        assert meta["format"]=="kinseso-case-v2" and meta["main"]==record["id"]
+        assert len(meta["clips"])==3
+        for ref,row in zip([before,record,after],meta["clips"]):
+            assert ref["sha256"]==row["sha256"]==hashlib.sha256(archive.read(row["file"])).hexdigest()
+    check.goto(url+"/recording-check",wait_until="networkidle")
+    ctx.set_offline(True)
+    try:
+        check.get_by_label("Single or grouped recording ZIP").set_input_files(str(path))
+        check.get_by_text("unlock local timeline playback",exact=False).wait_for()
+        fingerprint=check.get_by_label("Saved ZIP fingerprint")
+        fingerprint.fill("0"*64)
+        check.get_by_text("Fingerprint mismatch.",exact=False).wait_for()
+        assert not check.get_by_label("Timeline recording").count()
+        fingerprint.fill(digest)
+        button(check,"Play in order").click()
+        check.get_by_text("Timeline finished.",exact=False).wait_for()
+        check.get_by_role("button",name="Before the event").click()
+        check.get_by_text("Paused at 00:00.400",exact=False).wait_for()
+        assert check.get_by_label("Timeline recording").evaluate("v=>v.paused && Math.abs(v.currentTime-.4)<.01")
+    finally:
+        ctx.set_offline(False)
+    print("Timeline selection, chronological playback, marked notes, missing clip, verified ZIP and offline playback passed")
     for tab in tabs:
         tab.close()
     return case["id"]

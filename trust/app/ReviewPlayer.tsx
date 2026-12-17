@@ -3,21 +3,22 @@ import {useRef,useState} from "react";
 import {BookmarkPlus} from "lucide-react";
 import styles from "./ReviewPlayer.module.css";
 
-export type Moment={ms:number;note:string};
+import {caseMomentLimit,type Marker} from "../lib/case-timeline";
+export type Moment=Marker;
 export function timestamp(ms:number) {
   const part=(value:number)=>String(Math.floor(value)).padStart(2,"0");
   return part(ms/60000)+":"+part((ms/1000)%60)+"."+String(ms%1000).padStart(3,"0");
 }
 
-export default function ReviewPlayer({src,moments,onChange,training=false,onError}:{
-  src:string; moments:Moment[]; onChange:(value:Moment[])=>void; training?:boolean; onError:()=>void;
+export default function ReviewPlayer({src,moments,onChange,training=false,onError,onEnded,total=moments.length}:{
+  onEnded?:()=>void; total?:number; src:string; moments:Moment[]; onChange:(value:Moment[])=>void; training?:boolean; onError:()=>void;
 }) {
   const video=useRef<HTMLVideoElement>(null);
   const [ready,setReady]=useState(false);
   const [feedback,say]=useState("");
   function mark() {
     const player=video.current;
-    if(!player || !ready || moments.length>=10)return;
+    if(!player || !ready || total>=caseMomentLimit)return;
     player.pause();
     const ms=Math.round(player.currentTime*1000);
     if(moments.some(m=>m.ms===ms)) {
@@ -40,14 +41,14 @@ export default function ReviewPlayer({src,moments,onChange,training=false,onErro
     {src && <>
       <video key={src} ref={video} aria-label={training?"Practice recording":"Case recording"} src={src}
         controls playsInline muted autoPlay={!training} preload="metadata"
-        onLoadedMetadata={()=>setReady(true)} onError={()=>{setReady(false);onError();}}
+        onEnded={onEnded} onLoadedMetadata={()=>setReady(true)} onError={()=>{setReady(false);onError();}}
         poster={training?"/trustcloud/cabin.webp":undefined}>
         {training && <track label="English" srcLang="en" kind="captions" src="/trustcloud/cabin.vtt"/>}
       </video>
-      <button type="button" disabled={!ready || moments.length>=10} onClick={mark}>
+      <button type="button" disabled={!ready || total>=caseMomentLimit} onClick={mark}>
         <BookmarkPlus size={18} aria-hidden/>Mark this moment
       </button>
-      <small>{moments.length} of 10 moments · Select a time to return to that frame.</small>
+      <small>{total} of {caseMomentLimit} moments · Select a time to return to that frame.</small>
       <output aria-live="polite">{feedback}</output>
     </>}
     {moments.length>0 && <ol aria-label="Marked moments">

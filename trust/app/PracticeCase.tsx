@@ -45,7 +45,7 @@ export default function PracticeCase({onOpen}:{onOpen:()=>void}){
     if(busy)return;
     lock(true);edited();
     try{
-      const res=await fetch(source.url,{credentials:"omit"});
+      const res=await fetch(source.url,{credentials:"same-origin",redirect:"error"});
       if(!res.ok)throw Error();
       const video=await res.blob();
       const item={
@@ -71,6 +71,7 @@ export default function PracticeCase({onOpen}:{onOpen:()=>void}){
         <small>HANDS-ON DEMO · NO SIGN-IN</small>
         <h2 id="practice-title">Review the break-in yourself</h2>
         <p>Mark the moment the glass breaks, add your observations and download the case with the original clip.</p>
+        <a className={styles.timeline} href="/recording-check#timeline">Play a three-clip case timeline <ArrowRight size={17} aria-hidden/></a>
       </div>
       {!open && <button type="button" onClick={()=>{
         onOpen();setOpen(true);

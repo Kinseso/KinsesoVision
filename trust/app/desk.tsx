@@ -1,4 +1,5 @@
 "use client";
+import {includesClip} from "../lib/case-timeline";
 import CaseBoard from "./CaseBoard";
 import PendingUploads from "./PendingUploads";
 import {DemoLink} from "./CameraStories"
@@ -481,7 +482,7 @@ function MemberView({ page: p }: { page: string }) {
                         </small>
                         <div className="row">
                           <a className="btn" href={"/trust/app/incidents?clip="+encodeURIComponent(x.id)}>Create case from clip</a>
-                          {cases.filter(c=>c.clip===x.id).map(c=>
+                          {cases.filter(c=>includesClip(c,x.id)).map(c=>
                             <a key={c.id} className="link" href={"/trust/app/incidents#case-"+c.id}>Open case · {c.title}</a>)}
 
                           <button
@@ -603,7 +604,7 @@ function MemberView({ page: p }: { page: string }) {
                             type="button"
                             className="danger"
                             onClick={() => {
-                              if (confirm(cases.some(c=>c.clip===x.id) ? "This clip is linked to a case. Deleting it prevents playback and case ZIP downloads. Permanently delete it?" : "Permanently delete this clip?"))
+                              if (confirm(cases.some(c=>includesClip(c,x.id)) ? "This clip is linked to a case. Deleting it prevents playback and case ZIP downloads. Permanently delete it?" : "Permanently delete this clip?"))
                                 act("evidence/" + x.id, undefined, "DELETE");
                             }}
                           >

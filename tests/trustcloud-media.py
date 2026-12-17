@@ -117,8 +117,26 @@ try:
             page.reload(wait_until="networkidle")
             page.get_by_label("Practice recording").wait_for()
             fit()
+            page.get_by_role("link",name="Play a three-clip case timeline").click()
+            page.wait_for_url(origin+"/recording-check#timeline")
+            timeline=page.get_by_role("region",name="Verified case timeline")
+            timeline.get_by_role("button",name="Play in order").click()
+            timeline.get_by_text("Timeline finished.",exact=False).wait_for(timeout=18000)
+            timeline.get_by_role("button",name="The passenger window breaks.").click()
+            timeline.get_by_text("Paused at 00:01.300",exact=False).wait_for()
+            video=timeline.get_by_label("Timeline recording")
+            assert video.evaluate("v=>v.getBoundingClientRect().top>=document.querySelector('.kv-top').getBoundingClientRect().bottom && v.getBoundingClientRect().bottom<=innerHeight")
+            assert video.evaluate("v=>v.paused && Math.abs(v.currentTime-1.3)<.01")
+            fit()
+            if os.getenv("TRUSTCLOUD_SHOTS"):
+                page.screenshot(path=str(Path(os.environ["TRUSTCLOUD_SHOTS"])/f"timeline-{width}.png"))
+            with page.expect_download() as event:
+                timeline.get_by_role("link",name="Save the three-clip sample ZIP").click()
+            assert event.value.path().read_bytes()==Path("public/trustcloud/practice-timeline.zip").read_bytes()
+            page.get_by_role("button",name="Clear check").click()
+            assert not timeline.count()
             assert not errors, errors
-            print(width, "navigation, three films, training case, interactive review, captions, downloads, replay and page widths passed", flush=True)
+            print(width, "navigation, three films, training case, interactive review, three-clip timeline, captions, downloads, replay and page widths passed", flush=True)
             page.close()
         browser.close()
 finally:

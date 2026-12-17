@@ -1,7 +1,7 @@
 "use client"
 import {useSession} from "next-auth/react"
 import {useEffect,useState} from "react"
-type Case={id:string,title:string,created:number,capture?:number,status:string,reviewer?:string,severity?:string,model?:string,score?:number,clip?:string,notes?:string}
+type Case={id:string,title:string,created:number,capture?:number,status:string,reviewer?:string,severity?:string,model?:string,score?:number,clip?:string,context?:{id:string}[],moments?:{note:string}[],notes?:string}
 export default function CaseList({motion=false}:{motion?:boolean}){
   const {status,data}=useSession()
  return <main className="suite"><small>TRUSTCLOUD · PRIVATE WORKSPACE</small>
@@ -25,7 +25,7 @@ function MemberView({motion=false}:{motion?:boolean}){
   }).catch(()=>{if(!c.signal.aborted)show("Failed")})
   return ()=>c.abort()
  },[retry])
- const rows=cases.filter(x=>(!motion||x.model)&&(filter==="All"||filter===x.status)&&[x.title,x.id,x.notes,x.reviewer||"Account owner",x.severity||"Medium"].join(" ").toLowerCase().includes(q.toLowerCase().trim())).sort((a,b)=>(b.capture||b.created)-(a.capture||a.created))
+ const rows=cases.filter(x=>(!motion||x.model)&&(filter==="All"||filter===x.status)&&[x.title,x.id,x.clip,...(x.context||[]).map(c=>c.id),...(x.moments||[]).map(m=>m.note),x.notes,x.reviewer||"Account owner",x.severity||"Medium"].join(" ").toLowerCase().includes(q.toLowerCase().trim())).sort((a,b)=>(b.capture||b.created)-(a.capture||a.created))
  return <>
  {state==="Sign in"?<a href="/login">Sign in to load your cases</a>:state==="Ready"?<>
  <div className="bar"><input type="search" aria-label="Search case title, notes or ID" placeholder="Title, notes, reviewer or ID" value={q} onChange={e=>search(e.target.value)}/>
@@ -34,7 +34,7 @@ function MemberView({motion=false}:{motion?:boolean}){
  <output>{rows.length} matching cases · {filter}</output>
  {!rows.length&&<p>{cases.length?"Try clearing your search or changing the status.":"No cases yet. Open Incidents to create a test case."}</p>}
  {rows.map(x=><article key={x.id}><small>{new Date(x.capture||x.created).toLocaleString("en-GB")} · {x.status} · {x.severity||"Medium"} priority · {x.reviewer||"Account owner"}</small>
- <h2>{x.title}</h2><p>Case {x.id} · Clip {x.clip||"unlinked"}</p>
+ <h2>{x.title}</h2><p>Case {x.id} · Main clip {x.clip||"unlinked"}{x.context?.length?" · "+(x.context.length+1)+" clips in timeline":""}</p>
  {x.model&&typeof x.score==="number"&&<><label>Sampled pixels changed · {Math.round(x.score*100)}%<meter min={0} max={1} value={x.score}/></label><p>{x.model}</p></>}
  <p>{x.notes||"No saved notes"}</p><a href={"/trust/app/incidents#case-"+encodeURIComponent(x.id)}>Review this case</a></article>)}</>:<output>{state==="Failed"?<>Cases unavailable. <button onClick={()=>reload(retry+1)}>Retry</button></>:"Checking your account…"}</output>}
  </>

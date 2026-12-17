@@ -2,13 +2,15 @@
 import {useState,type ReactNode} from "react";
 import {timestamp,type Moment} from "./ReviewPlayer";
 import {api} from "./site";
+import TimelinePicker, {type Option} from "./TimelinePicker";
+import {type Source} from "../lib/case-timeline";
 
 type Decision = {
   rev:number; time:number; reviewer:string; severity:string; status:string; changes:string[];
 };
 export type Incident = {
   title:string; created:number; capture?:number; model?:string; score?:number;
-  clip?:string; recording?:{capture:number; bytes:number; sha256:string};
+  clip?:string; context?:Source[]; recording?:{capture:number; bytes:number; sha256:string};
   id:string; rev:number; status:string; severity?:string; reviewer?:string;
   notes?:string; moments?:Moment[]; history?:Decision[];
 };
@@ -27,11 +29,12 @@ export function decisionLine(event:Decision) {
 
 export default function CaseReview({item, options, player, onUpdate, onDirty}:{
   player:(moments:Moment[],onChange:(next:Moment[])=>void)=>ReactNode;
-  options:{id:string;label:string}[]; onDirty:(changed:boolean)=>void;
+  options:Option[]; onDirty:(changed:boolean)=>void;
   item:Incident; onUpdate:(updated:Incident)=>void;
 }) {
   const [draft, setDraft] = useState<Draft>();
   const [clip, choose] = useState("");
+  const [selecting, setSelecting] = useState(false);
   const [busy, lock] = useState(false);
   const [message, say] = useState("");
   const current = values(item);
@@ -42,25 +45,29 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
     onDirty(true);
     setDraft(d => ({rev:d?.rev ?? item.rev, changes:{...d?.changes,...changes}}));
   }
-  async function save(status:string,attach=false) {
+  async function save(status:string,attach=false,supporting?:string[]) {
     if (busy || stale) return;
     const path="incidents/"+item.id;
     lock(true);
     say("");
     try {
-      const saved=attach
+      const saved=supporting
+        ? await api(path+"/context",{rev:item.rev,supporting})
+        : attach
         ? await api(path+"/evidence",{rev:item.rev,clip})
         : await api(path,{rev:item.rev,...draft?.changes,status},"PATCH");
+      setSelecting(false);
       choose("");
       onDirty(false);
       setDraft(undefined);
       onUpdate(saved);
-      say("Review saved · "+saved.status);
+      say((supporting?"Timeline saved · ":"Review saved · ")+saved.status);
     } catch (error) {
       // Reconcile a stale version or a lost acknowledgement without destroying edits.
       try {
         const latest=await api(path);
         if(latest.rev!==item.rev){
+          setSelecting(false);
           onDirty(true);
           setDraft(d=>d ?? {rev:item.rev,changes:{}});
           onUpdate(latest);
@@ -73,7 +80,14 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
   return <>
     <small>Version {item.rev+1} · {current.reviewer} · {current.severity} priority</small>
     <fieldset disabled={busy} style={{minWidth:0,border:0,padding:0}}>
-      {item.clip && player(fields.moments,moments=>change({moments}))}
+      {item.clip && <fieldset disabled={selecting} style={{minWidth:0,border:0,padding:0}}>
+        {player(fields.moments,moments=>change({moments}))}
+      </fieldset>}
+      {item.clip && <TimelinePicker key={item.rev} item={item} options={options} disabled={!!draft}
+        onSelection={pending=>{setSelecting(pending);onDirty(pending);say("");}}
+        save={ids=>void save("Review",false,ids)}/>}
+      {selecting && <p role="status">Save the timeline or reset your selection to continue reviewing.</p>}
+      <fieldset disabled={selecting} style={{minWidth:0,border:0,padding:0}}>
       {!item.clip && <div>
         {options.length ? <>
           <label>Link a verified recording
@@ -106,7 +120,7 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
         <strong>This case changed. Compare the saved review with your draft above.</strong>
         <p>Saved version {item.rev+1} · {item.status} · {current.reviewer} · {current.severity}</p>
         <p style={{whiteSpace:"pre-wrap"}}>{current.notes || "No saved notes"}</p>
-        {current.moments.map(m=><p key={m.ms}>{timestamp(m.ms)} · {m.note||"Marked moment"}</p>)}
+        {current.moments.map(m=><p key={(m.clip||"main")+m.ms}>{m.clip?.slice(-6)||"Main"} · {timestamp(m.ms)} · {m.note||"Marked moment"}</p>)}
         <div className="row">
           <button type="button" onClick={()=>{setDraft(undefined);onDirty(false);}}>Use saved review</button>
           <button type="button" onClick={()=>setDraft({...draft, rev:item.rev})}>Keep my edits for review</button>
@@ -125,6 +139,7 @@ export default function CaseReview({item, options, player, onUpdate, onDirty}:{
             disabled={!!stale || !fields.reviewer.trim() || (!draft && status===item.status)}
             onClick={()=>void save(status)}>{label}</button>)}
       </div>
+      </fieldset>
       <output aria-live="polite">{busy?"Saving review…":message}</output>
     </fieldset>
     {!!item.history?.length && <details>

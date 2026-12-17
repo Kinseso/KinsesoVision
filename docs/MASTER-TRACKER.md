@@ -2,6 +2,12 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## TrustCloud multi-clip review
+
+- [Try the three-clip example](TRUSTCLOUD-DEMO.md#play-a-case-timeline) at `/recording-check#timeline`. It uses staged footage, illustrative times and a fixed sample fingerprint.
+- Owners can keep a main clip and up to seven supporting clips in capture order. A change reopens review. A case can carry ten marked moments and up to 16 MB of footage. Linking never extends cloud retention.
+- A complete case ZIP can be replayed locally using the fingerprint saved separately at download. The single-recording format remains supported. Signing the case or independently attesting the camera clock is outside this check.
+
 ## TrustCloud case review preview
 
 - [Try a practice case](TRUSTCLOUD-DEMO.md) from the three-film gallery. The public exercise uses a fictional recording and tab-local edits. It checks the original before creating a personalised ZIP on the visitor’s device.

@@ -1462,3 +1462,41 @@ test("Case decisions respect account boundaries, reject stale edits and preserve
  assert.equal(current.history.at(-1).rev,33)
  assert.equal(current.rev,33)
 })
+
+test("Case timelines only link owned verified footage, reopen decisions and keep marks on their clips",async()=>{
+ const user="case-timeline", other="other-timeline"
+ function clip(capture,fields={},owner=user){
+   const id=crypto.randomUUID()
+   const value={status:"Verified",bytes:1000,until:Date.now()+1e6,sha256:"a".repeat(64),capture,...fields}
+   db.prepare("INSERT INTO records(tenant,kind,id,body,created) VALUES(?,'uploads',?,?,?)")
+    .run(owner,id,JSON.stringify(value),Date.now())
+   return id
+ }
+ const main=clip(200), early=clip(100), late=clip(300)
+ const item=await call("incidents",{title:"Vehicle",clip:main,status:"Confirmed"},user)
+ const path="incidents/"+item.id
+ const link=(rev,supporting,status=200,who=user)=>call(path+"/context",{rev,supporting},who,status)
+ const mark=(rev,moments,status=200)=>call(path,{rev,moments},user,status,"PATCH")
+ await link(0,[early],404,other)
+ for(const id of [clip(400,{},other),clip(500,{until:1}),clip(600,{status:"Pending",expires:Date.now()+10000})])
+   await link(0,[id],404)
+ for(const ids of [[main],[early,early],[clip(700,{bytes:17e6})],Array.from({length:8},(_,i)=>clip(i+1))])
+   await link(0,ids,400)
+ const saved=await link(0,[late,early])
+ assert.deepEqual(saved.context.map(c=>c.id),[early,late])
+ assert.deepEqual(Object.keys(saved.context[0]).sort(),["bytes","capture","id","sha256"])
+ assert.equal(saved.status,"Review")
+ assert.equal(saved.history[0].changes.length,2)
+ assert.deepEqual(await link(1,[early,late]),saved)
+ await link(0,[],409)
+ const first={ms:400,note:"Main"},second={ms:400,note:"Earlier",clip:early}
+ await mark(1,[{...second,clip:crypto.randomUUID()}],400)
+ await mark(1,[second,second],400)
+ assert.deepEqual((await mark(1,[first,second])).moments,[first,second])
+ await link(2,[late],409)
+ await mark(2,[first])
+ const cleared=await link(3,[])
+ assert.equal(cleared.clip,main)
+ assert.deepEqual(cleared.context,[])
+ assert.deepEqual(cleared.moments,[first])
+})
