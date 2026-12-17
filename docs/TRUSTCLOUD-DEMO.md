@@ -1,0 +1,45 @@
+# TrustCloud camera demo
+
+## A short presentation
+
+1. Show the cabin view at `/trust/demo`. A driver loses access to a dashcam. The viewer needs to know which clips reached storage in time.
+2. Select **The replay** and press Play. The screen recording shows SecureStream and the vault running in a local test. The operator stopped recording before opening the vault.
+3. Choose **The case**. This separate rehearsal starts with a copy of the fictional WebM in a browser queue. Watch the operator recover that clip, record a decision and export the case.
+4. Select **Save training ZIP**, then **Check the training ZIP**. Select the downloaded file. The checker compares it with the published training fingerprint and checks both the recording and the case notes. It does this locally. Keep real evidence private and retain the original fingerprint separately.
+5. Follow **Open the recovery test** to `/founder#pilot`. Choose **Dashcam simulation**, save the test clip and reload. The browser can check the queued file and reject a copy with a changed byte. Download the ZIP and test report, then clear the test clip. The local test never uploads the footage.
+6. Ask a fleet manager how they recover clips today, where delays occur and what evidence they would need before a vehicle trial.
+
+## Try the practice case
+
+Open `/trust/demo#practice` or follow **Try a practice case** from the film. Mark the window breaking, add a short observation and choose a priority and decision. The player accepts up to ten distinct timestamps. Select a timestamp to return to the scene. Practice edits stay in the current tab. Use fictional details only.
+
+**Download practice ZIP** retrieves the published WebM and checks the bytes against the pinned sample fingerprint. The ZIP contains the original staged WebM, your practice review with its timeline and a manifest. It is unencrypted. Save the displayed ZIP fingerprint separately, then use **Check my practice ZIP**. The published training ZIP has a different fingerprint from your personalised copy.
+
+## Review a private incident
+
+1. Sign in to a pilot account. Open **Evidence Vault** and choose **Create case from clip**. Check the camera and time, give the incident a name and select **Create incident**. For an unlinked case, save any notes first, then select a verified recording and **Attach recording**.
+2. Select **Review clip**, pause or seek to a frame, choose **Mark this moment**, and enter a short observation. Choose **Save notes** or a decision to save all edits. The case list searches recent titles, IDs, notes, marked moments and reviewer labels.
+3. For the full archive, choose **Download case and recording**. Keep its fingerprint separately. A linked recording cannot be replaced. Adding one to a closed case reopens review. Linking a clip does not extend retention. If it expires or is deleted, keep the saved notes and use a backup you already downloaded.
+4. **Print or save PDF** and **Export case** use the displayed saved revision. A ZIP download checks the revision against the server before fetching the recording. A reviewer label never grants access to a second person.
+
+## What was measured
+
+The dashcam scene is fictional. The actor, movement and glass were rendered for the film against an AI-generated car interior. The camera illustrations do not represent hardware tested or sold by Kinseso.
+
+A Chromium virtual camera supplied the scene to the development build with a disposable database. This run saved three segments. Each owner playback response had the SHA-256 digest stored for its segment. A separate account could not request playback links. The replay film is an edited screen recording of that test. The operator stopped the stream manually. The camera disconnection inside the input video is simulated.
+
+A matching checksum establishes byte integrity only. A local pending segment can still be lost with the device. No physical camera, unattended parking operation, real theft or production cloud recovery was tested in this demonstration.
+
+## Repeating the public checks locally
+
+Run `npm run build`, then `python tests/trustcloud-media.py` and `python tests/founder-browser.py` from the repository root with Chromium and Playwright installed. Both default to local servers. The media check covers mobile and desktop navigation, captions, MP4 downloads, practice timestamps, ZIP checks, clearing edits, the four-step upload illustration and screen widths. The founder check covers offline WebM playback, ZIP bytes, reload, clearing and local report export. Fixture sizes and hashes are pinned in `trust/lib/demo-clips.ts`. A browser without WebM support can preview the MP4 while online.
+
+## Private rehearsal
+
+In a disposable local setup, follow the PostgreSQL prerequisites in `tests/local-auth.py` and run `TRUSTCLOUD_DISPOSABLE_POSTGRES=yes QUEUE_ONLY=yes python tests/local-auth.py`. The script creates test accounts and a new temporary database. The queue test covers backup, interrupted responses, playback and recovery from a revoked camera. The case test opens the same saved review in two tabs and checks that a stale decision cannot replace newer work. It exports one recorded incident, verifies its ZIP offline and tests a modified copy.
+
+The dashboard checks local queue counts for this account’s listed cameras in this browser. It cannot retrieve a queue on a lost device. A revoked camera offers a local backup only. The expiry reminder covers clips in the current vault listing. Reviewer labels are descriptive. They do not create staff permissions. Each case keeps its last 30 changes, and its unencrypted ZIP contains the saved review, original WebM and checksum manifest.
+
+## Next vehicle trial
+
+Use a permitted test setup in a parked vehicle with a compatible camera, a consenting participant and a harmless staged movement. Record the power source and software versions. Keep the browser active and log segment times. Interrupt connectivity, restore it, reconcile expected segments against vault playback, and report gaps or duplicates. Repeat on a second device before making recovery claims.

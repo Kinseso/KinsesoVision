@@ -1,0 +1,40 @@
+.board {overflow-wrap:anywhere}
+.board h2,.board h3 {font-weight:700;line-height:1.25;letter-spacing:-.025em}
+.board h2 {font-size:clamp(22px,2.1vw,29px);margin:6px 0 9px}
+.board h3 {font-size:20px}
+.links {display:flex;flex-wrap:wrap;gap:10px 22px;color:#00665e;font-weight:bold}
+.links a:hover {text-decoration:underline}
+.create,.case,.inbox {background:#fff;border:1px solid #d5e3eb;border-radius:18px;padding:clamp(16px,2vw,26px);min-width:0}
+.board .create {display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:16px;margin:20px 0}
+.create input,.create select {margin-bottom:0;height:48px}
+.create button {min-height:48px}
+.layout {display:grid;grid-template-columns:minmax(260px,32%) minmax(0,1fr);align-items:start;gap:20px}
+.board label,.board button,.board select,.board input {min-width:0;max-width:100%}
+.board fieldset label {flex:auto}
+.board button:disabled {cursor:default}
+.board button,.board summary {min-height:44px}
+.board summary {padding-top:10px}
+.board :focus-visible {outline:3px solid #a95b06;outline-offset:3px}
+.board .case:focus {outline:none}
+.board .case,.create input {scroll-margin-top:110px}
+.board .badge {display:inline-block;border-radius:20px;background:#dcf6f0;color:#005a52;font-weight:bold;font-size:14px;padding:4px 12px}
+.list {max-height:62vh;overflow-y:auto;padding:4px}
+.list button {display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;background:white;color:#092c44;border:1px solid #dce9ec;margin:0 0 10px;padding:12px}
+.list b,.list small {display:block}
+.list b {margin:4px 0}
+.list button svg {flex:none}
+.list button:hover,.list button[aria-pressed=true],.board button.secondary:hover {background:#ebf9f7;color:#0d374c;border-color:#006c65}
+.board button.secondary {background:#f6fafc;color:#0c4f5d;border:1px solid #c9dfe2}
+.board code {display:block;font-size:14px;margin:8px 0;user-select:all}
+.board [role=alert] {color:#8d3044}
+.recording {border-radius:12px;background:#f1f6fa;padding:16px;margin:20px 0}
+.recording p,.exports p {margin:5px 0 12px}
+.recording video {display:block;margin:12px 0;aspect-ratio:16/9}
+.recording details {margin:5px 0 0}
+.exports {border-top:1px solid #dce9ed;margin-top:20px;padding-top:20px}
+@media(max-width:850px){
+ .layout,.board .create {grid-template-columns:minmax(0,1fr)}
+ .list {max-height:236px}
+ .board fieldset label {width:100%}
+ .board button {padding:10px 12px}
+}

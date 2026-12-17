@@ -2,6 +2,12 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## TrustCloud case review preview
+
+- [Try a practice case](TRUSTCLOUD-DEMO.md) from the three-film gallery. The public exercise uses a fictional recording and tab-local edits. It checks the original before creating a personalised ZIP on the visitor’s device.
+- Signed-in owners can recover queued footage, create a case from the Vault, attach a verified recording to an unlinked case, save notes on up to ten moments and export a versioned ZIP. A linked recording still expires. The case stores no playback credentials.
+- The isolated build passed 287 automated tests. Chromium checked 24 synthetic uploads, cross-account denial, competing edits, inline playback, a changed ZIP, automatic retry after a lost upload response and local backup on storage failure. The gallery and interactive case passed at 320, 390, 1024 and 1366 pixels. Physical camera trials and independent reviewer permissions remain separate work.
+
 ## Beta 44 • Public search and website review
 
 - Production 6874806 (dpl_8cDwuRzGyL7xpj3H5XLfVZkQYnA7) serves the Google verification line reconstructed from the supplied filename at https://www.kinsesogroups.co.uk/google7e0e7cdc6b37b5d5.html. HTTP 200 and exact body confirmed. Homepage and eight-entry sitemap returned 200. Keep this file deployed. Owner confirmed Google verification, sitemap submission and Bing import. Search Console showed no security issues or manual actions for the www property. Index coverage is separate.

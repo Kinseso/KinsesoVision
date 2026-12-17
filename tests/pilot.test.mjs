@@ -240,7 +240,7 @@ test("API journey with real WebM bytes", async (t) => {
         (
           await call(
             "incidents/" + i.id,
-            { status: "Confirmed" },
+            { status: "Confirmed", rev: i.rev },
             "a",
             200,
             "PATCH",
@@ -250,7 +250,35 @@ test("API journey with real WebM bytes", async (t) => {
       );
       assert.equal((await call("notifications")).length, 1);
       const j = await call("incidents", { title: "Review" });
-      await call("incidents/" + j.id + "/evidence", { clip: x.id });
+      const ref = "incidents/"+j.id;
+      await call(ref+"/evidence",{clip:x.id,rev:0,notes:"change"},"a",400);
+      await call(ref+"/evidence",{clip:x.id,rev:0},"b",404);
+      await call(ref,{recording:{sha256:"fake"},rev:0},"a",400,"PATCH");
+      const other=await call("incidents",{title:"Other review"},"b");
+      await call("incidents/"+other.id+"/evidence",{rev:0,clip:x.id},"b",404);
+      const point={ms:900,note:"Motion at window"};
+      await call(ref,{rev:0,moments:[point]},"a",400,"PATCH");
+      const closed=await call(ref,{rev:0,status:"Confirmed"},"a",200,"PATCH");
+      const linked=await call(ref+"/evidence",{clip:x.id,rev:closed.rev});
+      assert.equal(linked.status,"Review");
+      assert.equal(linked.clip,x.id);
+      assert.deepEqual(linked.recording,{bytes:x.bytes,sha256:x.sha256,capture:x.capture});
+      assert.ok(linked.history.at(-1).changes.includes("clip"));
+      await call(ref+"/evidence",{rev:linked.rev,clip:crypto.randomUUID()},"a",409);
+      await call(ref,{rev:linked.rev,clip:crypto.randomUUID()},"a",409,"PATCH");
+      assert.equal((await call(ref)).clip,x.id);
+      const mark=(moments,rev=linked.rev,code=200)=>call(ref,{rev,moments},"a",code,"PATCH");
+      for(const invalid of [[{...point,ms:-1}],[{...point,note:"x".repeat(141)}],[point,point],
+        [{...point,ms:2030},point],Array.from({length:11},(_,ms)=>({ms,note:"Test"}))])
+        await mark(invalid,linked.rev,400);
+      const marked=await mark([point]);
+      assert.deepEqual(marked.moments,[point]);
+      assert.deepEqual(marked.history.at(-1).changes,["moments"]);
+      await mark([],linked.rev,409);
+      assert.equal((await mark([point],marked.rev)).rev,marked.rev);
+      assert.deepEqual((await mark([],marked.rev)).moments,[]);
+      const automatic=await call("incidents",{title:"Linked from Vault",clip:x.id});
+      assert.deepEqual(automatic.recording,linked.recording);
     },
   );
   await t.test("recipient restriction, revocation, expiry", async () => {
@@ -1400,4 +1428,37 @@ test("administrator reviews repeat marks and mutual recognition without identiti
   assert.equal(after.clustered,before.clustered)
   assert.equal(after.mutual,before.mutual)
  }finally{delete env.ADMIN_ID}
+})
+
+test("Case decisions respect account boundaries, reject stale edits and preserve a bounded history",async()=>{
+ const user="case-review", stranger="other-review"
+ const item=await call("incidents",{title:"Parking test"},user)
+ const path="incidents/"+item.id
+ const patch=(fields,status=200,who=user)=>call(path,fields,who,status,"PATCH")
+ assert.equal(item.rev,0)
+ await call(path,undefined,stranger,404)
+ await patch({rev:0,notes:"Unrelated account"},404,stranger)
+ await patch({status:"Confirmed"},400)
+ await patch({rev:0,history:[]},400)
+ await patch({rev:0,reviewer:" "},400)
+ await patch({rev:0,clip:crypto.randomUUID()},404)
+ const first=await patch({rev:0,reviewer:"Fleet desk",severity:"High",notes:"Initial draft",status:"Confirmed"})
+ assert.equal(first.rev,1)
+ assert.equal(first.history[0].status,"Confirmed")
+ assert.equal(first.history[0].reviewer,"Fleet desk")
+ await patch({rev:0,notes:"Old draft",status:"Rejected"},409)
+ await call(path+"/evidence",{rev:0,clip:crypto.randomUUID()},user,409)
+ const [read]=await call("incidents",undefined,user)
+ assert.deepEqual(read,first)
+ assert.deepEqual(await patch({rev:1,status:"Confirmed"}),first)
+ const next=await patch({rev:1,notes:"Second review",status:"Review"})
+ assert.equal(next.rev,2)
+ assert.equal(next.history.length,2)
+ assert.ok(!JSON.stringify(next.history).includes("Initial draft"))
+ for(let rev=2;rev<33;rev++)await patch({rev,notes:"Review "+rev})
+ const current=await call(path,undefined,user)
+ assert.equal(current.history.length,30)
+ assert.equal(current.history[0].rev,4)
+ assert.equal(current.history.at(-1).rev,33)
+ assert.equal(current.rev,33)
 })

@@ -1,0 +1,32 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.000
+The dashboard shows a pending clip from the
+cabin camera.
+
+00:00:03.000 --> 00:00:08.000
+The operator retries the upload. The test
+server verifies the recording.
+
+00:00:08.000 --> 00:00:10.000
+The operator attaches the clip to a new
+case.
+
+00:00:10.000 --> 00:00:18.000
+A figure approaches. Glass breaks. A hand
+covers the lens. The simulated camera
+disconnects.
+
+00:00:18.000 --> 00:00:21.000
+The reviewer marks the case as high
+priority and records observations.
+
+00:00:21.000 --> 00:00:26.000
+The operator downloads the case and
+original video. A separate ZIP fingerprint
+is shown.
+
+00:00:26.000 --> 00:00:30.000
+With the browser offline, the saved
+fingerprint and the case and video
+checksums match.

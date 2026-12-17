@@ -86,7 +86,7 @@ export async function handle(r: Request, e: Env) {
         Number(url.searchParams.get("before") || now + 1000),
       ).all<Row>()
     ).results.map(
-      (x) => ({ ...JSON.parse(x.body), id: x.id, created: x.created }) as Row,
+      (x) => ({ ...JSON.parse(x.body), id: x.id, created: x.created, ...(kind === "incidents" ? {rev:x.revision} : {}) }) as Row,
     );
   const insert = (kind: string, i: string, b: Row) =>
     q(
@@ -1559,23 +1559,63 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "incidents") {
-      if (get) return json(await list(k));
-      const b = z
-        .object({
-          title: str.optional(),
-          notes: z.string().max(1500).optional(),
-          status: z.enum(["Review", "Confirmed", "Rejected"]).optional(),
-          clip: uuid.optional(),
-          severity: z.enum(["Low", "Medium", "High"]).optional(),
-        })
-        .parse(data);
-      if (b.clip) await clip(b.clip);
-      if (post && !id)
-        return json(
-          await add(k, { status: "Review", ...b, title: str.parse(b.title) }),
-        );
-      if (m === "PATCH" || (post && a === "evidence"))
-        return json(await edit(k, await need(k, id), b));
+      if (a && (a !== "evidence" || !post || sub)) fail(405, "Unknown case action");
+      if (get) return json(id ? await need(k, id) : await list(k));
+      // Preserve a reference even after retention ends. Never copy playback
+      // grants, device keys or raw upload records into the incident.
+      async function referenceFor(id: string) {
+        const {capture, bytes, sha256} = await clip(id);
+        return {capture, bytes, sha256};
+      }
+      const fields = z.object({
+        title: str.optional(),
+        notes: z.string().max(1500).optional(),
+        status: z.enum(["Review", "Confirmed", "Rejected"]).optional(),
+        clip: uuid.optional(),
+        reviewer: z.string().trim().min(1).max(48).optional(),
+        severity: z.enum(["Low", "Medium", "High"]).optional(),
+      });
+      if (post && !id) {
+        const input = fields.strict().parse(data);
+        const recording = input.clip ? {recording: await referenceFor(input.clip)} : {};
+        const created = await add(k, {
+          status: "Review", reviewer: "Account owner", severity: "Medium",
+          ...input, ...recording, title: str.parse(input.title),
+        });
+        return json({...created,rev:0,created:now});
+      }
+      if (id && ((m === "PATCH" && !a) || (post && a === "evidence"))) {
+        const current = await need(k, id);
+        const {rev,...input} = fields.extend({
+          rev:z.number().int().nonnegative(),
+          moments:z.array(z.object({
+            ms:z.number().int().min(0).max(86400000), note:z.string().max(140),
+          }).strict()).max(10).refine(rows=>rows.every((m,i)=>!i || rows[i-1].ms<m.ms)).optional(),
+        }).strict().parse(data);
+        if (rev !== current.rev) fail(409, "Case changed. Compare your draft with the latest version.");
+        if (a === "evidence" && (!input.clip || Object.keys(input).length !== 1))
+          fail(400, "Choose one verified clip");
+        if (input.moments && !current.clip) fail(400,"Link a recording before marking a moment.");
+        if (input.moments && JSON.stringify(input.moments)===JSON.stringify(current.moments||[])) delete input.moments;
+        const attaching = !!input.clip && input.clip !== current.clip;
+        if (attaching && current.clip) fail(409, "This case already has a recording. Create another case for a different clip.");
+        const recording = attaching ? {recording: await referenceFor(input.clip!)} : {};
+        // A decision made without this footage cannot stand in for its review.
+        if (attaching) input.status = "Review";
+        const changes = Object.keys(input).filter(key => current[key] !== (input as Row)[key]);
+        if (!changes.length) return json(current);
+        const event = {
+          time: now, rev: rev+1, changes,
+          reviewer: input.reviewer ?? current.reviewer ?? "Account owner",
+          status: input.status ?? current.status,
+          severity: input.severity ?? current.severity ?? "Medium",
+        };
+        // Only server-generated summaries are retained. Do not duplicate prior notes.
+        const history = [...(current.history ?? []), event].slice(-30);
+        const updated = await edit(k,current,{...input,...recording,history});
+        return json({...updated,rev:rev+1});
+      }
+      fail(405,"Unknown case action");
     }
     if (k === "arrival-id") {
       if(!get&&!del&&quota&&!quota.arrival)fail(403,"ArrivalID requires a subscription.")

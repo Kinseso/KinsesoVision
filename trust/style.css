@@ -32,8 +32,6 @@ button,
 .logo,
 nav,
 .strip a,
-.hudbottom,
-.confirm,
 .eyebrow,
 .row,
 footer .wrap,
@@ -122,25 +120,23 @@ nav button,
   padding: 9px;
 }
 .hero {
-  background:
-    linear-gradient(
-      90deg,
-      #04172afc 0%,
-      #051a30ef 24%,
-      #071d34b8 47%,
-      #071a3020 80%
-    ),
-    linear-gradient(0deg, #06192e78, transparent 55%),
-    url(/highlands.jpg) center 63% / cover;
-  color: white;
+  background:linear-gradient(115deg,#07182a,#0b3343);
+  color:#fff;
 }
-.stage {
-  min-height: clamp(500px, 40vw, 630px);
-  display: flex;
-  position: relative;
-  align-items: center;
-  padding: 66px 0;
+.hero .stage{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:36px;
+  align-items:center;
+  padding:clamp(32px,5vw,70px) 0;
 }
+.hero .actions{flex-wrap:wrap}
+.hero .camera-cover{display:block;border-radius:20px;overflow:hidden;background:#102d43;color:white;box-shadow:0 16px 46px #02132266}
+.camera-cover div{aspect-ratio:793/495;background:url(/trustcloud/cameras.webp) 0 0/201% 201%}
+.camera-cover span{display:flex;align-items:center;gap:12px;padding:18px 24px;font-weight:600}
+.camera-cover svg{color:#65e5ce;flex:none}
+.camera-cover:hover span{background:#164560}
+@media(max-width:900px){.hero .stage{grid-template-columns:1fr;gap:22px}.hero .copy p{width:auto}}
 .eyebrow {
   letter-spacing: 2.4px;
   font-size: 13px;
@@ -196,93 +192,6 @@ h1 {
   background: #0a203480;
   border: 1px solid #ffffffa8;
   padding: 14px 24px !important;
-}
-.hud {
-  position: absolute;
-  right: 0;
-  bottom: 17%;
-  width: 38%;
-  height: 58%;
-  font: 13px monospace;
-  color: white !important;
-  letter-spacing: 1px;
-}
-.hud i {
-  position: absolute;
-  width: 30px;
-  height: 30px;
-  border: solid #fffc;
-  border-width: 2px 0 0 2px;
-  border-radius: 5px 0 0 0;
-}
-.hud i:nth-child(2) {
-  right: 0;
-  transform: rotate(90deg);
-}
-.hud i:nth-child(3) {
-  bottom: 0;
-  transform: rotate(-90deg);
-}
-.hud i:nth-child(4) {
-  bottom: 0;
-  right: 0;
-  transform: rotate(180deg);
-}
-.hudtop,
-.hudbottom,
-.confirm {
-  position: absolute;
-  background: #041629a6;
-  backdrop-filter: blur(9px);
-  border-radius: 6px;
-  padding: 8px 12px;
-}
-.hudtop {
-  top: 17px;
-  left: 18px;
-  font-weight: bold;
-}
-.hudtop span {
-  border-right: 1px solid #fff6;
-  margin-right: 9px;
-  padding-right: 10px;
-}
-.hudtop b {
-  display: inline-block;
-  background: #ff575b;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-}
-.hudbottom {
-  bottom: 17px;
-  left: 18px;
-  font:
-    14px Arial,
-    sans-serif;
-  letter-spacing: 0;
-}
-.hudbottom time {
-  font: 13px monospace;
-  border-left: 1px solid #fff6;
-  padding-left: 10px;
-}
-.confirm {
-  bottom: -27px;
-  right: 6%;
-  color: white;
-  background: #092338e6;
-  font:
-    600 15px Arial,
-    sans-serif;
-  letter-spacing: 0;
-  padding: 13px 19px;
-  border: 1px solid #ffffff47;
-  border-radius: 12px;
-  box-shadow: 0 10px 24px #09192833;
-}
-.confirm svg {
-  color: #51f1ce;
 }
 .strip {
   background: #f3f8fa;
@@ -455,6 +364,12 @@ textarea {
   color: #486074;
   font-size: 14px;
 }
+.desk main > h1 {
+  font-size: clamp(32px, 3vw, 48px);
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+  margin: 8px 0 18px;
+}
 .desk h2 {
   margin-bottom: 18px;
 }
@@ -501,9 +416,6 @@ textarea {
     overflow: auto;
     white-space: nowrap;
   }
-  .hudbottom {
-    bottom: 35px;
-  }
 }
 @media (max-width: 760px) {
   .bar {
@@ -536,27 +448,6 @@ textarea {
   .copy p {
     width: auto;
     font-size: 17px;
-  }
-  .hero {
-    background:
-      linear-gradient(#05172bf7 10%, #05172bc9 47%, #061a3020 82%, #061a3088),
-      url(/highlands.jpg) 70% bottom/auto 77% no-repeat,
-      #05172b;
-  }
-  .hud {
-    display: block;
-    position: relative;
-    width: 100%;
-    height: 190px;
-    margin: 45px auto 0;
-  }
-  .hudbottom {
-    bottom: 17px;
-  }
-  .confirm {
-    bottom: -27px;
-    padding: 9px 12px;
-    font-size: 14px;
   }
   .copy .btn {
     padding: 13px 17px !important;
@@ -648,6 +539,7 @@ a.social-entry {
 .social-entry strong { font-size: 18px; }
 .social-entry small { display: block; font-size: 14px; line-height: 1.4; margin-top: 3px; }
 .copy .social-entry small { color: #efffff; }
+.copy .social-entry strong { color: #80ebd8; }
 a.social-entry:hover, a.social-entry:focus-visible { outline: 2px solid #19bda6; }
 
 .community {

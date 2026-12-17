@@ -30,3 +30,48 @@ test("reject inconsistent clip contents even when the new ZIP has valid CRCs",as
   await assert.rejects(inspectCopy(archive([[path,bytes],["local-copy.json",manifest]])))
  }
 })
+test("case and vault ZIPs bind the original recording, case revision and notes",async()=>{
+ const {caseArchive}=require("../trust/lib/check-copy.ts")
+ const video=new Blob(["synthetic recording"])
+ const clip={capture:3000,id:"clip-1",bytes:video.size,sha256:await fingerprint(video),status:"Verified"}
+ const item={id:"test-case",title:"Parked vehicle",clip:clip.id,rev:1,notes:"Sample review"}
+ const zip=await caseArchive(item,clip,video)
+ const report=await inspectCopy(zip)
+ assert.equal(report.clips[0].sha256,clip.sha256)
+ assert.equal(report.caseSHA256,await fingerprint(new Blob([JSON.stringify(item,null,2)])))
+ const body=Buffer.from(await video.arrayBuffer())
+ const vault=archive([["original.webm",body],["manifest.json",Buffer.from(JSON.stringify(clip))]])
+ assert.equal((await inspectCopy(vault)).clips[0].sha256,clip.sha256)
+ const manifest={format:"kinseso-case-v1",...clip,caseId:item.id,revision:1,caseSHA256:report.caseSHA256}
+ for(const [notes,meta] of [[{...item,notes:"Changed"},manifest],[item,{...manifest,revision:2}],[item,{...manifest,id:"other"}]]){
+   await assert.rejects(inspectCopy(archive([["original.webm",body],["case.json",Buffer.from(JSON.stringify(notes,null,2))],["manifest.json",Buffer.from(JSON.stringify(meta))]])))
+ }
+ for(const data of [{id:"other"},{status:"Expired"},{sha256:"0".repeat(64)}])
+   await assert.rejects(caseArchive(item,{...clip,...data},video))
+ await assert.rejects(inspectCopy(new Blob([zip,"extra"])))
+})
+test("public training case contains the exact staged dashcam recording and a separate digest",async()=>{
+ const read=require("node:fs").readFileSync
+ const report=await inspectCopy(new Blob([read("public/trustcloud/training-case.zip")]))
+ assert.match(report.caseSHA256,/^[0-9a-f]{64}$/)
+ assert.equal(report.clips[0].sha256,await fingerprint(new Blob([read("public/trustcloud/cabin.webm")])))
+ assert.ok(read("app/recording-check/page.tsx","utf8").includes(report.sha256))
+})
+
+test("case exports must match any saved recording reference, including after retention",async()=>{
+ const {caseArchive}=require("../trust/lib/check-copy.ts")
+ const video=new Blob(["test footage"])
+ const recording={capture:3000,bytes:video.size,sha256:await fingerprint(video)}
+ const clip={...recording,id:"clip",status:"Verified"}
+ const item={id:"case",rev:0,title:"Test",clip:clip.id,recording}
+ const result=await inspectCopy(await caseArchive(item,clip,video))
+ assert.equal(result.clips[0].sha256,clip.sha256)
+ for(const change of [{sha256:"0".repeat(64)},{capture:3001},{bytes:1}]){
+  const altered={...item,recording:{...recording,...change}}
+  await assert.rejects(caseArchive(altered,clip,video))
+  const notes=Buffer.from(JSON.stringify(altered))
+  const manifest={...clip,format:"kinseso-case-v1",caseId:item.id,revision:0,caseSHA256:await fingerprint(new Blob([notes]))}
+  await assert.rejects(inspectCopy(archive([["original.webm",Buffer.from(await video.arrayBuffer())],
+   ["case.json",notes],["manifest.json",Buffer.from(JSON.stringify(manifest))]])))
+ }
+})

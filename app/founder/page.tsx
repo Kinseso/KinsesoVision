@@ -1,3 +1,4 @@
+import {DemoLink} from "../../trust/app/CameraStories"
 import {publicPage} from "../lib/public-pages"
 import Pilot from "./Pilot"
 import Review from "./Review"
@@ -20,8 +21,9 @@ export default function Founder(){
   </header>
   <section className="space-y-4 border-t border-slate-700 pt-8">
    <p className="text-teal-200 font-semibold">OPEN FOR REVIEW · SMALL UK FLEETS</p>
-   <h2 className="text-3xl font-bold">What happens before an upload finishes?</h2>
-   <p>A driver returns to the depot with a clip still waiting to upload. Can a dispatcher recover it and check that the exported bytes match? Try the TrustCloud prototype using a synthetic clip. You need no camera, account or payment.</p>
+   <h2 className="text-3xl font-bold">What survives when a dashcam goes missing?</h2>
+   <p>A fleet manager needs to know which clips arrived before the camera stopped. See a simulated incident and the software replay, then try a separate browser test with the same scene. No camera, account or payment needed.</p>
+   <DemoLink incident/>
    <div className="flex gap-4 flex-wrap"><a className="rounded-xl bg-teal-200 text-slate-950 font-semibold px-4 py-3" href="#pilot">Try the recovery test</a><a href="#review" className="py-3 underline">Give feedback</a></div>
   </section>
   <Pilot/>

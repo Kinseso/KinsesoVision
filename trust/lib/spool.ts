@@ -1,8 +1,38 @@
 export type Segment = { capture: number; motion: number; data: Blob; localId?: string };
+const queueName = (owner: string, device: string) => "kinseso-pending-" + owner + "-" + device;
+
+// Count only the requested account/device. Never enumerate databases, load
+// footage, or create storage on a device that has not recorded in this browser.
+export function pendingCount(owner: string, device: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(queueName(owner, device));
+    let missing = false;
+    open.onupgradeneeded = (event) => {
+      missing = event.oldVersion === 0;
+      open.transaction?.abort();
+    };
+    open.onerror = () => missing ? resolve(0) : reject(open.error);
+    open.onblocked = () => reject(new Error("Storage busy"));
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction("segments", "readonly");
+        const count = tx.objectStore("segments").count();
+        tx.oncomplete = () => resolve(count.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
 export async function spool(owner: string, device: string) {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(
-      "kinseso-pending-" + owner + "-" + device,
+      queueName(owner, device),
       1,
     );
     request.onupgradeneeded = () =>

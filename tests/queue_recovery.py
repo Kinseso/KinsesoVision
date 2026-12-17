@@ -2,7 +2,8 @@
 import hashlib,json,zipfile,subprocess
 from pathlib import Path
 
-def check_queue(ctx,url):
+def check_queue(ctx,url,output=None):
+    assert url=="http://localhost:3456"
     page=ctx.new_page()
     page.set_default_timeout(18000)
     assert page.goto(url+"/trust/app/live",wait_until="networkidle").ok
@@ -27,7 +28,22 @@ def check_queue(ctx,url):
         data.forEach((clip,i)=>tx.objectStore("segments").add({capture:start+2000*i,motion:0,data:new Blob([new Uint8Array(clip)],{type:"video/webm"})}))
       }
     })""",[key,list(map(list,clips))])
-    page.reload(wait_until="networkidle")
+    # A second camera must not pick up this queue, even when listed first.
+    def register(label):
+        r=ctx.request.post(url+"/api/v1/devices",headers={"origin":url},data={"label":label})
+        assert r.ok
+        return r.json()["data"]["id"]
+    spare=register("Spare camera")
+    panel=page.get_by_role("region",name="Local recording recovery")
+    page.goto(url+"/trust/app/dashboard",wait_until="networkidle")
+    panel.get_by_text("Queue fixture · 24 clips",exact=True).wait_for()
+    assert not panel.get_by_text("Spare camera").count()
+    assert "kinseso-pending-"+tenant+"-"+spare not in page.evaluate("async ()=>(await indexedDB.databases()).map(d=>d.name)")
+    if output:panel.screenshot(path=str(output/"pending.png"))
+    panel.get_by_role("link",name="Recover clips from Queue fixture").click()
+    page.get_by_text("Recover pending clips",exact=True).wait_for()
+    assert page.get_by_role("combobox",name="Device",exact=True).input_value()==device
+    print("Dashboard detected 24 pending clips and opened only the correct camera")
     page.get_by_text("Recover pending clips",exact=True).click()
     ctx.set_offline(True)
     try:
@@ -98,6 +114,8 @@ def check_queue(ctx,url):
             partial=ctx.request.get(url+path,headers={"Range":"bytes=0-99"})
             assert partial.status==206 and partial.body()==clip.body()[:100]
     print("24 authenticated playback downloads, rejected invalid token and ranged seek passed")
+    from incident_review import check_incident
+    check_incident(ctx,url,records[0],output)
     # Force a local write failure on a synthetic scene. The original must
     # remain downloadable without being marked as safely stored.
     page.evaluate("""()=>{
@@ -119,5 +137,35 @@ def check_queue(ctx,url):
         assert info["sha256"]==hashlib.sha256(body).hexdigest()
     assert len(ctx.request.get(url+"/api/v1/evidence").json()["data"])==len(evidence.json()["data"])
     print("Storage exhaustion preserved an unverified downloadable copy without a false cloud record")
+    page.goto(url+"/trust/app/evidence",wait_until="networkidle")
+    assert not panel.count()
+    # Revocation allows local export only. Never fall back to another camera.
+    page.goto(url+"/trust/app/live?device="+spare,wait_until="networkidle")
+    page.get_by_text("Record test scene",exact=True).wait_for()
+    page.evaluate("""([key,clip])=>new Promise((resolve,reject)=>{
+      const r=indexedDB.open(key)
+      r.onerror=()=>reject(r.error)
+      r.onsuccess=()=>{
+        const db=r.result,tx=db.transaction("segments","readwrite")
+        tx.objectStore("segments").add({capture:Date.now(),motion:0,data:new Blob([new Uint8Array(clip)])})
+        tx.oncomplete=()=>{db.close();resolve()}
+        tx.onabort=()=>reject(tx.error)
+      }
+    })""",["kinseso-pending-"+tenant+"-"+spare,list(original)])
+    assert ctx.request.post(url+"/api/v1/devices/"+spare+"/revoke",headers={"origin":url},data={}).ok
+    page.reload(wait_until="networkidle")
+    page.get_by_text("This camera is unavailable.",exact=False).wait_for()
+    assert not page.get_by_text("Record test scene",exact=True).count()
+    page.goto(url+"/trust/app/devices",wait_until="networkidle")
+    panel.get_by_text("Spare camera · 1 clip",exact=True).wait_for()
+    assert not panel.get_by_role("link").count()
+    panel.get_by_role("button",name="Prepare local backup").click()
+    panel.get_by_text("Recover pending clips").click()
+    with page.expect_download() as local:
+        panel.get_by_role("button",name="Save local copy").click()
+    with zipfile.ZipFile(local.value.path()) as backup:
+        assert backup.read("pending.webm")==original
+    assert len(ctx.request.get(url+"/api/v1/evidence").json()["data"])==len(records)
+    print("Cleared queue, revoked-device backup and invalid capture selection passed")
     page.close()
     print("Offline backup, unchanged bytes, retained queue, 24 verified uploads and vault checksums passed")

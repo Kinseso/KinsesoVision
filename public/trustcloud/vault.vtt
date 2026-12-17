@@ -1,0 +1,29 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+A virtual camera plays the simulated
+break-in into SecureStream.
+
+00:00:04.000 --> 00:00:08.000
+The first segment is verified
+on the local test server.
+
+00:00:08.000 --> 00:00:11.000
+After stopping the camera,
+the operator opens the vault.
+
+00:00:11.000 --> 00:00:15.000
+The stored recording plays back
+from the earliest segment.
+
+00:00:15.000 --> 00:00:19.000
+The operator can still see the break-in
+after the camera has stopped.
+
+00:00:19.000 --> 00:00:22.600
+Three file hashes matched. A second
+account was denied access.
+
+00:00:22.600 --> 00:00:26.000
+Pending clips can be lost with the device.
+Physical cameras still need testing.

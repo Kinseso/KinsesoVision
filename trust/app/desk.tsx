@@ -1,4 +1,7 @@
 "use client";
+import CaseBoard from "./CaseBoard";
+import PendingUploads from "./PendingUploads";
+import {DemoLink} from "./CameraStories"
 import CloseAccount from "./CloseAccount"
 import {useSession} from "next-auth/react"
 import PlanPanel from "./PlanPanel"
@@ -44,6 +47,16 @@ const labels = [
   "Settings",
   "Administration",
 ];
+const purpose:Record<string,string>={
+  dashboard:"Check the status of your test cameras and review recent activity.",
+  devices:"Register a test camera and manage which devices can send recordings.",
+  live:"Record a sample clip and optionally log a trip. Set up the camera while parked.",
+  evidence:"Find a saved clip, play it back and check its recording time.",
+  incidents:"Review flagged moments against the original footage and add notes to a case.",
+  "arrival-id":"Practise a travel checklist with fictional details and control consent for each preview.",
+  gateway:"Check sample partner availability. This preview sends no financial applications.",
+  settings:"Manage sharing, privacy and alert preferences for your account."
+}
 const icons = [
   LayoutDashboard,
   Camera,
@@ -72,9 +85,11 @@ export default function Desk({ page: p }: { page: string }) {
   if(status==="loading")return <main role="status">Checking account…</main>
   if(status!=="authenticated")return <div className="desk"><div className="wrap workspace" style={{display:"block"}}><main>
     <div className="eyebrow">PRIVATE PILOT</div>
-    <h2>{p==="evidence"?"Kinseso Cloud Vault":labels[pages.indexOf(p)]||"Private workspace"}</h2>
+    <h1>{p==="evidence"?"Kinseso Cloud Vault":labels[pages.indexOf(p)]||"Private workspace"}</h1>
+    {purpose[p]&&<p>{purpose[p]}</p>}
     <p>Sign in to open your private workspace.</p>
     <a className="btn" href="/login">Sign in</a>
+    {["dashboard","live","devices","evidence","incidents"].includes(p)&&<DemoLink/>}
   </main></div></div>
   return <MemberView key={p+":"+(data.user?.email||"member")} page={p}/>
 }
@@ -86,7 +101,7 @@ function MemberView({ page: p }: { page: string }) {
     [device, choose] = useState(""),
     [url, share] = useState("");
   useEffect(()=>{
-    if(p==="incidents"&&d&&location.hash.startsWith("#case-"))document.getElementById(location.hash.slice(1))?.scrollIntoView()
+    if(p==="evidence" && d && location.hash==="#expiring") document.getElementById("expiring")?.scrollIntoView()
   },[p,!!d])
   async function load() {
     if (p === "dashboard") await api("maintenance", {});
@@ -156,7 +171,10 @@ function MemberView({ page: p }: { page: string }) {
     clips: any[] = d?.evidence || [],
     cases: any[] = d?.incidents || [];
   const active = devices.filter((x) => !x.revoked),
-    selected = device || active[0]?.id;
+    selected = device ? active.find(x => x.id === device)?.id : active[0]?.id;
+  const now = Date.now();
+  const expiring = clips.filter(x => x.until > now && x.until <= now + 86400000)
+    .sort((a, b) => a.until - b.until);
   const used = (d?.account?.usage || 0) / 1e6;
   const name = (x: any) =>
     devices.find((y) => y.id === x.device)?.label || x.device;
@@ -170,6 +188,7 @@ function MemberView({ page: p }: { page: string }) {
     <label>
       Device
       <select value={selected || ""} onChange={(e) => choose(e.target.value)}>
+        {!selected && <option value="" disabled>Choose an active camera</option>}
         {active.map((x) => (
           <option value={x.id} key={x.id}>
             {x.label}
@@ -203,11 +222,11 @@ function MemberView({ page: p }: { page: string }) {
       <div className="wrap workspace" style={{display:"block"}}>
         <main>
           <div className="eyebrow">PRIVATE PILOT</div>
-          <h2>
+          <h1>
             {p === "evidence"
               ? "Kinseso Cloud Vault"
               : labels[pages.indexOf(p)] || "Unavailable"}
-          </h2>
+          </h1>
           {d?.account&&<p>{d.account.limits.name} · <a href="/pricing">View plans and manage access</a></p>}
           <output className="notice">{msg || (!d ? "Loading…" : "")}</output>
           {msg === "Sign in required" && (
@@ -224,10 +243,19 @@ function MemberView({ page: p }: { page: string }) {
           )}
           {d && (
             <>
+              {["dashboard", "devices", "evidence"].includes(p) &&
+                <PendingUploads key={d.account.tenant} owner={d.account.tenant} devices={devices}/>}
               {p === "dashboard" && (
                 <>
                   <SocialLink />
                   {stats}
+                  <a href="/trust/app/incidents" className="btn">Review incidents · {cases.filter(x=>x.status==="Review").length} open</a>
+                  {expiring.length > 0 && <section className="panel">
+                    <h3>Expiring within 24 hours · {expiring.length}</h3>
+                    <p>The first clip expires at {time(expiring[0].until)}. Download a copy or extend retention if your plan allows it.</p>
+                    <a className="btn" href="/trust/app/evidence#expiring">Review expiring clips</a>
+                  </section>}
+                  <DemoLink/>
                   {storageWarning&&<p role="status">{storageWarning}</p>}
                   <section className="panel">
                     <h3>
@@ -260,7 +288,7 @@ function MemberView({ page: p }: { page: string }) {
                         <a
                           className="notice row"
                           key={n.id}
-                          href="/trust/app/incidents"
+                          href={"/trust/app/incidents#case-"+n.id}
                         >
                           {n.title} · {time(n.created)} ·{" "}
                           {n.clip
@@ -283,7 +311,7 @@ function MemberView({ page: p }: { page: string }) {
                         <a
                           className="notice row"
                           key={x.id}
-                          href="/trust/app/incidents"
+                          href={"/trust/app/incidents#case-"+x.id}
                         >
                           {x.title} · {time(x.created)}
                         </a>
@@ -381,12 +409,12 @@ function MemberView({ page: p }: { page: string }) {
                       Pair a USB camera, compatible dashcam or virtual camera.
                       Remote live viewing is unavailable.
                     </p>
-                    <Capture
+                    {selected ? <Capture
                       key={selected}
                       device={selected}
                       advanced={d.account.limits.advanced}
                       owner={d.account.tenant}
-                    />
+                    /> : <p role="alert">This camera is unavailable. Choose an active camera to continue.</p>}
                   </>
                 ) : (
                   <a className="btn" href="/trust/app/devices">
@@ -395,6 +423,15 @@ function MemberView({ page: p }: { page: string }) {
                 ))}
               {p === "evidence" && (
                 <>
+                  {!!expiring.length && <section className="panel" id="expiring">
+                    <h3>Expiring within 24 hours</h3>
+                    <p>Choose a clip to save a copy or check retention.</p>
+                    {expiring.map(x => <div key={x.id}>
+                      <a className="link" href={"#clip-"+x.id} onClick={() => search("")}>
+                        {name(x)} · expires {time(x.until)}
+                      </a>
+                    </div>)}
+                  </section>}
                   <label>
                     Search verified clips
                     <input
@@ -430,7 +467,7 @@ function MemberView({ page: p }: { page: string }) {
                         .includes(filter.toLowerCase()),
                     )
                     .map((x) => (
-                      <section key={x.id} className="panel">
+                      <section id={"clip-"+x.id} key={x.id} className="panel">
                         <strong>
                           {x.saved ? "Saved • " : "Verified • "}
                           {name(x)}
@@ -443,6 +480,10 @@ function MemberView({ page: p }: { page: string }) {
                           SHA-256 {x.sha256}
                         </small>
                         <div className="row">
+                          <a className="btn" href={"/trust/app/incidents?clip="+encodeURIComponent(x.id)}>Create case from clip</a>
+                          {cases.filter(c=>c.clip===x.id).map(c=>
+                            <a key={c.id} className="link" href={"/trust/app/incidents#case-"+c.id}>Open case · {c.title}</a>)}
+
                           <button
                             type="button" disabled={!d.account.limits.days}
                             onClick={() =>
@@ -562,7 +603,7 @@ function MemberView({ page: p }: { page: string }) {
                             type="button"
                             className="danger"
                             onClick={() => {
-                              if (confirm("Permanently delete this clip?"))
+                              if (confirm(cases.some(c=>c.clip===x.id) ? "This clip is linked to a case. Deleting it prevents playback and case ZIP downloads. Permanently delete it?" : "Permanently delete this clip?"))
                                 act("evidence/" + x.id, undefined, "DELETE");
                             }}
                           >
@@ -610,114 +651,7 @@ function MemberView({ page: p }: { page: string }) {
                   )}
                 </>
               )}
-              {p === "incidents" && (
-                <>
-                  <form
-                    className="panel"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const b = Object.fromEntries(
-                        new FormData(e.currentTarget),
-                      );
-                      if (!b.clip) delete b.clip;
-                      act("incidents", b);
-                    }}
-                  >
-                    <label>
-                      Incident title
-                      <input required name="title" />
-                    </label>
-                    <label>
-                      Attach evidence
-                      <select name="clip">
-                        <option value="">No clip</option>
-                        {clips.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {name(x)} · {time(x.capture)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button type="submit">Create incident</button>
-                  </form>
-                  <div className="row"><a className="btn" href="/report">Search reports</a><a className="btn" href="/ai">Motion review</a></div>
-                  {cases.map((x) => (
-                    <section className="panel" style={{scrollMarginTop:140}} id={"case-"+x.id} key={x.id}>
-                      <small>
-                        {time(x.capture || x.created)} · {x.status}
-                      </small>
-                      <h3>{x.title}</h3>
-                      {x.model && (
-                        <p>
-                          {x.model} · {Math.round(x.score * 100)}% of sampled
-                          pixels changed. {["Confirmed","Rejected"].includes(x.status)?"Review recorded.":"Human review required."}
-                        </p>
-                      )}
-                      <label>
-                        Review notes
-                        <textarea
-                          key={x.notes}
-                          defaultValue={x.notes}
-                          name={"notes-" + x.id}
-                        />
-                      </label>
-                      <div className="row">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            act(
-                              "incidents/" + x.id,
-                              {
-                                notes: (
-                                  document.getElementsByName(
-                                    "notes-" + x.id,
-                                  )[0] as HTMLTextAreaElement
-                                ).value,
-                              },
-                              "PATCH",
-                            )
-                          }
-                        >
-                          Save notes
-                        </button>
-                        {x.clip && (
-                          <button type="button" onClick={() => watch(x.clip)}>
-                            Review clip
-                          </button>
-                        )}
-                        {["Confirmed", "Rejected"].map((status) => (
-                          <button
-                            type="button"
-                            key={status}
-                            onClick={() =>
-                              act("incidents/" + x.id, { status }, "PATCH")
-                            }
-                          >
-                            {status === "Confirmed" ? "Confirm" : "Reject"}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={()=>{
-                            const w=window.open("","_blank")
-                            if(!w)return
-                            w.opener=null
-                            w.document.title="Kinseso incident report"
-                            const item=clips.find(c=>c.id===x.clip)
-                            for(const line of ["Kinseso TrustCloud · Incident report",x.title,"Case "+x.id,new Date(x.capture||x.created).toISOString(),x.status,x.notes||"No saved notes","Clip "+(x.clip||"None"),"SHA-256 "+(item?.sha256||"Unavailable"),"Generated "+new Date().toISOString()]){
-                              const el=w.document.createElement("p");el.style.overflowWrap="anywhere";el.textContent=line;w.document.body.appendChild(el)
-                            }
-                            w.print()
-                          }}>Print or save PDF</button>
-                        <button type="button" onClick={() => save(x, "incident.json")}
-                        >
-                          Export case
-                        </button>
-                      </div>
-                    </section>
-                  ))}
-                </>
-              )}
+              {p === "incidents" && <CaseBoard initial={cases} clips={clips} name={name}/>}
               {p === "arrival-id" && (
                 <section className="panel">
                   <a className="link" href="/arrival-partners">Airline, airport and seaport partner preview</a>
@@ -935,6 +869,8 @@ function MemberView({ page: p }: { page: string }) {
               {p === "billing" && (
                 <>
                   {stats}
+                  <a href="/trust/app/incidents" className="btn">Review incidents · {cases.filter(x=>x.status==="Review").length} open</a>
+                  <DemoLink/>
                   {storageWarning&&<p role="status">{storageWarning}</p>}
                   <section className="panel">
                     <div className="row"><a href="/payments">Card payment availability</a><a href="/crypto">Crypto terminal</a><a href="/trust/creators?view=advertise">Campaign payments</a><a href="/trust/creators?view=earnings">Earnings</a></div>

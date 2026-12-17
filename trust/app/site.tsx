@@ -4,14 +4,13 @@ import { useSession } from "next-auth/react";
 import SocialLink from "./social-link";
 import { Hub } from "./hub";
 import Community from "./community";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   CloudCheck,
   CloudUpload,
   Menu,
   ChevronDown,
   FolderLock,
-  Video,
   Car,
   House,
   Building2,
@@ -22,6 +21,7 @@ import {
   BrainCircuit,
 } from "lucide-react";
 import Desk from "./desk";
+import {Cameras,Stories} from "./CameraStories";
 export const features = [
   {
     name: "SecureStream",
@@ -98,11 +98,6 @@ const other = [
     "Start your pilot",
     "Use your Kinseso account to set up a private workspace. Only use authorised test scenes. Audio is off.",
   ],
-  [
-    "demo",
-    "SecureStream demo",
-    "See what happens when a recording reaches the cloud. This walkthrough uses an illustrated example.",
-  ],
 ];
 const segments = ["Personal", "Home", "Business", "Estate", "Fleet"];
 const segmentText = [
@@ -112,6 +107,15 @@ const segmentText = [
   "Keep property incidents together by device label.",
   "Track the most recent connection for each test vehicle.",
 ];
+export class AccessDenied extends Error {}
+
+// Both JSON calls and binary uploads must distinguish lost access from an outage.
+export async function checkAccess(response: Response) {
+  if (response.status !== 401 && response.status !== 403) return;
+  const details = await response.json().catch(() => null);
+  throw new AccessDenied(details?.message || "Check your sign-in and account access.");
+}
+
 export async function api(
   path: string,
   data?: any,
@@ -124,6 +128,7 @@ export async function api(
     cache: "no-store",
     ...(typeof AbortSignal.timeout==="function"&&/^(creators\/calls|uploads\/|devices\/[^/]+\/pair)/.test(path)?{signal:AbortSignal.timeout(20000)}:{}),
   });
+  await checkAccess(r);
   const x: any = await r.json();
   if (!r.ok) throw Error(x.message);
   return x.data;
@@ -146,7 +151,7 @@ function PilotLink({className}:{className:string}){
 }
 function Home() {
   return (
-    <>
+    <main>
       <section className="hero">
         <div className="wrap stage">
           <div className="copy">
@@ -154,13 +159,12 @@ function Home() {
               <span /> SECURESTREAM
             </div>
             <h1>
-              Protect what matters.
-              <br />
-              <em>Make trust travel.</em>
+              If the camera goes, <br />
+              <em>what survives?</em>
             </h1>
             <p>
-              Keep important footage safe in the cloud, review potential
-              incidents and share verified evidence when it matters.
+              See how a fleet manager can replay verified clips after a camera is lost.
+              Watch a simulated break-in and try the recovery test yourself.
             </p>
             <div className="actions">
               <PilotLink className="btn bright" />
@@ -171,24 +175,9 @@ function Home() {
             </div>
             <SocialLink />
           </div>
-          <a href="/trust/demo" className="hud" aria-label="Open example recording">
-            <i />
-            <i />
-            <i />
-            <i />
-            <div className="hudtop">
-              <span>
-                <b /> REC
-              </span>{" "}
-              DEMO FEED
-            </div>
-            <div className="hudbottom">
-              <Video size={18} /> Front camera <time>00:00:18</time>
-            </div>
-            <div className="confirm">
-              <CloudCheck size={28} />
-              Cloud verified
-            </div>
+          <a href="/trust/demo" className="camera-cover">
+            <div role="img" aria-label="Illustration of a dashcam on a rain-covered windscreen"/>
+            <span><CirclePlay size={25}/> Watch the break-in simulation</span>
           </a>
         </div>
       </section>
@@ -217,14 +206,14 @@ function Home() {
             </a>
           ))}
         </div>
+        <Cameras/>
       </section>
-    </>
+    </main>
   );
 }
 function Info({ path }: { path: string }) {
   const {status}=useSession();
-  const [msg, set] = useState(""),
-    [step, next] = useState(0);
+  const [msg, set] = useState("");
   const f = features.find((x) => x.path === path),
     [, title, body] = other.find((x) => x[0] === path) || [
       "",
@@ -255,7 +244,7 @@ function Info({ path }: { path: string }) {
       {path==="ksee"&&<p><a href="/ai">Review motion flags</a> · <a href="/report">Browse reports</a></p>}
       {path==="evidence-vault"&&<p><a href="/trust/app/evidence">Open the vault</a> · <a href="/blog/recording-check">Recording checklist</a></p>}
       {path==="securestream"&&<p><a href="/trust/app/live">Open recording</a> · <a href="/trust/app/devices">Manage cameras</a></p>}
-      {path==="demo"&&<p><a href="/blog/recording-check">Watch the recording guide</a></p>}
+      {path==="securestream"&&<><a className="link" href="/trust/demo">Watch the dashcam simulation and vault replay ↗</a><Cameras/></>}
       {path==="faq"&&<>
       <details><summary>Can I pay or take out cover?</summary><p>Orders and billing are tests. The insurance tool compares existing quotes only. <a href="/insurance">Open comparison</a></p></details>
       <details><summary>How can I find an older menu?</summary><p>Open All apps and search for the previous name, such as Community chat, Creator tools or Reports.</p></details>
@@ -340,45 +329,6 @@ function Info({ path }: { path: string }) {
             <p>{x.detail}</p>
           </details>
         ))}
-      {path === "demo" && (
-        <section>
-          <img
-            src="/highlands.jpg"
-            alt="Illustrative mountain road"
-            style={{ width: "100%", maxHeight: 290, objectFit: "cover" }}
-          />
-          <h3>
-            {
-              [
-                "Recording • demo",
-                "Uploading • demo",
-                "Verified • demo",
-                "Camera disconnected • demo",
-              ][step]
-            }
-          </h3>
-          <p>
-            {
-              [
-                "The camera captures a silent four-second segment.",
-                "The browser sends the bytes and their checksum. Disconnecting now may lose this clip.",
-                "The server reads the stored file and confirms the checksum.",
-                "The verified copy remains available in Evidence Vault. Try this with your own test scene in the pilot.",
-              ][step]
-            }
-          </p>
-          <button type="button" onClick={() => next((step + 1) % 4)}>
-            {
-              [
-                "Simulate upload",
-                "Verify example",
-                "Disconnect camera",
-                "Replay",
-              ][step]
-            }
-          </button>
-        </section>
-      )}
       {path==="contact" && status!=="authenticated" ? (status==="loading"?<p>Checking account…</p>:<a className="btn" href="/login">Sign in to submit a test enquiry</a>) : path === "contact" ? (
         <form
           onSubmit={async (e) => {
@@ -441,7 +391,7 @@ export default function Site({ path }: { path: string }) {
   return (
     <>
 
-      {path === "app" ? (
+      {path === "demo" ? <Stories/> : path === "app" ? (
         <Hub />
       ) : path === "creators" ? (
         <SocialEntry />
