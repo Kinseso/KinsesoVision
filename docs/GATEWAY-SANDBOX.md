@@ -1,0 +1,19 @@
+# Subscription provider tests
+
+The Payments page in the protected development preview has a separate test panel for verified administrators. It can create test subscriptions in two provider sandboxes. It cannot grant account access, run a real payment, switch an existing customer, route a failed Stripe charge or mark an order as paid.
+
+## Setup
+
+1. Use the Kinseso Vision project and scope secrets to Preview for the trustcloud-development branch only. Keep the existing test billing mode. Never put provider keys into chat, a screen capture, a public variable, a repository or a browser field.
+2. For [PayPal](https://developer.paypal.com/dashboard/applications/sandbox), use a sandbox business app. Store its client ID as `PAYPAL_SANDBOX_CLIENT_ID` and client secret as `PAYPAL_SANDBOX_CLIENT_SECRET`. Use a different sandbox personal buyer for approval.
+3. For [GoCardless](https://manage-sandbox.gocardless.com/), set `GOCARDLESS_SANDBOX_TOKEN` to a sandbox token with test write access. Use test bank details from the provider for a Bacs mandate.
+4. Redeploy the protected preview after changing the settings. Sign in as a verified administrator, go to Payments and choose a test method and monthly price. The three reference amounts are £4.99, £9.99 and £24.99. They are test fixtures and do not change commercial pricing.
+5. Select Start or check, complete the provider approval in its own tab and return to check again. The provider API supplies the outcome. A redirect alone is insufficient. PayPal creates a test product and plan. GoCardless waits for an active mandate before a further check creates the test subscription. Bank processing can take time.
+6. Confirm the test record in the provider dashboard. Verify a test collection and renewal separately. Use the provider dashboard to stop the sample subscription when finished.
+
+## Limits and next checks
+
+- The first configured test creates a preview-only GatewayRehearsal table. Each administrator has one test per provider and plan. Repeated checks reuse identifiers. A short lease serializes attempts. Incomplete requests can expire. Reconcile them in the provider dashboard before any manual reset.
+- A test subscription marked active does not establish collection, payout or renewal. The panel has no automatic failover. It must never be used to retry an uncertain charge through another provider.
+- Before a commercial launch, confirm merchant approval, fees, tax treatment, refund and dispute terms, mandates, payment notices and settlement times. Verify provider-signed events, reconcile payments and refunds, implement a single subscription per customer across providers and test cancellations and failure recovery. Each refund belongs to the original provider.
+- Run `node tests/gateway-sandbox.test.cjs` for offline contract tests. Check missing credentials, a non-administrator session, invalid amounts and incorrect origins in the preview before entering any credentials.

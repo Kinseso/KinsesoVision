@@ -1,0 +1,123 @@
+import {monthlyPence} from "./subscription-summary.ts"
+
+// Isolated rehearsals only. No code here can grant a plan or contact a live endpoint.
+type Env=Record<string,string|undefined>
+type Tier=keyof typeof monthlyPence
+export type Method="paypal"|"gocardless"
+export type Trial={product?:string;plan?:string;subscription?:string;request?:string;approval?:string;attempt?:number}
+type Result={stage:"approval"|"pending"|"active"|"stopped";url?:string}
+const paypal="https://api-m.sandbox.paypal.com"
+const gc="https://api-sandbox.gocardless.com"
+export function rehearsal(e:Env){
+ return e.VERCEL_ENV==="preview"&&e.VERCEL_GIT_COMMIT_REF==="trustcloud-development"&&e.KINSESO_BILLING_MODE==="test"
+}
+export function gatewayKeys(e:Env){
+ const valid=(s?:string)=>!!s&&s.length>=16&&!/\s/.test(s)
+ return {paypal:rehearsal(e)&&valid(e.PAYPAL_SANDBOX_CLIENT_ID)&&valid(e.PAYPAL_SANDBOX_CLIENT_SECRET),
+ gocardless:rehearsal(e)&&valid(e.GOCARDLESS_SANDBOX_TOKEN)&&e.GOCARDLESS_SANDBOX_TOKEN!.startsWith("sandbox_")}
+}
+function requireMatch(ok:unknown):asserts ok{
+ if(!ok)throw Error("Sandbox response did not match this test")
+}
+function identifier(id:unknown,prefix:string):string{
+ requireMatch(typeof id==="string"&&id.startsWith(prefix)&&/^[a-zA-Z0-9_-]{4,100}$/.test(id))
+ return id
+}
+function approval(method:Method,value:unknown){
+ requireMatch(typeof value==="string")
+ const u=new URL(value)
+ const allowed=method==="paypal"?["https://www.sandbox.paypal.com","https://sandbox.paypal.com"]:["https://pay-sandbox.gocardless.com"]
+ requireMatch(allowed.includes(u.origin)&&!u.username&&!u.password)
+ return u.href
+}
+export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:Trial,origin:string,
+  save:(state:Trial)=>Promise<void>,send:typeof fetch=fetch):Promise<Result>{
+ requireMatch(gatewayKeys(env)[method]&&Object.hasOwn(monthlyPence,tier)&&/^[a-f0-9]{32}$/.test(ref))
+ requireMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
+ const pence=monthlyPence[tier],amount=(pence/100).toFixed(2)
+ const label="Kinseso test "+tier+" GBP "+amount
+ const landing=origin+"/payments#sandbox"
+ const update=async(patch:Trial)=>{Object.assign(trial,patch);await save({...trial})}
+ async function request(url:string,headers:Record<string,string>,body?:string){
+  const res=await send(url,{method:body?"POST":"GET",body,headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)})
+  if(!res.ok)throw Error("Sandbox provider unavailable")
+  return res.json()
+ }
+ if(method==="paypal"){
+  const basic=Buffer.from(env.PAYPAL_SANDBOX_CLIENT_ID+":"+env.PAYPAL_SANDBOX_CLIENT_SECRET).toString("base64")
+  const auth=await request(paypal+"/v1/oauth2/token",{Authorization:"Basic "+basic,"Content-Type":"application/x-www-form-urlencoded"},"grant_type=client_credentials")
+  requireMatch(auth.token_type==="Bearer"&&typeof auth.access_token==="string"&&auth.access_token.length>0)
+  const call=(path:string,op?:string,body?:object)=>request(paypal+path,{
+    Authorization:"Bearer "+auth.access_token,"Content-Type":"application/json",Prefer:"return=representation",
+    ...(op?{"PayPal-Request-Id":ref+"-"+op}:{})
+  },body?JSON.stringify(body):undefined)
+  if(!trial.product){
+   const item=await call("/v1/catalogs/products","p",{name:label,type:"SERVICE"})
+   await update({product:identifier(item.id,"PROD-")})
+  }
+  if(!trial.plan){
+   const item=await call("/v1/billing/plans","b",{name:label,product_id:trial.product,status:"ACTIVE",
+    billing_cycles:[{frequency:{interval_unit:"MONTH",interval_count:1},tenure_type:"REGULAR",sequence:1,total_cycles:0,
+      pricing_scheme:{fixed_price:{currency_code:"GBP",value:amount}}}],
+    payment_preferences:{auto_bill_outstanding:false,payment_failure_threshold:1}})
+   await update({plan:identifier(item.id,"P-")})
+  }
+  const plan=await call("/v1/billing/plans/"+identifier(trial.plan,"P-"))
+  const c=plan.billing_cycles?.[0],price=c?.pricing_scheme?.fixed_price
+  requireMatch(plan.id===trial.plan&&plan.status==="ACTIVE"&&plan.product_id===trial.product&&plan.billing_cycles?.length===1&&
+    c?.tenure_type==="REGULAR"&&c.frequency?.interval_unit==="MONTH"&&c.frequency.interval_count===1&&
+    price?.currency_code==="GBP"&&Number(price.value)===Number(amount))
+  if(!trial.subscription){
+   const item=await call("/v1/billing/subscriptions","s",{plan_id:trial.plan,custom_id:ref,
+     application_context:{shipping_preference:"NO_SHIPPING",user_action:"SUBSCRIBE_NOW",return_url:landing,cancel_url:landing}})
+   await update({subscription:identifier(item.id,"I-")})
+   const link=item.links?.find((v:{rel:string})=>v.rel==="approve")
+   if(link)await update({approval:approval(method,link.href)})
+  }
+  const sub=await call("/v1/billing/subscriptions/"+identifier(trial.subscription,"I-"))
+  requireMatch(sub.id===trial.subscription&&sub.custom_id===ref&&sub.plan_id===trial.plan&&!sub.plan_overridden&&Number(sub.quantity??1)===1)
+  if(sub.status==="ACTIVE")return {stage:"active"}
+  if(sub.status==="APPROVAL_PENDING")return {stage:"approval",url:approval(method,trial.approval??sub.links?.find((l:{rel:string})=>l.rel==="approve")?.href)}
+  return {stage:sub.status==="APPROVED"?"pending":"stopped"}
+ }
+ // Bacs needs a mandate before a separate subscriptions request.
+ const call=(path:string,op?:string,body?:object)=>request(gc+path,{
+  Authorization:"Bearer "+env.GOCARDLESS_SANDBOX_TOKEN,"GoCardless-Version":"2015-07-06","Content-Type":"application/json",
+  ...(op?{"Idempotency-Key":ref+"-"+op}:{})
+ },body?JSON.stringify(body):undefined)
+ if(!trial.request){
+  const {billing_requests:br}=await call("/billing_requests","r",{billing_requests:{mandate_request:{scheme:"bacs",currency:"GBP"},metadata:{test_ref:ref}}})
+  await update({request:identifier(br.id,"BRQ")})
+ }
+ const {billing_requests:br}=await call("/billing_requests/"+identifier(trial.request,"BRQ"))
+ requireMatch(br.id===trial.request&&br.metadata?.test_ref===ref&&br.mandate_request?.scheme==="bacs")
+ if(br.status==="pending"){
+  if(!trial.approval){
+   const {billing_request_flows:flow}=await call("/billing_request_flows","f",{billing_request_flows:{
+    redirect_uri:landing,exit_uri:landing,links:{billing_request:trial.request}}})
+   requireMatch(flow.links?.billing_request===trial.request)
+   await update({approval:approval(method,flow.authorisation_url)})
+  }
+  return {stage:"approval",url:approval(method,trial.approval)}
+ }
+ if(br.status==="ready_to_fulfil"){
+  await call("/billing_requests/"+br.id+"/actions/fulfil","a",{data:{}})
+  return {stage:"pending"}
+ }
+ if(br.status!=="fulfilled")return {stage:["cancelled","failed","expired"].includes(br.status)?"stopped":"pending"}
+ const mandate=identifier(br.links?.mandate_request_mandate,"MD")
+ const {mandates:m}=await call("/mandates/"+mandate)
+ requireMatch(m.id===mandate&&m.scheme==="bacs")
+ if(m.status!=="active")return {stage:["pending_submission","submitted","pending_customer_approval"].includes(m.status)?"pending":"stopped"}
+ if(!trial.subscription){
+  if(!trial.attempt)await update({attempt:Date.now()})
+  requireMatch(Date.now()-trial.attempt!<5*3600_000)
+  const {subscriptions:sub}=await call("/subscriptions","s",{subscriptions:{name:label,amount:pence,currency:"GBP",
+    interval_unit:"monthly",interval:1,metadata:{test_ref:ref},links:{mandate}}})
+  await update({subscription:identifier(sub.id,"SB")})
+ }
+ const {subscriptions:sub}=await call("/subscriptions/"+identifier(trial.subscription,"SB"))
+ requireMatch(sub.id===trial.subscription&&sub.links?.mandate===mandate&&sub.metadata?.test_ref===ref&&sub.amount===pence&&
+   sub.currency==="GBP"&&sub.interval_unit==="monthly"&&sub.interval===1)
+ return {stage:sub.status==="active"?"active":sub.status==="pending_customer_approval"?"pending":"stopped"}
+}
