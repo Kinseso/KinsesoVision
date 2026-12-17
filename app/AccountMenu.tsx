@@ -1,7 +1,6 @@
 "use client";
 import { SessionProvider, useSession, signOut } from "next-auth/react";
 import {useState} from "react";
-import Link from "next/link";
 
 type Account={id:string; staffVerified?:boolean; adminVerified?:boolean; chiefVerified?:boolean; enrolledMember?:boolean; canAdmin?:boolean}
 const roles={member:"Member",staff:"Staff",admin:"Administrator"}
@@ -66,8 +65,9 @@ export default function AccountMenu() {
   const {data, status} = useSession();
   if (!data && status === "loading") return <span aria-label="Checking account" />;
   if (!data) return <div className="flex gap-3 items-center">
-    <Link href="/login">Login</Link>
-    <Link href="/register" className="rounded-lg bg-blue-600 px-4 py-2">Register</Link>
+    {/* Load a new document so the browser applies the account security policy. */}
+    <a href="/login">Login</a>
+    <a href="/register" className="rounded-lg bg-blue-600 px-4 py-2">Register</a>
   </div>;
   const user=data.user as Account
   return <details onToggle={e=>setOpen(e.currentTarget.open)} className="relative shrink-0">

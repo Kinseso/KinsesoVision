@@ -29,9 +29,31 @@ test("Production restricts embedding, device permissions and caching",()=>{
  assert.match(h.get("strict-transport-security"),/max-age=31536000/)
  assert.equal(h.get("referrer-policy"),"no-referrer")
  assert.equal(check(prod,"/").headers.get("referrer-policy"),"same-origin")
- assert.match(h.get("permissions-policy"),/camera=\(self\)/)
- assert.equal(h.get("x-frame-options"),"SAMEORIGIN")
+ assert.match(h.get("permissions-policy"),/camera=\(\)/)
+ assert.equal(h.get("x-frame-options"),"DENY")
  assert.match(h.get("cache-control"),/no-store/)
+})
+test("Account documents get unique nonces and cannot use device inputs or embedded frames",()=>{
+ const seen=new Set()
+ for(const path of ["/login","/login","/login/staff","/register","/access","/staff-setup","/admin","/trust/app/settings"]){
+  const h=check(prod,path).headers
+  assert.equal(h.get("x-frame-options"),"DENY")
+  assert.equal(h.get("referrer-policy"),"no-referrer")
+  assert.match(h.get("permissions-policy"),/camera=\(\), microphone=\(\), geolocation=\(\), display-capture=\(\)/)
+  const csp=h.get("content-security-policy")
+  for(const rule of ["frame-ancestors 'none'","base-uri 'none'","form-action 'self'","connect-src 'self'","script-src-attr 'none'"])
+   assert.ok(csp.split("; ").includes(rule),path+" "+rule)
+  const match=csp.match(/script-src 'nonce-([a-zA-Z0-9+/]{22}==)' 'strict-dynamic' 'self';/)
+  assert.ok(match,path)
+  assert.ok(!seen.has(match[1]))
+  seen.add(match[1])
+ }
+ for(const path of ["/","/trust/creators","/trust/app/capture","/dating","/map"]){
+  const h=check(prod,path).headers
+  assert.match(h.get("permissions-policy"),/camera=\(self\), microphone=\(self\), geolocation=\(self\)/)
+  assert.equal(h.get("x-frame-options"),"SAMEORIGIN")
+  assert.doesNotMatch(h.get("content-security-policy"),/nonce-/)
+ }
 })
 
 test("private pages and error responses discourage storage, indexing and off-site reuse",()=>{

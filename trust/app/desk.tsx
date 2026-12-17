@@ -1,7 +1,7 @@
 "use client";
 import CloseAccount from "./CloseAccount"
 import {useSession} from "next-auth/react"
-import {organisations} from "../lib/arrival-sandbox"
+import {organisations} from "../lib/arrival-options"
 import SocialLink from "./social-link";
 import { useState, useEffect } from "react";
 import {useEffectEvent} from "./event";
