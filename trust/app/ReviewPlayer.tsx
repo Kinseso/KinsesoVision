@@ -10,8 +10,8 @@ export function timestamp(ms:number) {
   return part(ms/60000)+":"+part((ms/1000)%60)+"."+String(ms%1000).padStart(3,"0");
 }
 
-export default function ReviewPlayer({src,moments,onChange,training=false,onError,onEnded,total=moments.length}:{
-  onEnded?:()=>void; total?:number; src:string; moments:Moment[]; onChange:(value:Moment[])=>void; training?:boolean; onError:()=>void;
+export default function ReviewPlayer({src,moments,onChange,training=false,onError,onEnded,onLength,total=moments.length}:{
+  onLength?:(seconds:number)=>void; onEnded?:()=>void; total?:number; src:string; moments:Moment[]; onChange:(value:Moment[])=>void; training?:boolean; onError:()=>void;
 }) {
   const video=useRef<HTMLVideoElement>(null);
   const [ready,setReady]=useState(false);
@@ -41,7 +41,8 @@ export default function ReviewPlayer({src,moments,onChange,training=false,onErro
     {src && <>
       <video key={src} ref={video} aria-label={training?"Practice recording":"Case recording"} src={src}
         controls playsInline muted autoPlay={!training} preload="metadata"
-        onEnded={onEnded} onLoadedMetadata={()=>setReady(true)} onError={()=>{setReady(false);onError();}}
+        onDurationChange={e=>{if(Number.isFinite(e.currentTarget.duration))onLength?.(e.currentTarget.duration)}}
+        onEnded={e=>{onLength?.(e.currentTarget.currentTime);onEnded?.()}} onLoadedMetadata={()=>setReady(true)} onError={()=>{setReady(false);onError();}}
         poster={training?"/trustcloud/cabin.webp":undefined}>
         {training && <track label="English" srcLang="en" kind="captions" src="/trustcloud/cabin.vtt"/>}
       </video>

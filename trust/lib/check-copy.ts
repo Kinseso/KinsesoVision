@@ -41,6 +41,15 @@ export async function caseArchive(item:Case, clip:Clip, video:Blob){
    ["case.json",data],["manifest.json",jsonBytes(manifest)]])
 }
 
+export type CaseSummary={title:string;version:number;status:string;notes:string}
+function summary(item:Case & {status?:unknown;notes?:unknown}):CaseSummary {
+ return {
+   title:typeof item.title==="string"?item.title.slice(0,256):"Saved case",
+   version:item.rev+1,
+   status:typeof item.status==="string"?item.status.slice(0,40):"",
+   notes:typeof item.notes==="string"?item.notes.slice(0,1500):""
+ }
+}
 export type CheckedClip={video:Blob; capture:number; main:boolean; moments:Marker[]}
 const partName=(i:number)=>"clip-"+String(i+1).padStart(2,"0")+".webm"
 
@@ -74,7 +83,7 @@ export async function timelineArchive(item:Case, videos:Map<string,Blob>) {
 
 // Parsing only accepts our store-only ZIP layout. Provide local slices to
 // the caller only after all hashes and the complete directory have matched.
-export async function inspectCopy(file:Blob,onCase?:(clips:CheckedClip[])=>void):Promise<Report>{
+export async function inspectCopy(file:Blob,onCase?:(clips:CheckedClip[],details:CaseSummary)=>void):Promise<Report>{
  requireValid(file.size>0&&file.size<=maxZipBytes)
  const parts:Blob[]=[]
  const binary=new DataView(await file.arrayBuffer())
@@ -116,7 +125,7 @@ export async function inspectCopy(file:Blob,onCase?:(clips:CheckedClip[])=>void)
    onCase?.(rows.map((row,i)=>({
     video:parts[i],main:row.id===item.clip,capture:row.capture,
     moments:(item.moments??[]).filter(m=>(m.clip??item.clip)===row.id)
-   })))
+   })),summary(item))
    return {sha256,bytes,caseSHA256:manifest.caseSHA256,clips:manifest.clips}
   }
   if(offset===0&&name==="original.webm"){
@@ -138,16 +147,21 @@ export async function inspectCopy(file:Blob,onCase?:(clips:CheckedClip[])=>void)
    requireValid(typeof meta.id==="string"&&meta.id.length>0&&meta.bytes===video.size&&
      Number.isSafeInteger(meta.capture)&&meta.capture>0&&meta.sha256===await fingerprint(video))
    const entries:[string,Uint8Array][]=[["original.webm",original]]
+   let saved:Case|undefined
    if(record){
     const item=JSON.parse(decoder.decode(record))
     requireValid(!item.context?.length&&meta.format==="kinseso-case-v1"&&typeof item.id==="string"&&item.id.length>0&&
      matchesRecording(item,meta)&&item.id===meta.caseId&&item.clip===meta.id&&Number.isSafeInteger(item.rev)&&item.rev===meta.revision&&
      meta.caseSHA256===await fingerprint(new Blob([record])))
+    requireValid(validMarkers(item.moments??[]) && meta.capture<=8640000000000000)
+    saved=item
     entries.push(["case.json",record])
    }else requireValid(meta.status==="Verified"&&meta.format===undefined&&meta.caseSHA256===undefined)
    entries.push(["manifest.json",data])
    const sha256=await fingerprint(file)
    requireValid(await fingerprint(archive(entries))===sha256)
+   if(saved)onCase?.([{video:new Blob([video],{type:"video/webm"}),main:true,capture:meta.capture,
+     moments:saved.moments??[]}],summary(saved))
    return {sha256,bytes:video.size,...(record?{caseSHA256:meta.caseSHA256}:{}),
     clips:[{file:"original.webm",bytes:video.size,captureUTC:new Date(meta.capture).toISOString(),sha256:meta.sha256}]}
   }

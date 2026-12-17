@@ -39,3 +39,15 @@ export function validMarkers(rows:Marker[],context:Source[]=[]) {
   }
   return true
 }
+
+// Capture values are clip starts. Only compare a pair once the browser
+// has measured the preceding clip. Different cameras may not agree.
+export function transitionLabel(from:number,to:number,seconds?:number) {
+  if(!seconds || !Number.isFinite(seconds) || seconds<=0)return "Previous duration unknown"
+  const delta=Math.round(to-from-seconds*1000)
+  const ms=Math.abs(delta)
+  if(ms<250)return "Within 0.25 s of previous end"
+  const span=ms<60000?(ms/1000).toFixed(2)+" s":
+    (ms>=3600000?Math.floor(ms/3600000)+" h ":"")+Math.floor(ms/60000)%60+" min "+Math.floor(ms/1000)%60+" s"
+  return (delta>0?"Estimated gap":"Estimated overlap")+" · "+span
+}

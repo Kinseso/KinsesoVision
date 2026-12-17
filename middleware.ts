@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server"
 import type {NextRequest} from "next/server"
 
-function contentPolicy(account:boolean, production:boolean) {
+function contentPolicy(account:boolean, production:boolean, recordings:boolean) {
  const rules = account
   ? ["frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-src 'none'"]
   : ["frame-ancestors 'self'", "object-src 'none'", "base-uri 'self'"]
@@ -12,6 +12,7 @@ function contentPolicy(account:boolean, production:boolean) {
    "script-src-attr 'none'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
    "connect-src 'self'", "worker-src 'none'")
  }
+ if(recordings) rules.push("media-src 'self' blob:")
  if(production) rules.push("upgrade-insecure-requests")
  return rules.join("; ")
 }
@@ -33,7 +34,8 @@ export function middleware(req:NextRequest){
  const production=env==="production"&&process.env.VERCEL_GIT_COMMIT_REF==="main"&&
    !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
  const api=path.startsWith("/api/")
- const account=/^\/(login|register|access|staff-setup|admin|trust\/app\/settings)(\/|$)/.test(path)
+ const recordings=path==="/recording-check" || path==="/trust/app/incidents"
+ const account=recordings || /^\/(login|register|access|staff-setup|admin|trust\/app\/settings)(\/|$)/.test(path)
  const sensitive=api||account||/^\/(dashboard|devices|dating|match|social|chat|cloud|creator|community|feed|vault|finance|crypto|terminal|pricing|analytics|academy|business-analysis|recording-check|health|insurance|arrival-partners|report|stats|ai|settings|matchmaking|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
  const webhook=path==="/api/billing/webhook"||path==="/api/v1/webhooks/billing"
  const site=req.headers.get("sec-fetch-site")
@@ -41,7 +43,7 @@ export function middleware(req:NextRequest){
  // Browser-origin signals supplement endpoint authentication, origin and CSRF checks.
  const foreignWrite=api&&unsafe&&!webhook&&(site==="cross-site"||site==="same-site"||req.headers.get("origin")==="null")
  const retired=api&&!/^\/api\/(auth|v1)\//.test(path)&&!["/api/billing/status","/api/billing/checkout","/api/billing/webhook"].includes(path)
- const policy=contentPolicy(account,production)
+ const policy=contentPolicy(account,production,recordings)
  let response:Response
  if(!local&&!test&&!production)response=new NextResponse("Service configuration unavailable.",{status:503})
  else if(retired||foreignWrite)response=NextResponse.json({error:retired?"Legacy endpoint unavailable":"Request origin denied"},{status:403})

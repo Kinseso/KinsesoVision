@@ -2,6 +2,7 @@
 import hashlib
 import json
 import zipfile
+import secrets
 
 
 def check_incident(ctx, url, record, output=None):
@@ -95,7 +96,7 @@ def check_incident(ctx, url, record, output=None):
         check.get_by_text("Case file checksum matches", exact=False).wait_for()
         check.get_by_text("ZIP fingerprint and all clip checksums match.", exact=True).wait_for()
         if output:
-            check.locator("main section").screenshot(path=str(output / "verified.png"))
+            check.locator("main section").last.screenshot(path=str(output / "verified.png"))
         changed = data.replace(b"Second review", b"Edited review", 1)
         assert changed != data
         picker.set_input_files(dict(name="case.zip",mimeType="application/zip",buffer=changed))
@@ -164,6 +165,7 @@ def check_incident(ctx, url, record, output=None):
     })""")
     button(section,"Play in order").click()
     section.get_by_text("Timeline finished.",exact=True).wait_for()
+    assert group.get_by_text("Estimated gap",exact=False).count()==2
     group.get_by_role("button").first.click()
     video=section.get_by_label("Case recording")
     video.evaluate("async v=>{if(v.readyState<1)await new Promise(done=>v.addEventListener('loadedmetadata',done,{once:true}));v.pause();v.currentTime=.4}")
@@ -195,6 +197,18 @@ def check_incident(ctx, url, record, output=None):
         assert len(meta["clips"])==3
         for ref,row in zip([before,record,after],meta["clips"]):
             assert ref["sha256"]==row["sha256"]==hashlib.sha256(archive.read(row["file"])).hexdigest()
+    phrase=secrets.token_urlsafe(24)
+    section.get_by_text("Create an encrypted copy",exact=True).click()
+    section.get_by_label("New file passphrase").fill(phrase)
+    section.get_by_label("Repeat file passphrase").fill(phrase)
+    with check.expect_download() as protected:
+        button(section,"Download encrypted backup").click()
+    encrypted=protected.value.path()
+    assert protected.value.suggested_filename=="TrustCloud-case.ktc"
+    assert encrypted.read_bytes().startswith(b"KTC1")
+    assert b"Parked vehicle test" not in encrypted.read_bytes()
+    section.get_by_text(digest,exact=True).wait_for()
+    assert section.get_by_label("New file passphrase").input_value()==""
     check.goto(url+"/recording-check",wait_until="networkidle")
     ctx.set_offline(True)
     try:
@@ -207,9 +221,24 @@ def check_incident(ctx, url, record, output=None):
         fingerprint.fill(digest)
         button(check,"Play in order").click()
         check.get_by_text("Timeline finished.",exact=False).wait_for()
+        assert check.get_by_text("Estimated gap",exact=False).count()==2
         check.get_by_role("button",name="Before the event").click()
         check.get_by_text("Paused at 00:00.400",exact=False).wait_for()
         assert check.get_by_label("Timeline recording").evaluate("v=>v.paused && Math.abs(v.currentTime-.4)<.01")
+        check.get_by_label("Single or grouped recording ZIP").set_input_files(str(encrypted))
+        check.get_by_label("File passphrase",exact=True).fill(phrase)
+        button(check,"Unlock and check").click()
+        check.get_by_role("heading",name="Parked vehicle test").wait_for()
+        check.get_by_text(saved["notes"],exact=True).wait_for()
+        check.get_by_text("Restore the original ZIP",exact=True).click()
+        with check.expect_download() as restored:
+            button(check,"Save unencrypted ZIP").click()
+        assert restored.value.path().read_bytes()==path.read_bytes()
+        button(check,"Lock case").click()
+        check.get_by_label("File passphrase",exact=True).wait_for()
+        assert not check.get_by_label("Timeline recording").count()
+        assert saved["notes"] not in check.locator("body").inner_text()
+        print("Encrypted owner case restored offline byte for byte and locked with notes hidden")
     finally:
         ctx.set_offline(False)
     print("Timeline selection, chronological playback, marked notes, missing clip, verified ZIP and offline playback passed")

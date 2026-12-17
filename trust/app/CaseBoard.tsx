@@ -5,7 +5,9 @@ import {api} from "./site";
 import ReviewPlayer, {type Moment,timestamp} from "./ReviewPlayer";
 import CaseReview, {type Incident, decisionLine} from "./CaseReview";
 import {caseArchive, fingerprint, timelineArchive} from "../lib/check-copy";
-import {sources} from "../lib/case-timeline";
+import ProtectCopy from "./ProtectCopy";
+import {protectCopy} from "../lib/protected-copy";
+import {sources,transitionLabel} from "../lib/case-timeline";
 import styles from "./CaseBoard.module.css";
 
 type Clip = {id:string; device:string; capture:number; until:number; sha256:string; bytes:number};
@@ -58,8 +60,10 @@ function CaseFiles({item,clip}:{item:Incident;clip?:Clip}) {
   const [busy,lock]=useState(false);
   const [error,warn]=useState("");
   const [hash,setHash]=useState("");
-  async function exportZip(){
-    if (busy) return;
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
+  async function exportZip(passphrase?:string){
+    if (busy) return false;
     lock(true); warn(""); setHash("");
     try {
       const current=await api("incidents/"+item.id);
@@ -82,19 +86,23 @@ function CaseFiles({item,clip}:{item:Incident;clip?:Clip}) {
       }else{
         zip=await caseArchive(current,await api("evidence/"+current.clip),await original(current.clip));
       }
+      const digest=await fingerprint(zip);
+      const file=passphrase?await protectCopy(zip,passphrase):zip;
       if((await api("incidents/"+item.id)).rev!==current.rev)
         throw Error("This case changed during the download. Refresh before exporting.");
-      const digest=await fingerprint(zip);
-      download(zip,fileName(item)+".zip");
+      if(!mounted.current)return false;
+      download(file,passphrase?"TrustCloud-case.ktc":fileName(item)+".zip");
       setHash(digest);
-    } catch(e) {warn(message(e));}
+      return true;
+    } catch(e) {warn(message(e));return false;}
     finally {lock(false);}
   }
   return <div className={styles.exports}>
     <h3>Saved files · v{item.rev+1}</h3>
-    <p>Downloads are unencrypted. Keep them in private storage.</p>
+    {item.clip && <ProtectCopy busy={busy} save={exportZip}/>}
+    <p>The ZIP, PDF and case data below are unencrypted. Keep them in private storage.</p>
     <div className="row">
-      {item.clip && <button disabled={busy} type="button" onClick={exportZip}>
+      {item.clip && <button disabled={busy} type="button" onClick={()=>void exportZip()}>
         <Archive size={17} aria-hidden/>{busy?"Checking recordings…":item.context?.length?"Download case and all clips":"Download case and recording"}
       </button>}
       <button type="button" className={styles.secondary} onClick={()=>{
@@ -109,7 +117,7 @@ function CaseFiles({item,clip}:{item:Incident;clip?:Clip}) {
     {hash && <div role="status">
       <p>Save this ZIP fingerprint separately to check the recording and saved review.</p>
       <code>{hash}</code>
-      <a className="link" href="/recording-check" target="_blank" rel="noreferrer">Check the downloaded ZIP on this device ↗</a>
+      <a className="link" href="/recording-check" target="_blank" rel="noreferrer">Open a ZIP or encrypted file on this device ↗</a>
     </div>}
   </div>;
 }
@@ -123,6 +131,7 @@ function Recording({item,clips,name,moments,onChange}:{
   const [error,warn]=useState("");
   const [busy,lock]=useState(false);
   const [continuous,follow]=useState(false);
+  const [lengths,measure]=useState<Record<string,number>>({});
   const [notice,announce]=useState("");
   const rows=sources(item);
   const index=rows.findIndex(c=>c.id===active);
@@ -148,15 +157,17 @@ function Recording({item,clips,name,moments,onChange}:{
   return <div className={styles.recording}>
     {rows.length>1 && <>
       <h3>Case timeline · {rows.length} clips</h3>
-      <p>Ordered by capture time. Gaps between recordings are skipped.</p>
+      <p>Play in order to estimate gaps or overlaps between adjacent clips. Playback skips gaps. Camera clocks can differ.</p>
       <div className={styles.sequence} role="group" aria-label="Case timeline">
         {rows.map((row,i)=>{
           const entry=clips.find(c=>c.id===row.id);
           const marked=moments.filter(m=>(m.clip??main)===row.id).length;
+          const previous=rows[i-1];
           return <button key={row.id} type="button" disabled={busy} aria-pressed={active===row.id}
             onClick={()=>void open(row.id)}>
             {i+1}. {row.id===main?"Main clip":"Supporting clip"} · {entry?name(entry):row.id.slice(-6)}
             <small>{time(row.capture)}{marked>0 && " · "+marked+" marked"}</small>
+            {previous && <small>{transitionLabel(previous.capture,row.capture,lengths[previous.id])}</small>}
           </button>;
         })}
       </div>
@@ -167,6 +178,7 @@ function Recording({item,clips,name,moments,onChange}:{
     {clip && <p>Captured {time(clip.capture)} · Available until {time(clip.until)}</p>}
     {!clip && <p>This recording is outside the recent list or no longer available. Saved notes remain accessible.</p>}
     <ReviewPlayer key={src||active} src={src} moments={selected} total={moments.length} onChange={revise}
+      onLength={seconds=>measure(old=>old[active]===seconds?old:{...old,[active]:seconds})}
       onEnded={advance} onError={()=>{play("");follow(false);warn("Playback stopped. Request a fresh link or check the original in the Vault.");}}/>
     <button type="button" disabled={busy} onClick={src?()=>{play("");follow(false);announce("");}:()=>void open(active)}>
       <Video size={18} aria-hidden/>{src?"Close player":busy?"Opening…":"Review clip"}

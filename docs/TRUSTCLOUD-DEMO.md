@@ -32,6 +32,20 @@ Open **Play a three-clip case timeline** in the practice section or go to `/reco
 4. Choose **Download case and all clips** before any recording expires. This creates one unencrypted ZIP containing the original WebM files, the saved case and a checksum manifest. A missing recording stops the export. Store the ZIP privately and save its displayed SHA-256 fingerprint separately.
 5. Load `/recording-check`, choose the ZIP and enter the saved fingerprint to play a matching timeline on the device. You can go offline once the checker page has loaded. Playback requires a compatible WebM browser. The check cannot establish who captured the footage or whether the camera clock was correct.
 
+### Estimate the time between clips
+
+The player starts with **Previous duration unknown**. As a recording loads or reaches its end, the browser can compare the next capture time with the previous start time plus its measured duration. A difference under 250 milliseconds is shown within that tolerance. Larger changes show an estimated gap or overlap between that pair of clips. The labels depend on metadata and camera clocks. They cannot establish lost footage, uninterrupted recording or whether another camera covered the same interval.
+
+## Protect and restore a backup
+
+1. Save the review, then choose **Create an encrypted copy** under **Saved files** in Incidents. You can also protect an existing ZIP after it passes the recording checker. Practise on the three-clip sample with fictional content.
+2. Use a fresh passphrase of 12 to 256 characters. Choose several unrelated words and keep it in a password manager. Choose **Download encrypted backup**. This saves a .ktc file. Any existing plain ZIP, PDF or data download remains unencrypted.
+3. Keep the original ZIP fingerprint separately. If a recipient needs the file, give them the fingerprint through a trusted channel and send the passphrase separately from the file. Anyone with both the file and passphrase can recover its contents. Kinseso cannot recover a lost passphrase or revoke a downloaded copy.
+4. On the recipient’s device, open `/recording-check`. Once loaded, the checker can run offline. Choose the .ktc file, enter its passphrase and select **Unlock and check**. A wrong passphrase or damaged encrypted file releases no recordings. The checker validates the decrypted ZIP and compares it with the supplied fingerprint.
+5. Enter the separately saved fingerprint for case playback or to **Restore the original ZIP**. Saving a restored ZIP creates an unencrypted file. **Lock case** or **Lock file** removes the decrypted review from the player. **Clear check** also clears the file selection and fingerprint. Neither control erases downloads from the device.
+
+The KTC1 format wraps the original ZIP. Bytes 0–3 are the ASCII signature KTC1. Bytes 4–19 hold a fresh salt. Bytes 20–31 hold a fresh nonce. PBKDF2 with SHA-256 and 600,000 iterations derives a 256-bit key from the exact UTF-8 passphrase. AES-GCM authenticates the full header as additional data and encrypts the ZIP with a 16-byte tag appended. No account password, key or case identifiers are included in the header. This is a pilot format. An independent security review and physical camera tests remain outstanding.
+
 ## What was measured
 
 The dashcam scene is fictional. The actor, movement and glass were rendered for the film against an AI-generated car interior. The camera illustrations do not represent hardware tested or sold by Kinseso.

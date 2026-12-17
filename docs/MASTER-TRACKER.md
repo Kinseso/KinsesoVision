@@ -2,6 +2,12 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## TrustCloud encrypted backups and playback timing
+
+- [Create and check a protected copy](TRUSTCLOUD-DEMO.md#protect-and-restore-a-backup) in the development preview. The independent file passphrase is handled on the device. Keep the SHA-256 fingerprint of the original ZIP in a separate trusted location.
+- A matching original fingerprint enables offline playback for both single and multi-clip cases. Playback estimates gaps and overlaps between adjacent recordings when their duration becomes available. Clock accuracy and recording continuity still require independent checks.
+- The isolated build passed 293 tests. Chromium checked a disposable account, 24 synthetic uploads, exact encrypted case restoration and relocking. Offline tests covered incorrect passphrases, edited files, fingerprint mismatches, replay and restoration. No production credentials or field recordings were used.
+
 ## TrustCloud multi-clip review
 
 - [Try the three-clip example](TRUSTCLOUD-DEMO.md#play-a-case-timeline) at `/recording-check#timeline`. It uses staged footage, illustrative times and a fixed sample fingerprint.

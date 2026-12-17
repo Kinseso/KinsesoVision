@@ -35,7 +35,7 @@ test("Production restricts embedding, device permissions and caching",()=>{
 })
 test("Account documents get unique nonces and cannot use device inputs or embedded frames",()=>{
  const seen=new Set()
- for(const path of ["/login","/login","/login/staff","/register","/access","/staff-setup","/admin","/trust/app/settings"]){
+ for(const path of ["/login","/login","/login/staff","/register","/access","/staff-setup","/admin","/trust/app/settings","/recording-check","/trust/app/incidents"]){
   const h=check(prod,path).headers
   assert.equal(h.get("x-frame-options"),"DENY")
   assert.equal(h.get("referrer-policy"),"no-referrer")
@@ -43,6 +43,7 @@ test("Account documents get unique nonces and cannot use device inputs or embedd
   const csp=h.get("content-security-policy")
   for(const rule of ["frame-ancestors 'none'","base-uri 'none'","form-action 'self'","connect-src 'self'","script-src-attr 'none'"])
    assert.ok(csp.split("; ").includes(rule),path+" "+rule)
+  if(path==="/recording-check" || path==="/trust/app/incidents")assert.match(csp,/media-src 'self' blob:/)
   const match=csp.match(/script-src 'nonce-([a-zA-Z0-9+/]{22}==)' 'strict-dynamic' 'self';/)
   assert.ok(match,path)
   assert.ok(!seen.has(match[1]))

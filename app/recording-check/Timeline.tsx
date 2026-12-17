@@ -1,13 +1,15 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
 import {Play, Bookmark, CheckCircle2} from "lucide-react"
-import type {CheckedClip} from "../../trust/lib/check-copy"
+import {transitionLabel} from "../../trust/lib/case-timeline"
+import type {CheckedClip,CaseSummary} from "../../trust/lib/check-copy"
 import {timestamp} from "../../trust/app/ReviewPlayer"
 
 const clock=(ms:number)=>new Date(ms).toISOString().slice(11,23)
 const action="inline-flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm font-bold text-slate-950 bg-teal-200 hover:bg-teal-100"
-export default function Timeline({clips,example}:{clips:CheckedClip[];example:boolean}){
+export default function Timeline({clips,details,example,lock}:{clips:CheckedClip[];details:CaseSummary;example:boolean;lock?:()=>void}){
  const [index,choose]=useState(0)
+ const [lengths,measure]=useState<Record<number,number>>({})
  const [notice,say]=useState("")
  const section=useRef<HTMLElement>(null)
  const player=useRef<HTMLVideoElement>(null)
@@ -33,6 +35,11 @@ export default function Timeline({clips,example}:{clips:CheckedClip[];example:bo
    url.current=URL.createObjectURL(clip.video)
    video.src=url.current
    say("")
+   function record(seconds:number){
+     if(job===run.current && Number.isFinite(seconds) && seconds>0)
+       measure(old=>old[i]===seconds?old:{...old,[i]:seconds})
+   }
+   video.ondurationchange=()=>record(video.duration)
    video.onloadedmetadata=()=>{
      if(job!==run.current || seek===undefined)return
      if(seek>video.duration*1000+1){say("This mark is outside the clip.");return}
@@ -41,6 +48,7 @@ export default function Timeline({clips,example}:{clips:CheckedClip[];example:bo
    }
    video.onended=()=>{
      if(job!==run.current)return
+     record(video.currentTime)
      if(i+1<clips.length)show(i+1,undefined,true)
      else say("Timeline finished.")
    }
@@ -55,17 +63,22 @@ export default function Timeline({clips,example}:{clips:CheckedClip[];example:bo
    <div className="flex flex-wrap items-center justify-between gap-3">
     <div>
      <p className="text-xs uppercase tracking-wider text-teal-200 flex gap-2 items-center"><CheckCircle2 size={16} aria-hidden/>ZIP fingerprint matched</p>
-     <h2 className="mt-2 text-2xl font-bold">{example?"Practice timeline":"Case timeline"}</h2>
+     <h2 className="mt-2 text-2xl font-bold [overflow-wrap:anywhere]">{example?"Practice timeline":details.title}</h2>
     </div>
-    <button type="button" className={action} onClick={()=>show(0)}><Play size={17} aria-hidden/>Play in order</button>
+    {lock && <button type="button" onClick={lock} className="p-3 underline text-teal-200">Lock case</button>}
+    <button type="button" className={action} onClick={()=>show(0)}><Play size={17} aria-hidden/>{clips.length===1?"Play recording":"Play in order"}</button>
    </div>
+   {!example && <div className="text-sm space-y-2 [overflow-wrap:anywhere]">
+     <p>Saved review · Version {details.version}{details.status && " · "+details.status}</p>
+     {details.notes && <p className="whitespace-pre-wrap">{details.notes}</p>}
+   </div>}
    {example && <p>Three clips from the staged break-in show the approach, the broken window and the camera cutting out.</p>}
    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.58fr)_minmax(0,1fr)]">
    <div className="min-w-0 space-y-3">
    <video ref={player} className="aspect-video w-full rounded-xl bg-black" muted playsInline controls aria-label="Timeline recording"
      poster={example?"/trustcloud/cabin.webp":undefined}/>
    <p className="text-sm text-teal-100" aria-live="polite">Clip {index+1} of {clips.length} · {current.main?"Main":"Supporting"} · {clock(current.capture)} UTC {notice}</p>
-   <p className="text-sm text-slate-300">Choose a marked time to pause on that frame. Playback skips gaps between recordings. Camera clocks can differ.</p>
+   <p className="text-sm text-slate-300">Choose a marked time to pause on that frame. {clips.length>1 && "Play in order to estimate gaps or overlaps. Playback skips gaps. Camera clocks can differ."}</p>
    </div>
    <ol className="min-w-0 space-y-2 lg:max-h-[32rem] lg:overflow-y-auto lg:pr-1">
     {clips.map((c,i)=><li key={i} className={"border rounded-xl p-3 "+(index===i?"border-teal-300 bg-teal-950":"border-slate-600 bg-slate-950")}>
@@ -74,6 +87,7 @@ export default function Timeline({clips,example}:{clips:CheckedClip[];example:bo
        <span className="font-semibold flex gap-2 items-center"><Play size={15} aria-hidden/>{i+1}. {c.main?"Main clip":"Supporting clip"}</span>
        <span className="font-mono text-sm">{new Date(c.capture).toISOString().slice(0,10)} · {clock(c.capture)} UTC</span>
       </button>
+      {i>0 && <p className="text-sm text-amber-200">{transitionLabel(clips[i-1].capture,c.capture,lengths[i-1])}</p>}
       {c.moments.map(m=><button type="button" key={m.ms} onClick={()=>show(i,m.ms)}
         className="flex w-full flex-wrap items-center gap-2 text-sm text-left py-2 min-h-11 [overflow-wrap:anywhere]">
         <span className="text-teal-200 flex gap-1 items-center font-mono"><Bookmark size={14} aria-hidden/>{timestamp(m.ms)}</span>
