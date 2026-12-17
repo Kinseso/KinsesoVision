@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Catch incident alerts and recording deadlines</h2>
+   <p>Open the <a href="/trust/app/dashboard#monitor-heading" className="underline text-teal-200">TrustCloud dashboard</a> and choose Enable browser alerts. Allow notifications to try a private test. Keep this tab open and awake. Browser support varies, and reloading stops notifications.</p>
+   <p>Recording deadlines lists cases with missing files or clips expiring within 72 hours, including supporting footage. Open a case and choose Check recordings to verify files, review dates and save a report. Keep a separate backup before expiry.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Find footage after a camera reconnects</h2>
    <p>Open a camera interruption in <a href="/trust/app/incidents" className="underline text-teal-200">Incidents</a> and choose Find related clips. Preview recordings from the same camera, compare recording and verification times, then choose what to link. If a case has no main recording, select one first.</p>
    <p>Only verified uploads appear. Reconnect the recording device and retry pending uploads if needed. Camera clocks can differ. Linking does not extend expiry dates. Choose Check recordings to review retention.</p>

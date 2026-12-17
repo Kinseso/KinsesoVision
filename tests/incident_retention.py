@@ -1,4 +1,4 @@
-import hashlib,time,json
+import hashlib,time,json,os
 from pathlib import Path
 def check_retention(url,owner,other,post,get):
  def data(r):
@@ -50,7 +50,65 @@ def check_retention(url,owner,other,post,get):
   assert ev['saved'] and ev['until']>time.time()*1000+29*86400000 and ev['sha256']==x['sha256']
  assert data(get(owner,path))['rev']==item['rev']
  print("PASS three clips, four widths, account isolation, private receipt and expiry checks")
+ # Exercise the real account and dashboard with an in-page notification stand-in.
+ # No device prompt or messages leave the isolated browser.
+ monitor=owner.new_page()
+ monitor.set_default_timeout(12000)
+ monitor.add_init_script("""window.received=[]
+  window.Notification=class {
+    static permission='default'
+    static async requestPermission(){return this.permission='granted'}
+    constructor(title,options){window.received.push({title,options})}
+    close(){}
+  }""")
+ monitor.on('pageerror',lambda err:errors.append(str(err)[:100]))
+ assert monitor.goto(url+'/trust/app/dashboard',wait_until='networkidle').ok
+ def control(label):return monitor.get_by_role('button',name=label,exact=True)
+ def refresh():
+  with monitor.expect_response(lambda r:r.url.endswith('/api/v1/watch')) as req:control('Check now').click()
+  assert req.value.ok
+  monitor.wait_for_timeout(300)
+ monitor.get_by_text("Recording deadlines",exact=True).wait_for()
+ assert not monitor.evaluate("window.received.length")
+ control('Enable browser alerts').click()
+ control('Stop browser alerts').wait_for()
+ assert monitor.evaluate("window.received.length")==1
  assert owner.request.delete(url+'/api/v1/evidence/'+ids[0],headers={'origin':url}).ok
+ refresh()
+ link=monitor.get_by_role('link',name='Case '+case['id'][-6:],exact=False)
+ link.wait_for()
+ assert '1 of 3 expired or unavailable' in link.inner_text()
+ assert data(post(other,'watch',dict(dashboard=True)))['deadlines']==[]
+ refresh()
+ messages=monitor.evaluate('window.received')
+ assert len(messages)==2 and messages[-1]['options']['body']=='Linked recordings need attention.',messages
+ assert not any(x in str(messages) for x in [case['id'],'Parked car','dashcam','Cabin','private-field'])
+ print("PASS unavailable supporting clip, private browser reminder, no repeat or cross-account evidence")
+ for width in [320,390,1024,1366]:
+  monitor.set_viewport_size({'width':width,'height':850})
+  control('Stop browser alerts').evaluate("n=>window.scrollBy(0,n.getBoundingClientRect().top-102)")
+  monitor.wait_for_timeout(300)
+  assert monitor.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+  if width in [390,1366] and os.getenv('DEADLINE_OUTPUT'):
+   monitor.screenshot(path=str(Path(os.environ['DEADLINE_OUTPUT'])/('deadlines-'+str(width)+'.png')))
+ device=data(post(owner,'devices',dict(label='Private camera')))['id']
+ root='devices/'+device+'/'
+ key=data(post(owner,root+'pair',{}))['key']
+ data(post(owner,root+'heartbeat',dict(key=key)))
+ data(post(owner,root+'interruption',dict(key=key)))
+ refresh()
+ messages=monitor.evaluate('window.received')
+ assert len(messages)==3 and messages[-1]['options']['body']=='New incident to review.' and 'Private camera' not in str(messages)
+ control('Stop browser alerts').click()
+ data(post(owner,root+'heartbeat',dict(key=key)))
+ data(post(owner,root+'interruption',dict(key=key)))
+ refresh()
+ assert monitor.evaluate('window.received.length')==3
+ link.click()
+ monitor.get_by_role('button',name='Check recordings',exact=True).wait_for()
+ assert monitor.url.endswith('#case-'+case['id'])
+ print("PASS new camera interruption, mute, four widths and direct case link")
+ monitor.close()
  btn("Check again").click()
  group.get_by_text('Incomplete case',exact=False).wait_for()
  assert btn('Keep all clips for 30 days').count()==0

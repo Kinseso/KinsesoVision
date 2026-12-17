@@ -66,3 +66,12 @@ The verified Beta 48 baseline is 7cd07b0c9a30, deployment dpl_fgCD3811CfZEx23Cd3
 - Select a camera interruption in Incidents and choose Find related clips. Search only verified, unexpired recordings for this account and camera, excluding any already on the timeline. The first returning signal sets the upper time limit for new alerts. Older alerts without a return time use the original alert time. Check the footage because camera clocks can differ.
 - Preview and select a main recording if necessary, then add supporting clips. Linking does not extend expiry dates. Check recordings remains the separate integrity and retention step. No schema, billing or external notification changes.
 - Run the 318 automated tests, release browser checks and RECOVERY_ONLY, RETENTION_ONLY and ALERTS_ONLY locally. Use a disposable database and a virtual camera to check reconnection, access restrictions, empty results, first clip selection, timeline persistence and expiry. Verify release health, guest access and public menus after deployment. Test the real camera and phone separately.
+
+## Beta 50 release checklist
+
+The verified Beta 49 baseline is ef72602b5421, deployment dpl_CGj3tgx9SR6YCKsAhNMmCiNHjtu8. Remote rollback tag `rollback/pre-beta50-ef72602` points to that commit.
+
+- Add optional notifications for an open TrustCloud dashboard. Never request permission on load. Show a test on activation. Keep device names, footage and case details out of notification text. Closing or reloading the tab ends monitoring. This does not deliver push notifications to sleeping phones.
+- Show cases with expired or unavailable files and recordings expiring within 72 hours. Include supporting clips. Link back to the saved case for verification and retention controls. No automatic renewal or schema changes.
+- Run the 321 automated tests, release browser, retention, alert and recovery fixtures, and public and signed-in menu checks. The notification fixture uses a simulated browser notification API. Verify the production release, database health, denial of admin access and all public menu links after deployment.
+- The separate payment preview carries provider checks. No change to live checkout or billing credentials.

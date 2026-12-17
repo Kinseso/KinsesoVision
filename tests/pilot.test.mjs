@@ -2034,3 +2034,44 @@ test("The search covers uploads outside the latest Vault page, limits results an
  await call(path+"/evidence",{rev:0,clip:ids[0]},who)
  assert.deepEqual((await lookup()).clips.map(c=>c.id),ids.slice(1,41))
 })
+
+import {alertChange,warningPeriod} from "../trust/lib/evidence-alerts.ts"
+test("Dashboard reports the earliest deadline for linked clips and removes it after verified retention",async()=>{
+ const owner="case-deadlines"
+ const {item,check,dates}=await retentionFixture(owner)
+ const poll=()=>call("watch",{dashboard:true},owner)
+ const first=await poll()
+ assert.deepEqual(first.deadlines,[{id:item.id,created:item.created,total:3,missing:0,due:2,next:Math.min(...dates())}])
+ assert.deepEqual((await call("watch",{dashboard:true},owner+"-other")).deadlines,[])
+ assert.doesNotMatch(JSON.stringify(first.deadlines),/sha256|ticket|private-field|capture|device|title/)
+ await check("keep")
+ assert.deepEqual((await poll()).deadlines,[])
+})
+test("Dashboard catches missing supporting files when the main recording has more than 72 hours left",async()=>{
+ const owner="support-deadlines"
+ const {ids,item}=await retentionFixture(owner)
+ db.prepare("UPDATE records SET body=json_set(body,'$.until',?) WHERE tenant=? AND kind='uploads' AND id=?").run(Date.now()+warningPeriod*2,owner,ids[0])
+ db.prepare("DELETE FROM records WHERE tenant=? AND kind='uploads' AND id=?").run(owner,ids[1])
+ const poll=()=>call("watch",{dashboard:true},owner)
+ const [row]=(await poll()).deadlines
+ assert.equal(row.missing,1)
+ assert.equal(row.due,1)
+ assert.equal(row.id,item.id)
+ await call("settings",{alerts:false},owner)
+ assert.deepEqual((await poll()).deadlines,[])
+})
+test("Private alerts only fire on new incidents or a change in evidence risk",()=>{
+ const baseline={checked:100,notifications:[],deadlines:[]}
+ const n={id:"new",created:101}
+ const current={checked:110,notifications:[n]}
+ assert.deepEqual(alertChange(baseline,current),{reason:"incident",id:"new"})
+ assert.equal(alertChange(current,{...current,checked:120}),null)
+ assert.equal(alertChange(current,baseline),null)
+ assert.equal(alertChange(baseline,{...current,notifications:[{...n,created:99}]}),null)
+ assert.equal(alertChange(baseline,{...current,notifications:[n,{id:"two",created:109}]}).id,null)
+ const due={...baseline,checked:120,deadlines:[{id:"old",created:50,total:2,due:1,missing:0,next:110+warningPeriod}]}
+ assert.deepEqual(alertChange(baseline,due),{reason:"evidence",id:"old"})
+ assert.equal(alertChange(due,{...due,checked:125}),null)
+ assert.deepEqual(alertChange(due,{...due,checked:130,deadlines:[{...due.deadlines[0],missing:1}]}),{reason:"evidence",id:"old"})
+ assert.equal(alertChange(due,{...baseline,checked:130}),null)
+})
