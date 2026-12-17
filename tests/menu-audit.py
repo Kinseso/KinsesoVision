@@ -42,6 +42,10 @@ async def run():
     if path.startswith('/trust/app/') or path in ['/ai','/stats','/report','/logistics']:
      await page.locator('main a[href="/login"]').first.wait_for(state="visible",timeout=5000)
     await page.wait_for_timeout(500)
+    if path in paths:
+     await page.locator("main h1").first.wait_for(state="visible",timeout=6000)
+     await page.wait_for_function("document.title.length>0 && document.title!=='Kinseso Vision'",timeout=6000)
+     out["tab"]=await page.title()
     for w in widths:
      if w!=widths[0]: await page.set_viewport_size({'width':w,'height':height})
      await page.wait_for_timeout(170)
@@ -50,6 +54,7 @@ async def run():
      if state['overflow']>1:errors.add(str(w)+' overflow '+str(state['overflow']))
      if state['bad']:errors.add('error message')
      if state['images']:errors.add('image')
+     if path in paths and await page.title()!=out["tab"]:errors.add("unstable tab title")
      out['title']=state.get('title')
      out['other']=[x for x in state["links"] if x not in paths+extra]
      menu=page.locator('.kv-launch')

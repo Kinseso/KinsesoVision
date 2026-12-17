@@ -7,7 +7,7 @@ import Overview from "./Overview"
 import {useEffect,useRef,useState} from "react"
 type Ticket={priority?:boolean,id:string,closed:boolean,messages:{staff:boolean,text:string,time:number}[]}
 type Profile={id:string,name:string,area:string,seq:number,status:string,self:boolean,updated:number|null}
-type Ops={metrics:Record<string,number>,review:Profile[],available:number,capacity:number}
+type Ops={refunds:{id:string;rev:number;quoteReference:string;total:number;state:string;self:boolean}[];metrics:Record<string,number>,review:Profile[],available:number,capacity:number}
 const state=(t:Ticket)=>t.closed?"Resolved":t.messages.at(-1)?.staff?"Replied":"Waiting"
 const panel="rounded-2xl border border-slate-700 bg-slate-900 p-5 min-w-0"
 const button="rounded-lg bg-slate-700 px-3 py-2 text-sm hover:bg-slate-600 disabled:opacity-50 cursor-pointer"
@@ -49,7 +49,7 @@ export default function Desk({admin}:{admin:boolean}){
   try{
    const result=await request("admin/operations",input)
    setOps(result.data)
-   if(input)say("Courier access updated.")
+   if(input)say("action" in input?"Simulated refund recorded. No money moved.":"Courier access updated.")
   }catch(e){setOps(undefined);say(e instanceof Error?e.message:"Refresh courier access.")}
   finally{lock(false)}
  }
@@ -90,6 +90,14 @@ export default function Desk({admin}:{admin:boolean}){
  {ops.available<ops.capacity*.2&&<p role="alert" className="text-amber-200">Storage is below 20% free. Review capacity before recording more clips.</p>}<p className="mt-5">Shared recording storage · {(ops.available/1e6).toFixed(1)} MB free of {ops.capacity/1e6} MB</p>
  <progress aria-label="Storage used" className="w-full accent-teal-300" value={ops.capacity-ops.available} max={ops.capacity}/>
  <p className="my-4 text-sm text-slate-300">Check identity and district before approval. Approval opens the local test board. Suspension blocks new jobs and leaves current assignments in place.</p>
+ <h3 className="mt-4 font-bold">Express refund reviews · test only</h3>
+ <p>No provider refund is sent. A separate administrator can record a simulated full refund after cancellation or return.</p>
+ {!ops.refunds?.length&&<p>No pending reviews.</p>}
+ {ops.refunds?.map(r=><div key={r.id} className="flex flex-wrap items-center gap-3 my-3">
+  <span>{r.quoteReference} · {r.state} · £{(r.total/100).toFixed(2)}</span>
+  <button className={button} disabled={busy||r.self} onClick={()=>{if(confirm("Record this simulated full refund?"))void operations({action:"refundReview",id:r.id,rev:r.rev,total:r.total})}}>Record test refund</button>
+ </div>)}
+ <h3 className="mt-4 font-bold">Courier access</h3>
  {!ops.review.length&&<p>No courier profiles yet.</p>}
  {ops.review.map(p=><div key={p.id} className="flex items-center justify-between flex-wrap gap-3 py-3 border-t border-slate-700">
  <div><strong>{p.name} · {p.area}</strong> · {p.status}<small className="block break-all">{p.id} {p.updated&&" · "+new Date(p.updated).toLocaleString("en-GB")}</small></div>

@@ -1,5 +1,6 @@
 "use client";
-import {useState,useEffect} from "react";
+import {Suspense,useState,useEffect} from "react";
+import {usePathname,useSearchParams} from "next/navigation";
 import {useSession} from "next-auth/react";
 import {Star,ArrowUpRight,Search,LayoutGrid,Shield,Users,Wallet,Compass,Briefcase,Info} from "lucide-react";
 export const groups = [
@@ -17,13 +18,13 @@ export const groups = [
     ["About","/trust/about"],["Privacy","/trust/privacy"],["Roadmap","/roadmap"],["What’s new","/releases"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
 export const aliases:Record<string,string>={
- "/trust/demo":"dashcam dash cam body camera security CCTV break-in footage demo training case video replay cloud practice",
  "/studio/local":"video editor captions thumbnails storyboard PNG WebM",
  "/academy":"Kinseso academy computer studies artificial intelligence AI data analytics lessons learning school english french programming quizzes",
  "/business-analysis":"AI business analytics forecasts sales trends machine learning linear regression what if projections",
  "/analytics":"CSV spreadsheet revenue dashboard reports charts retail healthcare operations",
  "/report":"reports cases export print PDF",
  "/trust/app/dashboard":"device dashboard camera security",
+ "/trust/demo":"TrustCloud dashcam dash cam body camera break-in simulation security CCTV footage replay vault video demo training case practice",
  "/trust/app/arrival-id":"arrival checklist identity",
  "/trust/app/gateway":"partner referrals",
  "/trust/creators?view=saved":"bookmarks favourites",
@@ -41,8 +42,8 @@ export const aliases:Record<string,string>={
  "/stats":"statistics analytics",
  "/trust/creators?view=earnings":"monetisation tips rewards payouts",
  "/trust/creators?view=advertise":"campaigns ads advertising",
- "/logistics":"pickup collection delivery planner courier shop groceries shopping call",
- "/insurance":"motor car home business van claims quotes renewal excess landlord travel fleet",
+ "/logistics":"pickup collection delivery planner courier shop groceries shopping call track parcel tracking number quote reference",
+ "/insurance":"motor car home business van claims quotes reference renewal excess landlord travel fleet",
  "/browser":"google news images videos search articles",
  "/trust/creators":"community feed social posts wall social networking",
  "/trust/creators?view=friends":"messages chat inbox community chat friend messages",
@@ -55,10 +56,36 @@ export const aliases:Record<string,string>={
  "/crypto":"wallet exchange paper trading bots investment simulator bitcoin ethereum",
  "/kinseso-token":"demo loyalty points rewards badge",
  "/arrival-partners":"airline airport seaport travel partner integration sandbox",
- "/marketplace":"shopping shop basket seller budget estimate crypto payments goods services",
+ "/marketplace":"shopping shop basket seller budget estimate crypto payments goods services orders quote reference",
  "/trust/app/incidents":"reports claims evidence"
 }
 const entries=groups.flatMap(([, ,items])=>items.map(([label,url])=>({label,url})))
+export function servicePath(path:string,view:string|null){
+ if(path!=="/trust/creators")return path
+ if(view==="profile")return "/profile"
+ const target=path+"?view="+view
+ return entries.some(entry=>entry.url===target)?target:path
+}
+// Leave editorial page titles in place. Use only known directory labels in
+// the browser tab, never free text from account or search parameters.
+function ServiceTitle(){
+ const path=servicePath(usePathname(),useSearchParams().get("view"))
+ useEffect(()=>{
+  const service=entries.find(e=>e.url===path)
+  if(!service)return
+  const title=service.label+" | Kinseso Vision"
+  // Next can restore the generic layout title after a static page hydrates.
+  const apply=()=>{if(document.title==="Kinseso Vision")document.title=title}
+  const watcher=new MutationObserver(apply)
+  watcher.observe(document.head,{childList:true,subtree:true,characterData:true})
+  apply()
+  return ()=>{
+   watcher.disconnect()
+   if(document.title===title)document.title="Kinseso Vision"
+  }
+ },[path])
+ return null
+}
 export function cleanPins(value:unknown):string[]{
  if(!Array.isArray(value))return []
  return [...new Set(value.filter(path=>entries.some(item=>item.url===path)))].slice(0,6)
@@ -73,7 +100,7 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
  const [q,search]=useState("");
  const [current,mark]=useState("")
  useEffect(()=>{
-  const sync=()=>mark(returnTarget(location.pathname+location.search)==="/"?location.pathname:location.pathname+location.search)
+  const sync=()=>mark(servicePath(location.pathname,new URLSearchParams(location.search).get("view")))
   sync()
   window.addEventListener("popstate",sync)
   document.addEventListener("toggle",sync,true)
@@ -167,5 +194,5 @@ export function Launcher(){
  document.addEventListener("pointerdown",close)
  return ()=>{document.removeEventListener("keydown",close);document.removeEventListener("pointerdown",close)}
  },[])
- return <details className="kv-launch"><summary><LayoutGrid size={18}/> All apps</summary><div><Directory compact/></div></details>
+ return <><Suspense fallback={null}><ServiceTitle/></Suspense><details className="kv-launch"><summary><LayoutGrid size={18}/> All apps</summary><div><Directory compact/></div></details></>
 }

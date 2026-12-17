@@ -1,6 +1,6 @@
 export type Product={id:string;name:string;category:string;price:number;unit:string;detail:string;choices:string[];seller:string}
 export const catalog:Product[]=[
- {id:"express",name:"Express delivery",category:"Logistics",price:499,unit:"parcel",detail:"One parcel up to 2 kg within the sample local zone. No collection is arranged.",choices:["Morning","Afternoon"],seller:"Kinseso Express"},
+ {id:"express",name:"Express delivery",category:"Logistics",price:499,unit:"parcel",detail:"One sample parcel up to 2 kg in BD7. A confirmed test payment creates a tracked test pickup. No real dispatch.",choices:["Morning","Afternoon"],seller:"Kinseso Express"},
  {id:"site",name:"Site security review",category:"Services",price:12000,unit:"day",detail:"A sample day of site planning and documentation. No monitoring is activated.",choices:["Office","Retail"],seller:"Kinseso Services"},
  {id:"concierge",name:"Founder concierge",category:"Services",price:4500,unit:"hour",detail:"Plan a project launch or review a digital campaign in a sample booking.",choices:["Launch planning","Campaign review"],seller:"Kinseso Digital"},
  {id:"bowl",name:"Garden grain bowl",category:"Food",price:875,unit:"bowl",detail:"Sample menu with grains, roast vegetables and dressing. No food supplied or allergy assurances.",choices:["Regular","Large salad base"],seller:"Garden Kitchen"},
@@ -35,4 +35,23 @@ export function restorePlan(raw:string){
  const result=calculate(file.lines)
  if(file.lines.some((line:Line)=>Object.keys(line).length!==3))throw Error("Unknown item fields")
  return result
+}
+
+// Fictional points only. No addresses, contact details or arbitrary instructions
+// travel from Marketplace to the local courier board.
+export const expressStops=["Demo reception","Demo parcel desk","Demo office lobby"] as const
+export function expressPlan(items:ReturnType<typeof calculate>["items"],destination=String(expressStops[0])){
+ const fees=items.filter(i=>i.id==="express")
+ if(!fees.length)return
+ if(fees.length!==1)throw Error("Choose one Express window per test order.")
+ if(!expressStops.some(point=>point===destination))throw Error("Choose a sample delivery point.")
+ const goods=items.filter(i=>i.id!=="express")
+ if(goods.some(i=>!["Food","Fashion"].includes(catalog.find(p=>p.id===i.id)?.category||""))||new Set(goods.map(i=>i.seller)).size>1)
+   throw Error("Express supports one food or fashion seller per order. Keep appointments and services separate.")
+ const {option,qty,price}=fees[0]
+ return {
+  zone:"BD7",from:goods[0]?.seller||"Demo collection desk",to:destination,
+  parcels:qty,window:option,fee:price*qty,
+  items:goods.map(i=>i.qty+" × "+i.name+" · "+i.option).join("\n")||"Sample parcel collection"
+ }
 }

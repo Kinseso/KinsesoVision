@@ -1,9 +1,10 @@
 import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
 import {playback} from "./playback.ts"
 import type {allowance} from "../../app/lib/business-settings.ts"
-import {localJobs} from "./local.ts"
+import {localJobs,ensureJobs,checkCapacity,prepaidJob,withDeliveries,refundQueue} from "./local.ts"
+import {reference} from "./references.ts"
 import {compareFees} from "../../app/lib/crypto-demo.ts"
-import {calculate,catalog} from "./catalog.ts"
+import {calculate,catalog,expressPlan} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
@@ -180,7 +181,18 @@ export async function handle(r: Request, e: Env) {
         if(order.session!==o.id || order.total!==o.amount_total || o.currency!=="gbp" || order.status!=="Awaiting test payment")return json(false)
         const expired=event.type==="checkout.session.expired" && o.status==="expired" && o.payment_status==="unpaid"
         if(!expired && !(event.type==="checkout.session.completed" && o.status==="complete" && o.payment_status==="paid"))return json(false)
-        await edit("shop_orders",order,{status:expired?"Expired":"Test paid",checkout:null,event:str.parse(event.id)})
+        const update={status:expired?"Expired":"Test paid",checkout:null,event:str.parse(event.id)}
+        if(!expired&&order.express){
+          await ensureJobs(q)
+          const deliveryId=uid()
+          const [paid]=await e.DB.batch([
+            q("UPDATE records SET body=?,revision=revision+1 WHERE tenant=? AND kind='shop_orders' AND id=? AND revision=?",
+              JSON.stringify({...order,...update,deliveryId}),t,order.id,order.rev),
+            prepaidJob(q,t,order,deliveryId,now),
+            audit("shop_orders.express",order.id)
+          ])
+          if(!paid.meta.changes)return json(false)
+        }else await edit("shop_orders",order,update)
         return json({received:true})
       }
       if (
@@ -251,12 +263,12 @@ export async function handle(r: Request, e: Env) {
     }
     if(k==="local"){
       if(get&&!id)return json(await localJobs(q,e,t,"list",{},url.origin))
-      if(post&&["register","create","accept","quote","reprice","approve","resume","cancel","collected","deliver"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
+      if(post&&["register","create","accept","quote","reprice","approve","resume","cancel","collected","deliver","track","missed","retry","return","returned","release"].includes(id))return json(await localJobs(q,e,t,id,data,url.origin))
       fail(404,"Unknown local action")
     }
     if(k==="shop"){
       if(get && id==="options")return json({stripe:!!e.STRIPE_KEY?.startsWith("sk_test_")&&!!e.STRIPE_SECRET})
-      if(get && !id)return json({orders:await list("shop_orders"),saved:(await read("shop_saved","me"))?.items||[]})
+      if(get && !id)return json({orders:await withDeliveries(q,t,await list("shop_orders")),saved:(await read("shop_saved","me"))?.items||[]})
       if(post && id==="save"){
         const items=z.array(z.string().refine(v=>catalog.some(p=>p.id===v))).max(catalog.length).parse(data.items)
         return json(await put("shop_saved","me",{items:[...new Set(items)]}))
@@ -267,12 +279,15 @@ export async function handle(r: Request, e: Env) {
         let order
         try{order=calculate(lines)}catch{return json("Invalid basket",400)}
         if(order.total!==data.total)fail(409,"Review updated total")
+        const destination=z.string().max(60).optional().parse(data.destination)
+        let express
+        try{express=expressPlan(order.items,destination)}catch(e){return json((e as Error).message,400)}
         const existing=await read("shop_orders",token)
         if(existing){
-          if(JSON.stringify(existing.items)!==JSON.stringify(order.items))fail(409,"Use a new order reference")
+          if(JSON.stringify(existing.items)!==JSON.stringify(order.items)||existing.express&&existing.express.to!==express?.to)fail(409,"Use a new order reference")
           return json(existing)
         }
-        return json(await add("shop_orders",{...order,status:"Submitted",currency:"GBP",simulation:true},token))
+        return json(await add("shop_orders",{...order,express,quoteReference:reference("MKT",token),status:"Submitted",currency:"GBP",simulation:true},token))
       }
       if(post && id==="quote"){
         const input=z.object({id:uuid}).strict().parse(data)
@@ -282,13 +297,14 @@ export async function handle(r: Request, e: Env) {
         let current
         try{current=calculate(order.items)}catch{return json("Review catalogue changes",409)}
         if(current.total!==order.total)fail(409,"Review updated total")
-        return json({simulation:true,expires:now+120000,rows:compareFees(current.total,0,0)})
+        return json({simulation:true,quoteReference:reference("PAY"),expires:now+120000,rows:compareFees(current.total,0,0)})
       }
       if(post && id==="checkout"){
         if(!e.STRIPE_KEY?.startsWith("sk_test_")||!e.STRIPE_SECRET)fail(409,"Stripe test setup required")
         const order=await need("shop_orders",uuid.parse(data.id))
         if(order.status==="Awaiting test payment")return json({url:order.checkout})
         if(order.status!=="Submitted"||!order.simulation||calculate(order.items).total!==order.total)fail(409,"Order unavailable")
+        if(order.express)await checkCapacity(q,t)
         const back=url.origin+"/orders"
         const body=new URLSearchParams({
           mode:"payment","payment_method_types[0]":"card",client_reference_id:t,
@@ -1088,13 +1104,16 @@ export async function handle(r: Request, e: Env) {
         return json({...counts,asOf:now})
       }
       if(id==="operations"&&(get||post)){
-        const review=await localJobs(q,e,t,"review",post?data:{},url.origin)
+        const refund=post&&data.action==="refundReview"
+        const review=await localJobs(q,e,t,"review",post&&!refund?data:{},url.origin)
+        if(refund)await localJobs(q,e,t,"refundReview",data,url.origin)
+        const refunds=await refundQueue(q,t)
         const counts=(await q("SELECT kind,count(*) AS total FROM records WHERE kind IN ('devices','uploads','enquiries','audit','billing_events','shop_orders','incidents') GROUP BY kind").all<Row>()).results
         const total=(kind:string)=>Number(counts.find(r=>r.kind===kind)?.total||0)
         const community=await q("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('creators','posts')").first<number>("n")
         const social=community===2?await q("SELECT (SELECT count(*) FROM creators) AS Creators,(SELECT count(*) FROM posts) AS Posts").first<Row>():{}
         const metrics={...social,"Marketplace orders":total("shop_orders"),"Local requests":await q("SELECT count(*) AS n FROM local_jobs").first<number>("n"),Incidents:total("incidents"),Devices:total("devices"),"Clip records":total("uploads"),Enquiries:total("enquiries"),"Audit events":total("audit"),"Test billing events":total("billing_events"),"Courier profiles":Array.isArray(review)?review.length:0}
-        return json({review,metrics,capacity:sharedBytes,available:await e.availableBytes?.()})
+        return json({review,refunds,metrics,capacity:sharedBytes,available:await e.availableBytes?.()})
       }
       return json(
         (

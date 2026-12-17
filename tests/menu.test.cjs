@@ -34,6 +34,15 @@ test("Sign-in return destinations must belong to the directory",()=>{
 test("Legacy names remain searchable",()=>{
  for(const [name,path] of [["community chat","/trust/creators?view=friends"],["creator tools","/trust/creators?view=design"],["barber","/salon"],["reports","/report"],["discover","/blog"]])assert.ok(directory.aliases[path].includes(name))
 })
+test("Each directory destination resolves to its own tab label, including the profile redirect",()=>{
+ for(const route of paths){
+  const url=new URL(route,"https://example.invalid")
+  assert.equal(directory.servicePath(url.pathname,url.searchParams.get("view")),route)
+ }
+ assert.equal(directory.servicePath("/trust/creators","profile"),"/profile")
+ assert.equal(directory.servicePath("/trust/creators","not-a-view"),"/trust/creators")
+ assert.ok(directory.matchesSearch(directory.aliases["/logistics"],"tracking number"))
+})
 
 test("tab shortcuts allow six unique directory routes only",()=>{
  const bad=["//bad","/login","javascript:void(0)","/api/v1/control",{},null,"/profile?secret=1"]

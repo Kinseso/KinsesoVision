@@ -58,6 +58,14 @@ body {
 .suite h2{font-size:22px;font-weight:650;margin:10px 0}
 .suite p,.suite output{display:block;color:#c0d2e9;margin:.8em 0}
 .suite a,.suite small{color:#70ece4}
+.suite .kv-reference{display:block;margin:.4rem 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.suite .kv-reference b{display:inline-block;max-width:100%;font-family:ui-monospace,monospace;user-select:all;letter-spacing:.025em}
+.kv-delivery-events{margin:1rem 0 0 .45rem;padding:0;list-style:none}
+.kv-delivery-events li{position:relative;border-inline-start:2px solid #487389;padding:0 0 1rem 1.3rem}
+.kv-delivery-events li::before{content:"";position:absolute;inset-inline-start:-.42rem;top:.4rem;width:.75rem;height:.75rem;border-radius:50%;background:#90abbe}
+.kv-delivery-events li[aria-current]{border-color:transparent;color:#70ece4}
+.kv-delivery-events li[aria-current]::before{background:#62ebdb;box-shadow:0 0 0 4px #62ebdb24}
+.kv-delivery-events time{display:block;color:#c0d2e9;font-size:.875rem}
 .suite a{text-decoration:underline;text-underline-offset:4px}
 .suite .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:18px;margin:22px 0}
 .suite article,.kv-guide{padding:20px;border:1px solid #344862;border-radius:18px;background:linear-gradient(135deg,#172b46,#101d33);color:#edf6ff;margin-block:12px}
@@ -220,3 +228,11 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
  html:focus-within,html{scroll-behavior:auto}
  .kv-art *,.kv-scene *,.kv-watermark *{animation:none!important;transition:none!important}
 }
+.suite .kv-dispatch{margin:1rem 0;border-radius:14px;border:1px solid #29716f;padding:16px;background:#0c2938;color:#dcfffa;overflow-wrap:anywhere}
+.suite .kv-dispatch p{margin:.5rem 0;color:#c7dfed}
+.suite .kv-dispatch a{display:inline-block;padding:10px 0;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.suite .kv-focused-job{scroll-margin-top:124px;outline:2px solid #7cf3dc}
+.suite .kv-order-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr));gap:1rem;padding:1rem;border-radius:16px;background:#10233d;border:1px solid #304866}
+.suite .kv-order-filter label{display:grid;gap:.4rem;margin:0;min-width:0}
+.suite .kv-order-filter .bar{grid-column:1/-1;margin:0;color:#99f6e4;justify-content:space-between}
+.suite .bar span[role=status]:empty{display:none}

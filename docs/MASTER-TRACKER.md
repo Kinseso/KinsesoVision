@@ -2,6 +2,13 @@
 
 Development branch `trustcloud-development`. Production uses reviewed increments on `main`. Earlier checkpoints below record what was known at the time. Use this queue for current priorities and the [release log](RELEASES.md) for deployments.
 
+## Personal greetings, quotes and delivery tracking
+
+- The home page and account menu use the saved name. A signed-in account with a missing name or an email in that field sees **Welcome back** and **Add your name**. The pencil edits the account name. The sign-in address, password and Social Hub profile stay separate.
+- Search **Orders** by MKT quote reference, KIN tracking number, item or seller. Filter results by order or delivery status. An Express test checkout issues a single tracked delivery after successful confirmation. The CSV uses the saved order price and omits the destination, invitation and handover code.
+- Under **Shopping Call → Track delivery**, enter a KIN number or an SHP quote reference. Only the owner or assigned courier can view the last 30 updates. Earlier prices are marked separately. Insurance lets you save one INS quote before comparing multiple prices. The files are unencrypted. Only use sample data.
+- The local build passed 301 automated tests. Chromium covered name changes and fresh sign-in, 71 guest routes at two widths, single and compared insurance quotes, £107.99 cancellation, £68.99 simulated Express checkout and return review, a £20.98 quote revised to £15.99 and a £2.99 pickup. The payment responses and delivery events were simulated. No production release or live dispatch is part of these checks.
+
 ## TrustCloud encrypted backups and playback timing
 
 - [Create and check a protected copy](TRUSTCLOUD-DEMO.md#protect-and-restore-a-backup) in the development preview. The independent file passphrase is handled on the device. Keep the SHA-256 fingerprint of the original ZIP in a separate trusted location.
@@ -19,6 +26,15 @@ Development branch `trustcloud-development`. Production uses reviewed increments
 - [Try a practice case](TRUSTCLOUD-DEMO.md) from the three-film gallery. The public exercise uses a fictional recording and tab-local edits. It checks the original before creating a personalised ZIP on the visitor’s device.
 - Signed-in owners can recover queued footage, create a case from the Vault, attach a verified recording to an unlinked case, save notes on up to ten moments and export a versioned ZIP. A linked recording still expires. The case stores no playback credentials.
 - The isolated build passed 287 automated tests. Chromium checked 24 synthetic uploads, cross-account denial, competing edits, inline playback, a changed ZIP, automatic retry after a lost upload response and local backup on storage failure. The gallery and interactive case passed at 320, 390, 1024 and 1366 pixels. Physical camera trials and independent reviewer permissions remain separate work.
+
+## Development checkpoint • TrustCloud cases and test delivery
+
+Local changes on `trustcloud-development`. This checkpoint has no production release.
+
+- [Camera demonstration](TRUSTCLOUD-DEMO.md) includes three captioned films, the original staged clip and a training ZIP. The dashboard, camera list and vault report pending uploads for the current account on this browser. A revoked camera offers backup only. Two-tab edits require the current incident revision. Review history keeps 30 updates. A case ZIP includes the saved incident, original WebM and checksums. The offline checker also accepts vault and recovery ZIPs. It checks file integrity only.
+- An eligible Express order has one time window, one test destination in BD7 and at most one food or fashion seller. A valid signed test payment creates the delivery and records payment in one transaction. The courier sees the prepaid fee. No second approval or charge is required. A missed handover invalidates the code. The buyer can retry or return the parcel. A pre-collection cancellation or completed return enters a separate administrator’s simulated refund queue. There is no live dispatch or provider refund.
+- The build passed 291 tests. A local signed payment fixture verified £68.99 checkout, duplicate rejection, retry, handover and return review. Independent pickup and shopping runs completed at £2.99 and £15.99. A 24-clip exercise checked playback bytes, conflicting drafts, offline case verification, a modified ZIP, revoked-camera recovery and access denial from an unrelated account.
+- Physical cameras, production storage and retention, merchant inventory, staffed dispatch, real payment and refund reconciliation, and provider approval remain separate release checks. Keep test accounts and fictional content in the pilot.
 
 ## Beta 44 • Public search and website review
 

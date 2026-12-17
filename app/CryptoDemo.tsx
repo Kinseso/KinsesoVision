@@ -3,10 +3,12 @@ import {useState,useEffect} from "react"
 import {pounds} from "./lib/planning"
 import {compareFees,demoRates,units,validQuote,type Coin} from "./lib/crypto-demo"
 import type {calculate} from "../trust/lib/catalog"
+import {reference} from "../trust/lib/references"
 
 export default function CryptoDemo({estimate}:{estimate:ReturnType<typeof calculate>}){
  const [coin,select]=useState<Coin>("BTC")
  const [created,start]=useState<number|null>(null),[now,tick]=useState(0)
+ const [ref,setRef]=useState("")
  const [done,complete]=useState(false)
  const active=created!==null&&validQuote(created,now)
  useEffect(()=>{
@@ -22,7 +24,8 @@ export default function CryptoDemo({estimate}:{estimate:ReturnType<typeof calcul
   </select></label>
   <p>Example rate · £{(demoRates[coin]/100).toFixed(2)} per {coin}</p>
   {created===null||!active&&!done?<><p role="status">{created===null?"Review the amount before simulating.":"Quote expired. Review a new quote."}</p>
-   <button onClick={()=>{const time=Date.now();tick(time);start(time)}}>Review simulated quote</button></>:<>
+   <button onClick={()=>{const time=Date.now();tick(time);start(time);setRef(reference("PAY"))}}>Review simulated quote</button></>:<>
+   <small className="kv-reference">Payment quote reference <b>{ref}</b></small>
    <ul>{estimate.items.map(i=><li key={i.id+i.option}>{i.qty} × {i.name} · {i.option} · £{(i.qty*i.price/100).toFixed(2)}</li>)}</ul>
    <p><strong>Demo total · £{(estimate.total/100).toFixed(2)} ≈ {units(estimate.total,coin)} {coin}</strong></p>
    {done?<output role="status">Simulation finished. No funds moved. Your selections are unchanged.</output>:
@@ -52,7 +55,7 @@ export function FeeComparison({total,budget}:{total:number,budget:number|null}){
  </details>
 }
 
-export function OrderQuote({id,request}:{id:string,request:(path:string,data:object)=>Promise<{expires:number;rows:ReturnType<typeof compareFees>}>}){
+export function OrderQuote({id,request}:{id:string,request:(path:string,data:object)=>Promise<{quoteReference:string;expires:number;rows:ReturnType<typeof compareFees>}>}){
  const [quote,set]=useState<Awaited<ReturnType<typeof request>>|null>(null)
  const [busy,wait]=useState(false),[message,say]=useState("")
  useEffect(()=>{
@@ -68,6 +71,7 @@ export function OrderQuote({id,request}:{id:string,request:(path:string,data:obj
    finally{wait(false)}
   }}>{busy?"Checking order…":"Compare BTC and ETH"}</button>
   <div role="status">{message}{quote&&<>
+   <small className="kv-reference">Payment quote reference <b>{quote.quoteReference}</b></small>
    <p>Fictional rates until {new Date(quote.expires).toLocaleTimeString()}. Fees excluded. No payment or order change.</p>
    {quote.rows.map(row=><p key={row.coin}>{row.amount} {row.coin}</p>)}
   </>}</div>

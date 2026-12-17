@@ -31,7 +31,15 @@ const env = {
       };
     },
     batch(items) {
-      return items.map((x) => x.run());
+      db.exec("SAVEPOINT api_batch");
+      try {
+        const results = items.map((x) => x.run());
+        db.exec("RELEASE api_batch");
+        return results;
+      } catch (error) {
+        db.exec("ROLLBACK TO api_batch; RELEASE api_batch");
+        throw error;
+      }
     },
   },
   BUCKET: {
@@ -1072,6 +1080,7 @@ test("Shop validates quotes, scopes records and replays order references",async(
  for(let i=0;i<2;i++)assert.equal((await call("shop/order",payload,"buyer")).id,token)
  const own=await call("shop",undefined,"buyer")
  assert.equal(own.orders.length,1)
+ assert.match(own.orders[0].quoteReference,/^MKT(-[A-F0-9]{4}){4}$/)
  assert.deepEqual(own.saved,["express"])
  assert.deepEqual(await call("shop",undefined,"other"),{orders:[],saved:[]})
  await call("shop/cancel",{id:token},"other",404)
@@ -1173,6 +1182,9 @@ test("Local test checkout checks signature, amount, reference and reuse of saved
  await call("local/create",input,"customer8")
  const job=(await board("customer8")).jobs.find(j=>j.id===id)
  await call("local/accept",{id,invite:job.invite},"worker8")
+ const status=()=>call("local/track",{trackingNumber:job.trackingNumber},"customer8")
+ const {quoteReference}=await status()
+ assert.match(quoteReference,/^SHP(-[A-F0-9]{4}){4}-1$/)
  await call("local/approve",{id,rev:1,total:299},"customer8")
  await call("local/receipt",{id},"worker8",404)
  const notify=async amount_total=>{
@@ -1183,6 +1195,7 @@ test("Local test checkout checks signature, amount, reference and reuse of saved
  assert.equal(await notify(1),false)
  assert.equal(await notify(299),true)
  assert.equal(await notify(299),false)
+ assert.equal((await status()).quoteReference,quoteReference)
  }
  assert.equal(customers,1)
  }finally{global.fetch=before;delete env.STRIPE_KEY}
@@ -1195,19 +1208,95 @@ test("Shopping price review withdraws old approval and records revised totals",a
  const {invite}=(await board("buyer24")).jobs[0]
  await call("local/accept",{id,invite},"shopper24")
  await call("local/quote",{id,cost:1500,rev:1},"shopper24")
+ const first=(await board("buyer24")).jobs[0]
+ assert.match(first.quoteReference,/^SHP(-[A-F0-9]{4}){4}-2$/)
  const review={id,rev:2,reason:"Review substitutions"}
  await call("local/reprice",review,"shopper24",409)
  await call("local/reprice",review,"buyer24")
  await call("local/approve",{id,rev:2,total:1999},"buyer24",409)
  const job=(await board("shopper24")).jobs[0]
  assert.equal(job.total,null)
+ assert.equal(job.quoteReference,undefined)
+ assert.equal(job.history[2].quoteReference,first.quoteReference)
  assert.equal(job.reason,review.reason)
  assert.equal(job.invite,undefined)
  await call("local/quote",{id,cost:1100,rev:3},"shopper24")
  await call("local/approve",{id,rev:4,total:1599},"buyer24")
  const final=(await board("buyer24")).jobs[0]
+ assert.equal(final.trackingNumber,first.trackingNumber)
+ assert.notEqual(final.quoteReference,first.quoteReference)
+ assert.equal(final.quoteReference,final.history[4].quoteReference)
+ assert.equal(final.quoteReference,(await board("shopper24")).jobs[0].quoteReference)
  assert.deepEqual(final.history.map(x=>x.state),["Open","Accepted","Quoted","Accepted","Quoted","Approved"])
  assert.deepEqual(final.history.filter(x=>x.total).map(x=>x.total),[1999,1599])
+})
+test("Tracking is private, stays stable through handover and excludes credentials",async()=>{
+ const owner="trackOwner",driver="trackDriver",outsider="trackOther"
+ const input={...requestJob(),kind:"Pickup",limit:0,tracking:"fake"},id=input.id
+ await call("local/create",input,owner)
+ const first=(await board(owner)).jobs[0],trackingNumber=first.trackingNumber
+ assert.match(trackingNumber,/^KIN(-[A-F0-9]{4}){4}$/)
+ const track=(user,status=200)=>call("local/track",{trackingNumber:trackingNumber.toLowerCase().replaceAll("-"," ")},user,status)
+ assert.equal((await track(owner)).state,"Open")
+ await track(driver,404)
+ await call("local/track",{trackingNumber:first.invite},owner,400)
+ await call("local/register",{name:"Test",zone:"BD7"},driver)
+ await call("local/accept",{id,invite:first.invite},driver)
+ assert.equal((await track(driver)).quoteReference,(await track(owner)).quoteReference)
+ await call("local/approve",{id,total:299,rev:1},owner)
+ await call("local/collected",{id,rev:2},driver)
+ const {pin}=(await board(owner)).jobs[0]
+ const progress=await track(driver)
+ assert.deepEqual(Object.keys(progress).sort(),["history","kind","quoteReference","state","trackingNumber"])
+ assert.equal(progress.state,"On the way")
+ assert.ok(!JSON.stringify(progress).includes(first.invite)&&!JSON.stringify(progress).includes(pin))
+ await track(outsider,404)
+ await call("local/deliver",{id,rev:3,pin},driver)
+ assert.equal((await track(owner)).state,"Delivered")
+ assert.equal((await track(driver)).trackingNumber,trackingNumber)
+})
+test("Existing delivery records receive unique numbers without changing their revision",async()=>{
+ const owner="existingOwner"
+ for(let i=0;i<2;i++){
+  const input=requestJob()
+  await call("local/create",input,owner)
+  db.prepare("UPDATE local_jobs SET body=json_remove(body,'$.tracking') WHERE id=?").run(input.id)
+ }
+ const {jobs}=await board(owner)
+ assert.equal(new Set(jobs.map(job=>job.trackingNumber)).size,2)
+ assert.deepEqual((await board(owner)).jobs,jobs)
+ for(const {trackingNumber,rev} of jobs){
+  assert.equal(rev,0)
+  assert.equal((await call("local/track",{trackingNumber},owner)).trackingNumber,trackingNumber)
+ }
+})
+test("Revised prices retain their original reference after older history rolls off",async()=>{
+ const input=requestJob(),{id}=input
+ await call("local/create",input,"repeatBuyer")
+ const {invite,trackingNumber}=(await board("repeatBuyer")).jobs[0]
+ await call("local/register",{name:"Shopper",zone:"BD7"},"repeatShopper")
+ await call("local/accept",{id,invite},"repeatShopper")
+ const issued=[]
+ for(let rev=1;rev<34;rev+=2){
+  if(rev>1)await call("local/reprice",{id,rev:rev-1,reason:"Check the price"},"repeatBuyer")
+  await call("local/quote",{id,rev,cost:1000},"repeatShopper")
+  issued.push((await call("local/track",{trackingNumber},"repeatBuyer")).quoteReference)
+ }
+ assert.equal(new Set(issued).size,17)
+ const latest=(await board("repeatShopper")).jobs[0]
+ assert.equal(latest.trackingNumber,trackingNumber)
+ assert.deepEqual(latest.history.filter(h=>h.quoteReference).map(h=>h.quoteReference),issued.slice(-15))
+ const byQuote=(trackingNumber,user="repeatBuyer",status=200)=>call("local/track",{trackingNumber},user,status)
+ const result=await byQuote(issued.at(-1).toLowerCase().replaceAll("-"," "))
+ assert.deepEqual(result.matchedQuote,{reference:issued.at(-1),current:true,total:1499})
+ assert.equal(result.trackingNumber,trackingNumber)
+ const old=await byQuote(issued[2],"repeatShopper")
+ assert.deepEqual(old.matchedQuote,{reference:issued[2],current:false,total:1499})
+ assert.ok(!JSON.stringify(old).includes(invite))
+ await byQuote(issued[0],"repeatBuyer",404)
+ await byQuote(issued.at(-1),"differentBuyer",404)
+ await byQuote(issued.at(-1).replace(/-\d+$/,"-99"),"repeatBuyer",404)
+ await byQuote(issued.at(-1).replace(/-\d+$/,"-034"),"repeatBuyer",400)
 })
 test("Shopping help escalates delivery issues and filters private invitations",async()=>{
  const {answer,sensitive}=await import("../app/support/answers.ts")
@@ -1355,6 +1444,8 @@ test("trial quote checks ownership, rejects supplied totals and leaves the order
  const now=Date.now()
  const result=await call("shop/quote",{id:token},buyer)
  assert.equal(result.simulation,true)
+ assert.match(result.quoteReference,/^PAY(-[A-F0-9]{4}){4}$/)
+ assert.notEqual(result.quoteReference,(await call("shop/quote",{id:token},buyer)).quoteReference)
  assert.ok(result.expires>=now+120000&&result.expires<=Date.now()+120000)
  assert.deepEqual(result.rows.map(row=>[row.coin,row.cost]),[["BTC",499],["ETH",499]])
  assert.deepEqual(await call("shop",undefined,buyer),before)
@@ -1428,6 +1519,124 @@ test("administrator reviews repeat marks and mutual recognition without identiti
   assert.equal(after.clustered,before.clustered)
   assert.equal(after.mutual,before.mutual)
  }finally{delete env.ADMIN_ID}
+})
+
+test("Express reserves capacity, settles once and recovers from a failed dispatch",async()=>{
+ const previous={fetch:global.fetch,admin:env.ADMIN_ID,key:env.STRIPE_KEY}
+ const buyer="express-buyer",courier="express-courier",admin="dispatch-admin"
+ const lines=[{id:"jacket",qty:1,option:"M · 100 cm"},{id:"express",qty:1,option:"Afternoon"}]
+ const input=()=>({token:crypto.randomUUID(),lines,destination:"Demo parcel desk",total:6899})
+ const orders=async()=> (await call("shop",undefined,buyer)).orders
+ const delivery=async id=>(await board(buyer)).jobs.find(j=>j.id===id)
+ async function book(order) {
+   const id=order.token
+   await call("shop/order",order,buyer)
+   const session={id:"cs_test_"+id.replaceAll("-",""),url:"https://checkout.stripe.com/c/pay/test",client_reference_id:buyer,amount_total:order.total,currency:"gbp",livemode:false,mode:"payment",metadata:{purpose:"marketplace",order:id}}
+   global.fetch=async()=>Response.json(session)
+   await call("shop/checkout",{id},buyer)
+   return async (status=200,expired=false)=>{
+    const event={id:"evt_"+id,livemode:false,type:"checkout.session."+(expired?"expired":"completed"),data:{object:{...session,payment_status:expired?"unpaid":"paid",status:expired?"expired":"complete"}}}
+    const t=Math.floor(Date.now()/1000)
+    const h=createHmac("sha256",env.STRIPE_SECRET).update(t+"."+JSON.stringify(event)).digest("hex")
+    return call("webhooks/billing",event,"",status,"POST",{"stripe-signature":"t="+t+",v1="+h})
+   }
+ }
+ try{
+   env.STRIPE_KEY="sk_test_fake"
+   env.ADMIN_ID=admin
+   const order=input()
+   await call("shop/order",{...order,destination:"Unknown"},buyer,400)
+   await call("shop/order",{...order,lines:[...lines,{...lines[1],option:"Morning"}],total:7398},buyer,400)
+   await call("local/register",{name:"Sample courier",zone:"BD7"},courier)
+   const notify=await book(order)
+   await call("shop/order",{...order,destination:"Demo reception"},buyer,409)
+   for(let i=0;i<4;i++)await call("local/create",requestJob(),buyer)
+   const extra=input()
+   await call("shop/order",extra,buyer)
+   await call("shop/checkout",{id:extra.token},buyer,409)
+   await call("local/create",requestJob(),buyer,409)
+   db.exec("CREATE TEMP TRIGGER dispatch_error BEFORE INSERT ON local_jobs WHEN NEW.owner='express-buyer' BEGIN SELECT RAISE(ABORT,'Simulated failure');END")
+   try {await notify(503)}finally{db.exec("DROP TRIGGER dispatch_error")}
+   assert.equal((await orders()).find(o=>o.id===order.token).status,"Awaiting test payment")
+   assert.equal((await board(buyer)).jobs.length,4)
+   assert.equal((await notify()).received,true)
+   assert.equal(await notify(),false)
+   assert.equal(await notify(200,true),false)
+   const settled=(await orders()).find(o=>o.id===order.token)
+   assert.equal(settled.status,"Test paid")
+   assert.deepEqual(Object.keys(settled.delivery).sort(),["state","trackingNumber"])
+   assert.equal((await board(buyer)).jobs.length,5)
+   const id=settled.deliveryId,first=await delivery(id)
+   assert.equal(first.to,order.destination)
+   assert.equal(first.window,"Afternoon")
+   assert.equal(first.marketQuote,settled.quoteReference)
+   assert.match(first.items,/City jacket/)
+   assert.equal(first.trackingNumber,settled.delivery.trackingNumber)
+   const track={trackingNumber:first.trackingNumber}
+   const change=async (action,user,status=200,fields={})=>call("local/"+action,{id,rev:(await delivery(id)).rev,...fields},user,status)
+   await change("accept",courier,403)
+   await change("accept",courier,200,{invite:first.invite})
+   assert.equal((await delivery(id)).state,"Approved")
+   await change("approve",buyer,409,{total:499})
+   await change("release",courier)
+   await call("local/track",track,courier,404)
+   await change("accept",courier,403,{invite:first.invite})
+   await change("accept",courier,200,{invite:(await delivery(id)).invite})
+   await change("collected",courier,409,{rev:0})
+   await change("collected",courier)
+   const old=(await delivery(id)).pin
+   assert.ok(old)
+   assert.equal((await board(courier)).jobs[0].pin,undefined)
+   await change("cancel",buyer,409)
+   await change("missed",courier)
+   assert.equal((await delivery(id)).pin,undefined)
+   await change("retry",courier,409)
+   await change("retry",buyer)
+   await change("deliver",courier,409,{pin:old})
+   await change("deliver",courier,200,{pin:(await delivery(id)).pin})
+   assert.equal((await call("local/track",track,buyer)).state,"Delivered")
+   assert.equal((await orders()).find(o=>o.id===order.token).delivery.state,"Delivered")
+   assert.equal(await notify(),false)
+   for(const cancel of [true,false]){
+    const next=input(),settle=await book(next)
+    assert.equal((await settle()).received,true)
+    const jobId=(await orders()).find(o=>o.id===next.token).deliveryId
+    const act=async(action,user,fields={})=>call("local/"+action,{id:jobId,rev:(await delivery(jobId)).rev,...fields},user)
+    await act("accept",courier,{invite:(await delivery(jobId)).invite})
+    if(cancel)await act("cancel",buyer)
+    else{
+     await act("collected",courier)
+     await act("missed",courier)
+     await act("return",buyer)
+     await act("returned",courier)
+    }
+    const job=await delivery(jobId)
+    assert.equal(job.state,cancel?"Cancelled":"Returned")
+    assert.equal(job.refund,"Review requested")
+    const data={id:jobId,action:"refundReview",total:next.total,rev:job.rev}
+    await call("admin/operations",data,buyer,403)
+    for(const user of [buyer,courier]){
+      env.ADMIN_ID=user
+      await call("admin/operations",data,user,403)
+    }
+    env.ADMIN_ID=admin
+    for(const edit of [{total:1},{rev:0}])await call("admin/operations",{...data,...edit},admin,409)
+    const queued=(await call("admin/operations",undefined,admin)).refunds.find(x=>x.id===jobId)
+    assert.equal(queued.total,6899)
+    assert.equal((await call("admin/operations",data,admin)).refunds.some(x=>x.id===jobId),false)
+    await call("admin/operations",data,admin,409)
+    assert.equal((await delivery(jobId)).refund,"Simulated refund recorded")
+    assert.equal((await orders()).find(o=>o.id===next.token).delivery.refund,"Simulated refund recorded")
+   }
+   const expires=await book(input())
+   await expires(200,true)
+   assert.equal(await expires(),false)
+   await call("local/create",requestJob(),buyer)
+ }finally{
+   global.fetch=previous.fetch
+   env.ADMIN_ID=previous.admin
+   env.STRIPE_KEY=previous.key
+ }
 })
 
 test("Case decisions respect account boundaries, reject stale edits and preserve a bounded history",async()=>{

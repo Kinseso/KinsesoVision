@@ -8,7 +8,7 @@ function load(file,mocks,runtime=process){
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
   }).outputText;
   const exports={};
-  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key==="./lib/accountName"?"../app/lib/accountName.ts":key),runtime);
+  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key==="./lib/accountName"?"../app/lib/accountName.ts":key==="../trust/lib/references"?"../trust/lib/references.ts":key),runtime);
   return exports;
 }
 test("Guest, loading and signed-in menu render separately",()=>{
@@ -333,4 +333,19 @@ test("Only a usable saved name can appear on the home page and account button",(
     assert.match(result,/Welcome, .*Edit welcome name/)
     assert.doesNotMatch(result,/example/)
   }
+})
+test("Order search and customer downloads join test quotes to deliveries without sharing private job data",()=>{
+ const {findOrders,orderSummary}=load("app/Market.tsx",{"./FashionLook":()=>null,"./CryptoDemo":()=>null,"./PlanFile":()=>null,"./lib/planning":require("../app/lib/planning.ts"),"../trust/lib/catalog":{},"./MediaGuide":()=>null})
+ const order={created:1700000000000,status:"Test paid",total:6899,id:"aa116677-8888-4111-9111-0000bb22cc33",
+  deliveryId:"privateID",express:{window:"Afternoon",to:"privateAddress"},
+  items:[{name:"City jacket",seller:"Sample seller",option:"Medium",qty:1,price:6400},{name:"Express",seller:"Demo",option:"Afternoon",qty:1,price:499}],
+  delivery:{trackingNumber:"KIN-0000-1111-2222-ABCD",state:"Handover missed",pin:"secretCode"}}
+ for(const query of ["kin000011112222abcd","MKT aa11 6677 bb22 cc33","city JACKET","sample seller"]){
+  assert.deepEqual(findOrders([order],query,"Handover missed"),[order])
+  assert.deepEqual(findOrders([order],query,"Delivered"),[])
+ }
+ assert.deepEqual(findOrders([order],"privateAddress","All orders"),[])
+ const file=JSON.stringify(orderSummary(order))
+ for(const value of ["MKT-AA11-6677-BB22-CC33",order.delivery.trackingNumber,"Handover missed","68.99","64.00","4.99","Afternoon"])assert.ok(file.includes(value))
+ assert.doesNotMatch(file,/private|secretCode|8888-4111/)
 })

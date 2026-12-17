@@ -82,7 +82,7 @@ const themes=[
 export function SectionArt(){
  const path=usePathname()
  const {moving,control}=useMotion()
- if(!path||path==="/")return null
+ if(!path||["/","/trust","/trust/demo","/founder"].includes(path))return null
  const [,Icon,title,url,tint]=themes.find(([rule])=>rule.test(path))!
  return <>{!/^\/(login|register|access)(\/|$)/.test(path)&&<Watermark moving={moving} tint={tint}><Icon strokeWidth={0.7}/></Watermark>}<div className="kv-scene" data-moving={moving} style={{"--tint":tint} as React.CSSProperties}>
   <a href={url}><Icon size={22}/>{title} ↗</a>
