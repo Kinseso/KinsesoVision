@@ -8,7 +8,7 @@ function load(file,mocks,runtime=process){
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
   }).outputText;
   const exports={};
-  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key),runtime);
+  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key==="./lib/accountName"?"../app/lib/accountName.ts":key),runtime);
   return exports;
 }
 test("Guest, loading and signed-in menu render separately",()=>{
@@ -314,4 +314,23 @@ test("relay credential requests are limited before contacting provider and filte
   assert.deepEqual((await check()).iceServers[1].urls,["turn:turn.cloudflare.com:3478?transport=udp"])
   assert.equal(calls,1)
  }finally{global.fetch=old}
+})
+test("Only a usable saved name can appear on the home page and account button",()=>{
+  const user={id:"member",email:"owner@example.test",name:null}
+  const hooks={"next-auth/react":{useSession:()=>({status:"authenticated",data:{user}})}}
+  const Welcome=load("app/Welcome.tsx",hooks).default
+  const Menu=load("app/AccountMenu.tsx",hooks).default
+  const html=()=>[Welcome,Menu].map(component=>renderToStaticMarkup(React.createElement(component))).join("")
+  for(const name of [null,undefined,"   ",user.email,"A <different@example.com>","Alias＠example.com","\u200b"]){
+    user.name=name
+    assert.match(html(),/Welcome back.*Add your name.*My account/)
+    assert.doesNotMatch(html(),/example|@|＠/)
+  }
+  for(const name of ["Élodie","O’Connor","王小明","أمينة","Ana María"]){
+    user.name="  "+name+" "
+    const result=html()
+    assert.equal(result.split(name).length,3)
+    assert.match(result,/Welcome, .*Edit welcome name/)
+    assert.doesNotMatch(result,/example/)
+  }
 })

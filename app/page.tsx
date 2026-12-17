@@ -1,10 +1,11 @@
 import {DemoLink} from "../trust/app/CameraStories"
 import {publicPage} from "@/app/lib/public-pages"
 export const metadata=publicPage("/")
+import Welcome from "./Welcome"
 import {HomeArt} from "./VisionMotion"
 import {Directory} from "./Directory"
 import Film from "./academy/Film"
-export default function Home(){return <Directory art={<HomeArt/>} intro={<>
+export default function Home(){return <Directory welcome={<Welcome/>} art={<HomeArt/>} intro={<>
  <DemoLink/>
  <section className="rounded-3xl p-5 mb-6 bg-slate-900 border border-slate-700 grid md:grid-cols-2 gap-6 items-center">
   <div className="space-y-3">

@@ -1,5 +1,6 @@
 export type Answer={text:string,url?:string,handoff?:boolean,choices?:string[],label?:string}
 const topics:[RegExp,string,string][]=[
+ [/welcome name|greeting|(change|edit|add) (my )?(account )?name/,"On the home page, choose the pencil beside your name or Add your name. Enter a name or nickname and choose Save name. Your sign-in email stays the same.","/"],
  [/forgot|reset (my )?password|recover (my )?account/,"Enter your registered email on Reset password. Check your inbox and spam folder. Only registered accounts receive a link. Never share the link.","/access"],
  [/sign ?up|registration|create (an? |my )?account|register(?!.*device)/,"Fill in your name and email, enter a password of at least 12 characters twice, then choose Register. Open the latest email and confirm within 15 minutes.","/register"],
  [/storage|space left|how (much|many).*mb|clip limit/,"The pilot allows up to 96 MB per account and 4 MB per clip. Everyone shares 256 MB. Pending clips count towards your limit. Check the dashboard before recording.","/trust/app/dashboard"],

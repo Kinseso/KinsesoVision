@@ -69,7 +69,7 @@ export function matchesSearch(text:string,query:string){
  const source=normal(text)
  return !query.trim()||!!words&&words.split(" ").every(w=>source.includes(w))
 }
-export function Directory({compact=false,art,intro}:{compact?:boolean,intro?:React.ReactNode,art?:React.ReactNode}){
+export function Directory({compact=false,art,intro,welcome}:{welcome?:React.ReactNode,compact?:boolean,intro?:React.ReactNode,art?:React.ReactNode}){
  const [q,search]=useState("");
  const [current,mark]=useState("")
  useEffect(()=>{
@@ -107,7 +107,7 @@ export function Directory({compact=false,art,intro}:{compact?:boolean,intro?:Rea
  const count=shown.reduce((n,g)=>n+g.items.length,0)
  return <section className="kv-dir">
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
- <h1>{data?.user?.name?"Welcome, "+data.user.name:"Explore Kinseso"}</h1>
+ {welcome??<h1>Explore Kinseso</h1>}
  <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
  <a href="/trust/demo">Watch TrustCloud videos <ArrowUpRight size={18}/></a><a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
  {!compact&&!q&&!category&&intro}

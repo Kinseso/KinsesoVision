@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import {accountName,nameHint} from "./lib/accountName"
 import {returnTarget} from "./Directory"
 import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
@@ -50,6 +51,7 @@ export default function AccountForm({register,recovery=false,staff=false}: {regi
     const email = String(fields.get("email")).trim();
     // Password managers can fill the DOM without dispatching a React change.
     const entered = String(fields.get("password") ?? "");
+    if(register && !accountName(fields.get("name")))return setError(nameHint)
     if(register && entered !== fields.get("confirmation"))return setError("Passwords do not match.");
     setError("");
     setBusy(true);
@@ -106,7 +108,7 @@ export default function AccountForm({register,recovery=false,staff=false}: {regi
       <h1 className="text-2xl font-bold">{register ? "Create Account" : staff ? "Staff sign-in" : "Login"}</h1>
       {register&&recovery&&<p className="text-sm text-teal-200">Enter your details first. We’ll email you a link to confirm your address before you can sign in.</p>}
       {!recovery&&<p className="text-sm text-amber-200">Beta testing only. Email verification and password reset are unavailable. Use a unique test password and keep it in your password manager.</p>}
-      {register && <label className="block text-sm">Name
+      {register && <label className="block text-sm">Name for your welcome message
         <input name="name" required autoComplete="name" maxLength={100} className={inputStyle+" mt-1.5"}/>
       </label>}
       <label className="block text-sm">Email

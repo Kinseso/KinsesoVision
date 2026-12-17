@@ -180,8 +180,9 @@ export const authOptions: AuthOptions = {
           if(token.accessMode!=="member"||token.staffStamp||!staff||token.memberStamp!==version(staff.ref+staff.key))return null as any
         }else if(staff?token.staffStamp!==version(staff.ref+staff.key)||!(Number(token.staffUntil)>now):!!token.staffStamp)return null as any
         if(token.accessMode==="admin"&&(!staff||!administrator(staff.ref,access)))return null as any
-        const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true}})
+        const row=await prisma.user.findUnique({where:{id:token.sub},select:{password:true,name:true}})
         if(!row?.password || token.version!==version(row.password))return null as any
+        token.name=row.name
         // Session updates carry untrusted input. Only a validated enrolment can switch.
         if(trigger==="update"&&staff&&session?.action==="switchRole"&&session.owner===token.sub){
           const target=session.target
