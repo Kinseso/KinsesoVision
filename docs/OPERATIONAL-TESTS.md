@@ -8,6 +8,7 @@ export TRUSTCLOUD_DISPOSABLE_POSTGRES=yes
 BILLING_ONLY=yes python -B tests/local-auth.py
 SUBSCRIPTION_ONLY=yes python -B tests/local-auth.py
 CAMERA_ONLY=yes python -B tests/local-auth.py
+RETENTION_ONLY=yes python -B tests/local-auth.py
 QUEUE_ONLY=yes python -B tests/local-auth.py
 FRIENDS_ONLY=yes python -B tests/local-auth.py
 CALLS_ONLY=yes python -B tests/local-auth.py

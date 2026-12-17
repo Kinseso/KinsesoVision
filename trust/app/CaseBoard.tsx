@@ -5,6 +5,7 @@ import {api} from "./site";
 import ReviewPlayer, {type Moment,timestamp} from "./ReviewPlayer";
 import CaseReview, {type Incident, decisionLine} from "./CaseReview";
 import {caseArchive, fingerprint, timelineArchive} from "../lib/check-copy";
+import CaseRetention from "./CaseRetention";
 import ProtectCopy from "./ProtectCopy";
 import {protectCopy} from "../lib/protected-copy";
 import {sources,transitionLabel} from "../lib/case-timeline";
@@ -306,7 +307,13 @@ export default function CaseBoard({initial, clips, name}:{initial:Incident[];cli
         <CaseReview item={item} onUpdate={update} onDirty={mark}
           player={(moments,onChange)=><Recording key={[item.clip,...(item.context??[]).map(c=>c.id)].join(":")} item={item} clips={list} name={name} moments={moments} onChange={onChange}/>}
           options={list.map(c=>({id:c.id,label:describe(c,name),bytes:c.bytes,capture:c.capture,device:c.device}))}/>
-        <CaseFiles key={item.rev} item={item} clip={clip}/>
+        {item.clip&&<CaseRetention key={"retention-"+item.rev} item={item} clips={list} dirty={dirty} onChecked={rows=>{
+          setList(old=>old.map(c=>{
+            const result=rows.find(row=>row.id===c.id)
+            return result?.until?{...c,until:result.until}:c
+          }))
+        }}/>}
+        <CaseFiles key={"files-"+item.rev} item={item} clip={clip}/>
       </section>:<div className={styles.case}>
         <h2>Review a recording</h2><p>Select a case or create one above. Use fictional details and test recordings only.</p>
         <a className="link" href="/trust/app/live">Record a test scene →</a>

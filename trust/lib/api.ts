@@ -1,3 +1,4 @@
+import {maxBundleBytes} from "./recovery.ts"
 import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
 import {playback} from "./playback.ts"
 import type {allowance} from "../../app/lib/business-settings.ts"
@@ -1609,6 +1610,76 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "incidents") {
+      if(a==="retention"&&id&&post&&!sub){
+        const {rev,action}=z.object({
+          rev:z.number().int().nonnegative(),action:z.enum(["check","keep"])
+        }).strict().parse(data)
+        const item=await need(k,id)
+        if(item.rev!==rev)fail(409,"The saved case changed. Reload it before checking recordings.")
+        if(!item.clip)fail(409,"Link a recording first.")
+        const days=quota?.days??30
+        if(action==="keep"&&!days)fail(403,"Your plan does not include extended retention.")
+        // Never take the clip list, expiry or owner from the client. Legacy alerts
+        // can have a main clip ID with no separate recording stamp.
+        const refs=[{id:item.clip,stamp:item.recording},...(item.context??[]).map((c:Source)=>({id:c.id,stamp:c}))]
+        if(refs.length>caseClipLimit||new Set(refs.map(x=>x.id)).size!==refs.length)fail(409,"Review the case timeline.")
+        const rows:{id:string;role:string;result:string;until?:number;sha256?:string;capture?:number}[]=[]
+        const versions:{id:string;rev:number}[]=[]
+        let total=0
+        for(const {id:clipId,stamp} of refs){
+          const entry={id:clipId,role:clipId===item.clip?"Main":"Supporting"}
+          const x=await read("uploads",clipId)
+          if(!x||x.status!=="Verified"||!Number.isSafeInteger(x.until)||x.until<=now){
+            rows.push({...entry,result:"Unavailable"})
+            continue
+          }
+          const info={...entry,capture:x.capture,until:x.until}
+          if(!Number.isSafeInteger(x.bytes)||x.bytes<=0||x.bytes>clipBytes||(total+=x.bytes)>maxBundleBytes)
+            fail(409,"The case exceeds the recording size limit.")
+          if(stamp&&(stamp.capture!==x.capture||stamp.bytes!==x.bytes||stamp.sha256!==x.sha256)){
+            rows.push({...info,result:"Details changed"})
+            continue
+          }
+          const obj=await e.BUCKET.get("clips/"+clipId)
+          if(!obj){
+            rows.push({...info,result:"Missing file"})
+            continue
+          }
+          if(obj.size!==x.bytes||await hash(await obj.arrayBuffer())!==x.sha256){
+            rows.push({...info,result:"Fingerprint mismatch"})
+            continue
+          }
+          rows.push({...info,result:"Verified",sha256:x.sha256})
+          versions.push({id:clipId,rev:x.rev})
+        }
+        const checked=Date.now()
+        const target=checked+days*86400000
+        for(const row of rows)if(row.until&&row.until<=checked)row.result="Expired"
+        const complete=rows.every(x=>x.result==="Verified")
+        let changed=false
+        if(action==="keep"&&complete&&rows.some(x=>(x.until??0)<target-60000)){
+          // The uncorrelated revision check runs against one snapshot. Update
+          // the whole set in a single statement, or leave all expiry dates alone.
+          const expected=JSON.stringify(versions)
+          const [saved]=await e.DB.batch([
+            q(`UPDATE records SET revision=revision+1,
+              body=json_set(body,'$.saved',1,'$.until',max(json_extract(body,'$.until'),?))
+              WHERE tenant=? AND kind='uploads' AND id IN (SELECT json_extract(value,'$.id') FROM json_each(?))
+              AND EXISTS(SELECT 1 FROM records WHERE tenant=? AND kind='incidents' AND id=? AND revision=?)
+              AND (SELECT count(*) FROM records r JOIN json_each(?) v ON r.id=json_extract(v.value,'$.id')
+                WHERE r.tenant=? AND r.kind='uploads' AND r.revision=json_extract(v.value,'$.rev')
+                AND json_extract(r.body,'$.status')='Verified' AND json_extract(r.body,'$.until')>?)=?`,
+              target,t,expected,t,id,rev,expected,t,checked,rows.length),
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=?",
+              t,uid(),JSON.stringify({action:"incidents.keep",resource:id,rev,until:target,requestId}),checked,rows.length)
+          ])
+          if(saved.meta.changes!==rows.length)fail(409,"Recordings changed. Check the saved case again.")
+          for(const row of rows)row.until=Math.max(row.until!,target)
+          changed=true
+        }
+        return json({caseId:id,version:rev+1,checked,days,complete,changed,rows,
+          canExtend:days>0&&complete&&rows.some(x=>(x.until??0)<target-60000)})
+      }
       if (a && (!id || !["evidence","context"].includes(a) || !post || sub)) fail(405, "Unknown case action");
       if (get) return json(id ? await need(k, id) : await list(k));
       // Preserve a reference even after retention ends. Never copy playback

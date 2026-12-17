@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Keep a case’s recordings together</h2>
+   <p>Open a saved case in <a className="underline text-teal-200" href="/trust/app/incidents">Incidents</a> and choose Check recordings. TrustCloud compares each file to its saved fingerprint and lists its expiry date. Download a check report or extend all linked clips together if your plan allows.</p>
+   <p>If a recording is unavailable or its fingerprint doesn’t match, expiry dates stay unchanged. Keep a separate encrypted backup of important clips.</p>
+  </article>
+  <article className="rounded-2xl border border-slate-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Monitor a camera from another device</h2>
    <p>Keep your <a href="/trust/app/dashboard" className="underline text-teal-200">TrustCloud dashboard</a> open while recording. Check the last signal from each camera and open a connection alert to review its incident. Choose Check now to refresh. When the dashboard loses its own connection it marks camera status as unknown.</p>
    <p>Alerts appear in the dashboard only. Browser sleep can delay checks. Use staged recordings for testing.</p>

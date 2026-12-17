@@ -43,3 +43,10 @@ The verified Beta 45 baseline is 6e1294238ae2, deployment dpl_8ZwL6JyDRi6Z9sWfDv
 
 - Carry forward Beta 45 and refresh the TrustCloud dashboard from the latest camera status, alert preference and review count. Display unknown status when offline and recheck after reconnecting. Keep older watch clients compatible. No database migration or payment changes.
 - A local account with a staged cabin clip detected a missing signal after 39.3 seconds. One incident opened, the protected recording matched the original and another account could not access it. Manual refresh and offline recovery passed. Dashboard monitoring requires an open browser. Hardware testing remains separate.
+
+## Beta 47 release checklist
+
+The verified Beta 46 baseline is 860bfd951cc2, deployment dpl_F5q8i9FDcEixefPJXdb53a8yaWTh. Remote rollback tag `rollback/pre-beta47-860bfd9` points to that commit.
+
+- TrustCloud Incidents checks the stored files against their SHA-256 fingerprints, shows expiry dates and exports a private JSON report. A user can extend all linked clips together within the plan allowance. An unavailable or changed clip prevents the extension. There is no automatic renewal, schema change or payment change.
+- Run the 307 automated checks, the local release browser test and the RETENTION_ONLY fixture. Check a three-camera case, a denied second account, a missing recording, a stale edit and the downloaded dates. Verify release health and the public menus after deployment. Separate hardware testing is still needed.
