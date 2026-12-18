@@ -36,4 +36,6 @@ The isolated kinseso-stripe-sandbox receiver is a separate deployment. Its subsc
 
 ## Automatic read-only checks
 
+The Vercel build on `trustcloud-development` in Preview with test billing runs the same connection checks for configured providers. Look for `Payment sandbox` in the build logs. A successful read confirms access to the sandbox API. It does not prove write permission, mandate approval or receipt of money. If a connection fails, the preview can still build. Check each provider's status before proceeding. Local builds, production and other branches skip these requests. Only fixed status messages are printed. No access token, provider response or customer data is included.
+
 Opening Payments as a verified administrator in the protected preview checks configured sandbox connections and all six test slots for that administrator. The page never opens an approval or creates a test on its own. Select **Refresh checks** after a buyer approval or collection. **Save test report** exports aggregate results and the check time without customer details, tokens, approval links or provider identifiers. The PayPal window is 30 days. GoCardless returns at most 100 payments. Confirm renewals in each dashboard. Partial data, reversals and errors require review. A working alternative provider has no authority over a pending Stripe payment.
