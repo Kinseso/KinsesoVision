@@ -113,6 +113,36 @@ def check_file_backup(url,owner,other,post,get):
   multi=data(get(owner,'incidents/'+cid))
   assert multi['recording']['view']=='Left' and multi['context'][0]['id']==clip['id']
   assert multi['recording']['timeSource']=='File modified'
+  # Add a second folder after the watch starts, using the same filename and clock.
+  clips=[]
+  for view in ('Left','Right'):
+   sample=Path(tmp)/(view+'.webm')
+   subprocess.run(['ffmpeg','-v','error','-i','tests/test.webm','-c','copy','-metadata','title='+view,str(sample)],check=True)
+   clips.append(sample.read_bytes())
+  page.evaluate("""clips=>{
+    const folder=(name,items)=>({kind:'directory',name,async *values(){yield* items}})
+    window.views=clips.map((s,i)=>folder(i?'Right':'Left',[{kind:'file',getFile:async()=>
+      new File([Uint8Array.from(atob(s),c=>c.charCodeAt(0))],"same.webm",{lastModified:1765700000000})}]))
+    window.folders=window.views.slice(0,1)
+    window.showDirectoryPicker=async()=>folder('Sample',[folder('DCIM',window.folders)])
+  }""",[base64.b64encode(v).decode() for v in clips])
+  scope=card.get_by_label("Folders to watch")
+  assert scope.input_value()=='single'
+  scope.select_option('nested')
+  start.click()
+  card.get_by_text("2 subfolders checked",exact=False).wait_for()
+  assert scope.is_disabled()
+  page.evaluate("window.folders.push(window.views[1])")
+  card.get_by_text("Watching folder · 2 verified",exact=False).wait_for(timeout=50000)
+  for side in ['Left','Right']:
+   card.get_by_text("DCIM/"+side+"/same.webm",exact=True).wait_for()
+  if output:card.screenshot(path=str(Path(output)/'nested.png'))
+  card.get_by_role("button",name="Stop watching").click()
+  assert scope.input_value()=='single' and start.is_enabled()
+  rows=records()
+  assert len(rows)==4 and {hashlib.sha256(v).hexdigest() for v in clips}.issubset({v['sha256'] for v in rows})
+  assert "DCIM/" not in json.dumps(rows)
+  print('PASS nested watch, same filename across cameras, new subfolder, reset and local-only paths')
   link.click()
   page.get_by_role('button',name='Review clip',exact=True).click()
   page.get_by_text("Silent preview",exact=False).wait_for()

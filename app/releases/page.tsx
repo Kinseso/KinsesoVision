@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Back up several camera folders together</h2>
+   <p>In <a href="/trust/app/evidence#import" className="underline text-teal-200">Back up recordings</a>, choose <strong>Include subfolders</strong> to watch front, left and right views from one sample folder. Videos can share a filename. Each saved copy is checked against the source bytes.</p>
+   <p>Use desktop Chrome or Edge and keep the card connected and the tab awake. TrustCloud checks up to four levels and 1,000 entries, with a 16 MB limit per file. Review skipped items and keep the originals. The default covers the selected folder only.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Back up videos from cameras without Wi-Fi</h2>
    <p>Open <a href="/trust/app/evidence#import" className="underline text-teal-200">Back up recordings</a>. Connect a card reader or USB drive, or choose a sample video from your phone. Import files up to 16 MB each. TrustCloud checks the saved bytes before confirming a copy.</p>
    <p>On supported desktop browsers, choose a folder to back up existing and new videos automatically. Keep the folder connected and the tab open and awake. Only verified copies are protected if the camera is lost.</p>

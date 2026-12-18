@@ -99,3 +99,10 @@ The preceding live version was 1.0.0-beta.51, revision 266f65423e2ae7adb744f280b
 - See [File backup](FILE-BACKUP.md) for card, USB, phone and folder backup limits. Check the release page and the SecureStream link. Verify a synthetic AVI upload, a folder import, case marks, export and offline playback using the isolated browser setup.
 - Older versions of the service only read single-part WebM. Preserve the database and all recording parts if rolling back. A rollback can suspend access to imports. Restore the compatible reader before relying on imported recordings again.
 - A real card, iPhone export and recorder firmware require separate hardware tests.
+
+## Beta 53 release checklist
+
+Previous live revision 4d7e43e6bdb408cd3663b9c92e8a44aaec8929d8, deployment dpl_9bt4WDsX8K3vrk1wwYodbxBBVddz. The verified rollback tag is `rollback/pre-beta53-4d7e43e`. This change is limited to opt-in camera subfolders, release notes and verification. The public deployment has no gateway code or database changes from the development preview.
+
+- The default watcher still selects one folder. A new scope permits four nested levels with 1,000 total entries. Stop and restart to change scope. Subfolder paths are used for local display and file tracking.
+- The clean install, audit, build, 336 tests and isolated browser smoke checks passed. The browser import tests covered interrupted uploads, two camera folders with the same filename, a new folder appearing during a watch, verification, playback, evidence download and second-account denial. A supplied MP4 also passed in an isolated disposable environment. Actual camera and physical card connectivity remain hardware checks.

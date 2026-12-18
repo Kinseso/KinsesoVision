@@ -1,7 +1,7 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
 import {CloudUpload,FolderSync,FileVideo2,ShieldCheck} from "lucide-react"
-import {backUp,BackupError,UnsupportedVideo,scan,scanPeriod,type Directory,type Picker,type Source} from "../lib/file-backup"
+import {backUp,BackupError,UnsupportedVideo,scan,scanPeriod,maxDepth,type Directory,type Picker,type Source} from "../lib/file-backup"
 import {extensions} from "../lib/video-files"
 import s from "./FileBackup.module.css"
 
@@ -16,6 +16,7 @@ export default function FileBackup({owner,used,capacity,refresh}:{
 }){
   const [source,setSource]=useState<Source>("Memory card")
   const [folder,enableFolder]=useState(false)
+  const [nested,includeNested]=useState(false)
   const [agree,consent]=useState(false)
   const [state,notify]=useState("")
   const [running,run]=useState(false)
@@ -30,14 +31,14 @@ export default function FileBackup({owner,used,capacity,refresh}:{
     enableFolder(typeof getPicker()==="function")
     const stopOnLeave=()=>{current.current?.controller.abort();current.current=null}
     window.addEventListener("pagehide",stopOnLeave)
-    const onReturn=(ev:PageTransitionEvent)=>{if(ev.persisted){run(false);watch(false);notify("Session ended. Select a folder or videos again.")}}
+    const onReturn=(ev:PageTransitionEvent)=>{if(ev.persisted){run(false);watch(false);includeNested(false);notify("Session ended. Select a folder or videos again.")}}
     window.addEventListener("pageshow",onReturn)
     return ()=>{stopOnLeave();window.removeEventListener("pagehide",stopOnLeave);window.removeEventListener("pageshow",onReturn)}
   },[])
   function stop(){
     current.current?.controller.abort()
     current.current=null
-    run(false);watch(false);setPending([])
+    run(false);watch(false);includeNested(false);setPending([])
     notify("Stopped. Confirmed copies stay in the Vault. Select unfinished files again to resume.")
   }
   async function start(fromFolder:boolean){
@@ -65,24 +66,31 @@ export default function FileBackup({owner,used,capacity,refresh}:{
       }else job.files=pending
       while(!signal.aborted){
         let queue=job.files??[]
+        let paths:string[]=[]
         if(job.dir){
-          const snapshot=await scan(job.dir,previous,saved)
+          const snapshot=await scan(job.dir,previous,saved,{includeSubfolders:nested,signal})
           if(signal.aborted)return
           previous=snapshot.versions
           queue=snapshot.ready
-          summarise(snapshot.settling+" settling · "+snapshot.large+" over 16 MB · "+snapshot.other+" other files skipped")
+          paths=snapshot.paths
+          summarise([
+            nested?snapshot.folders+" subfolders checked":"Selected folder only",
+            snapshot.skipped?snapshot.skipped+" folders skipped":"",
+            snapshot.unreadable?snapshot.unreadable+" unreadable items. Check access.":"",
+            snapshot.settling+" settling",snapshot.large+" over 16 MB",snapshot.other+" other files skipped"
+          ].filter(Boolean).join(" · "))
         }
         let changed=false
         const remaining:File[]=[]
         for(let i=0;i<queue.length&&!signal.aborted;i++){
-          const f=queue[i]
-          const progress=(note:string)=>{if(!signal.aborted)notify((i+1)+" of "+queue.length+" · "+f.name+" · "+note)}
+          const f=queue[i],name=paths[i]??f.name
+          const progress=(note:string)=>{if(!signal.aborted)notify((i+1)+" of "+queue.length+" · "+name+" · "+note)}
           for(let attempt=0;!signal.aborted;attempt++){
             try{
               const done=await backUp(f,job.source,owner,signal,progress)
               if(signal.aborted)return
               verified++;changed=true
-              add({name:f.name,id:done.id,note:(done.existing?"Already verified":"Verified")+" · until "+new Date(done.until).toLocaleDateString("en-GB")})
+              add({name,id:done.id,note:(done.existing?"Already verified":"Verified")+" · until "+new Date(done.until).toLocaleDateString("en-GB")})
               break
             }catch(err){
               if(signal.aborted)return
@@ -94,11 +102,11 @@ export default function FileBackup({owner,used,capacity,refresh}:{
               }
               if(!(err instanceof UnsupportedVideo))throw err
               failed++;remaining.push(f)
-              add({name:f.name,note:err.message})
+              add({name,note:err.message})
               break
             }
           }
-          if(job.dir)saved.set(f.name,previous.get(f.name)!)
+          if(job.dir)saved.set(name,previous.get(name)!)
         }
         if(signal.aborted)return
         if(changed)await refresh().catch(()=>problem("List refresh failed. Reload the Vault to see confirmed files."))
@@ -117,7 +125,7 @@ export default function FileBackup({owner,used,capacity,refresh}:{
       else problem(err instanceof BackupError?err.message:"Backup stopped. Check the card, connection and folder permission, then select again.")
       await refresh().catch(()=>{})
     }finally{
-      if(current.current===job){current.current=null;run(false);watch(false)}
+      if(current.current===job){current.current=null;run(false);watch(false);includeNested(false)}
     }
   }
   return <section className={s.card} id="import" aria-labelledby="backup-title">
@@ -148,7 +156,12 @@ export default function FileBackup({owner,used,capacity,refresh}:{
       </div>
       <div>
         <h3><FolderSync size={20} aria-hidden/> Automatic folder backup</h3>
-        {folder?<><p>Back up existing and new videos from one folder to the Vault. Choose only a sample folder. Subfolders are skipped. Leave the card connected and this tab open and awake.</p>
+        {folder?<><p>Back up existing and new videos. Leave the card connected and this tab open and awake.</p>
+          <label>Folders to watch<select disabled={running} value={nested?"nested":"single"} onChange={e=>includeNested(e.target.value==="nested")}>
+            <option value="single">Selected folder only</option>
+            <option value="nested">Include subfolders</option>
+          </select></label>
+          <small>{nested?"Choose a sample folder only. This includes videos up to "+maxDepth+" levels below it, including new camera folders. Folders starting with a dot and common system folders are skipped.":"Choose one sample folder. To cover separate camera views together, select Include subfolders."} Up to 1,000 entries.</small>
           <button type="button" disabled={!agree||running||!!pending.length} onClick={()=>void start(true)}>Choose folder and start</button></>:
           <p>For automatic backup, use desktop Chrome or Edge with a connected folder. On this browser, choose files each time.</p>}
       </div>

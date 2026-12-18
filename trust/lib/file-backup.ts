@@ -2,7 +2,7 @@ import {extension,importBytes,matchesFormat,partBytes,partCount} from "./video-f
 import {fingerprint} from "./check-copy.ts"
 
 export type Source="Memory card"|"USB drive"|"Phone or computer"|"Watched folder"
-export type Directory={values():AsyncIterable<{kind:"file";getFile():Promise<File>}|{kind:"directory"}>}
+export type Directory={values():AsyncIterable<{kind:"file";getFile():Promise<File>}|({kind:"directory";name:string}&Directory)>}
 export type Picker=()=>Promise<Directory>
 export class UnsupportedVideo extends Error {}
 export class BackupError extends Error {
@@ -12,25 +12,56 @@ export class BackupError extends Error {
 export const scanPeriod=12000
 export const limit=1000
 
-// Only read the directly selected folder. A file must stop changing across
-// consecutive scans before it can enter the queue. Never write to the card.
-export async function scan(dir:Directory,previous:Map<string,string>,saved:Map<string,string>){
-  const versions=new Map<string,string>(), ready:File[]=[]
-  let settling=0, large=0, other=0, count=0
-  for await(const handle of dir.values()){
-    if(++count>limit)throw new BackupError("Choose a smaller folder with up to 1,000 entries.")
-    if(handle.kind!=="file")continue
-    const f=await handle.getFile()
-    if(!extension(f.name)){other++;continue}
-    if(f.size>importBytes){large++;continue}
-    const version=f.lastModified+"/"+f.size
-    versions.set(f.name,version)
-    if(saved.get(f.name)===version)continue
-    if(f.size<32||previous.get(f.name)!==version)settling++
-    else ready.push(f)
+// The relative path is only a local queue key. Only file contents and backup metadata leave this device.
+export const maxDepth=4
+export async function scan(dir:Directory,previous:Map<string,string>,saved:Map<string,string>,
+  options:{includeSubfolders?:boolean;signal?:AbortSignal}={}){
+  const versions=new Map<string,string>(), ready:File[]=[], paths:string[]=[]
+  let settling=0,large=0,other=0,count=0,folders=0,skipped=0,unreadable=0
+  const check=()=>options.signal?.throwIfAborted()
+  const inaccessible=(err:unknown)=>err instanceof DOMException&&
+    ["NotFoundError","NotReadableError","NotAllowedError","SecurityError"].includes(err.name)
+  async function visit(folder:Directory,prefix:string,depth:number){
+    check()
+    for await(const handle of folder.values()){
+      check()
+      if(++count>limit)throw new BackupError("Choose a smaller recording folder. The selection can include up to 1,000 files and folders in total.")
+      if(handle.kind==="directory"){
+        if(!options.includeSubfolders||depth>=maxDepth||handle.name.startsWith(".")||
+          /^(system volume information|\$recycle\.bin)$/i.test(handle.name)){
+          skipped++
+          continue
+        }
+        try{
+          await visit(handle,prefix+handle.name+"/",depth+1)
+          folders++
+        }catch(err){
+          if(!inaccessible(err))throw err
+          unreadable++
+        }
+        continue
+      }
+      let f:File
+      try{f=await handle.getFile()}catch(err){
+        if(!inaccessible(err))throw err
+        unreadable++
+        continue
+      }
+      check()
+      if(!extension(f.name)){other++;continue}
+      if(f.size>importBytes){large++;continue}
+      const version=f.lastModified+"/"+f.size
+      const path=prefix+f.name
+      versions.set(path,version)
+      if(saved.get(path)===version)continue
+      if(f.size<32||previous.get(path)!==version)settling++
+      else {ready.push(f);paths.push(path)}
+    }
   }
+  await visit(dir,"",0)
+  check()
   for(const key of saved.keys())if(!versions.has(key))saved.delete(key)
-  return {versions,ready,settling,large,other}
+  return {versions,ready,paths,settling,large,other,folders,skipped,unreadable}
 }
 
 async function send(path:string,body:object|Blob,signal:AbortSignal){

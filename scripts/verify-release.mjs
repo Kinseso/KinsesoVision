@@ -45,7 +45,7 @@ const manifest=await (await inspect("/trust/alerts/manifest.webmanifest")).json(
 assert.equal(manifest.display,"standalone")
 assert.equal(manifest.start_url,"/trust/app/dashboard")
 for(const path of ["/staff-setup","/login","/register","/login/staff","/access","/trust/app/settings"])await inspect(path)
-for(const [path,marker] of [["/","AI Creative Pilot"],["/studio/local",release.localStudio?"Local editor":"temporarily unavailable"],["/releases","Back up videos from cameras without Wi-Fi"],["/trust/securestream","Camera without Wi-Fi?"],["/pricing","Subscription checkout is not yet available"],["/analytics","Business analytics"],["/admin","Staff access required"]]){
+for(const [path,marker] of [["/","AI Creative Pilot"],["/studio/local",release.localStudio?"Local editor":"temporarily unavailable"],["/releases","Back up several camera folders together"],["/trust/securestream","Camera without Wi-Fi?"],["/pricing","Subscription checkout is not yet available"],["/analytics","Business analytics"],["/admin","Staff access required"]]){
  const html=await (await inspect(path)).text()
  const body=html.replace(/<script[\s\S]*?<\/script>/gi,"").replace(/<[^>]*>/g," ")
  assert.ok(body.toLowerCase().includes(marker.toLowerCase()),"Missing release marker on "+path)
