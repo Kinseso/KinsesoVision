@@ -12,11 +12,12 @@ test("Bacs acceptance requires an isolated development sandbox even with a valid
   }
   assert.equal(calls,0)
 })
-for(const stop of ["none","confirm","retry","standard","unknown-event","automatic"]){
+for(const stop of ["none","confirm","retry","standard","unknown-event","automatic","chargeback","wrong-debit","duplicate-event","missing-payout"]){
   test("Bacs rehearsal closes its synthetic resources, interruption at "+stop,async()=>{
     const {rehearse}=await import("../scripts/bacs-rehearsal.mjs")
     const logs=[],issues=[],writes=[],actions=["collect_customer_details","collect_bank_account","confirm_payer_details"].map(type=>({type,status:"pending"}))
-    let br,sub,m,p
+    const chargeback=["chargeback","wrong-debit","duplicate-event","missing-payout"].includes(stop)
+    let br,sub,m,p,proof
     const send=async(url,init)=>{
       const {pathname,origin}=new URL(url)
       if(origin!=="https://api-sandbox.gocardless.com"||init.redirect!=="error")issues.push("origin")
@@ -47,7 +48,16 @@ for(const stop of ["none","confirm","retry","standard","unknown-event","automati
           p={id:"PM111",charge_date:"2026-12-23",amount:999,currency:"GBP",amount_refunded:0,status:"pending_submission",links:{subscription:sub.id,mandate:m.id}}
           return ok({subscriptions:sub})
         case "/subscriptions/SB111":return ok({subscriptions:sub})
-        case "/events":return ok({events:[{action:"failed",links:{payment:p.id},details:{cause:stop==="unknown-event"?"bank_account_closed":"refer_to_payer"}}]})
+        case "/scenario_simulators/payment_charged_back/actions/run":
+          if(p.status!=="pending_submission"||body.data.links.resource!==p.id||sub.count!==2)issues.push("wrong debit")
+          p.status="charged_back";return ok({})
+        case "/events":
+          if(chargeback)return ok({events:[
+            {resource_type:"payments",action:"paid_out",id:"EV111",links:{payment:p.id}},
+            {resource_type:"payments",action:"charged_back",id:stop==="duplicate-event"?"EV111":"EV222",
+              links:{payment:stop==="wrong-debit"?"PM222":p.id}}
+          ].slice(stop==="missing-payout"?1:0)})
+          return ok({events:[{action:"failed",links:{payment:p.id},details:{cause:stop==="unknown-event"?"bank_account_closed":"refer_to_payer"}}]})
         case "/payments":return ok({payments:[p]})
         case "/payments/PM111":return ok({payments:p})
         case "/scenario_simulators/payment_failed/actions/run":p.status="failed";p.retry_if_possible=stop==="automatic";return ok({})
@@ -61,9 +71,9 @@ for(const stop of ["none","confirm","retry","standard","unknown-event","automati
         default:issues.push(pathname);throw Error("secret")
       }
     }
-    const result=await rehearse(env,ref,{send,recovery:stop!=="standard",log:line=>logs.push(line),sleep:async()=>{}})
+    const result=await rehearse(env,ref,{send,chargeback,record:async v=>{proof=v},recovery:!chargeback&&stop!=="standard",log:line=>logs.push(line),sleep:async()=>{}})
     assert.deepEqual(issues,[])
-    assert.deepEqual(result,{complete:["none","standard"].includes(stop),clean:true})
+    assert.deepEqual(result,{complete:["none","standard","chargeback"].includes(stop),clean:true})
     assert.doesNotMatch(logs.join(" "),/secret|BRQ111|PM111|SB111|MD111|sandbox_only_for_test/)
     if(stop==="confirm")assert.equal(br.status,"cancelled")
     else {
@@ -71,7 +81,44 @@ for(const stop of ["none","confirm","retry","standard","unknown-event","automati
       assert.equal(m.status,"cancelled")
       assert.equal(writes.filter(v=>v==="/subscriptions").length,1)
       assert.equal(writes.filter(v=>v.endsWith("/retry")).length,["none","retry"].includes(stop)?1:0)
-      assert.equal(p.status,result.complete?"paid_out":"failed")
+      assert.equal(p.status,chargeback?"charged_back":result.complete?"paid_out":"failed")
+      if(stop==="chargeback"){
+        const hash=s=>require("node:crypto").createHash("sha256").update(s).digest("hex")
+        assert.deepEqual(proof,{payment:hash("PM111"),payout:hash("EV111"),reversal:hash("EV222")})
+      }else assert.equal(proof,undefined)
     }
   })
 }
+
+test("The chargeback test checks its merchant, preview and unique claim before any provider writes",async()=>{
+  const {checkReversal}=await import("../scripts/bacs-sandbox/chargeback.mjs")
+  let runs=0,claimed=false,stored
+  const db={$executeRaw:async(sql,...args)=>{
+    assert.match(sql.join("?"),/current_setting\('neon.branch_id'/)
+    if(sql[0].includes("INSERT")){
+      assert.equal(args[0],ref)
+      if(claimed)return 0
+      claimed=true
+    }else stored=JSON.parse(args[0])
+    return 1
+  }}
+  const opts={send:async(url,init)=>{
+    assert.equal(url,"https://api-sandbox.gocardless.com/creditors?limit=1")
+    assert.equal(init.method,"GET")
+    return Response.json({creditors:[{name:"K&B GROUPS LTD",verification_status:"successful"}]})
+  },run:async(_,key,hooks)=>{
+    runs++
+    assert.equal(key,ref)
+    assert.equal(hooks.chargeback,true)
+    await hooks.record({payment:"a".repeat(64),payout:"b".repeat(64),reversal:"c".repeat(64)})
+    return {complete:true,clean:true}
+  }}
+  await assert.rejects(checkReversal({...env,VERCEL_ENV:"production"},db,ref,opts))
+  await assert.rejects(checkReversal(env,db,ref,{...opts,send:async()=>Response.json({creditors:[{name:"other"}]})}))
+  assert.equal(claimed,false)
+  const results=await Promise.all([checkReversal(env,db,ref,opts),checkReversal(env,db,ref,opts)])
+  assert.equal(results.filter(r=>r.skipped).length,1)
+  assert.equal(runs,1)
+  assert.equal(stored.complete&&stored.clean,true)
+  assert.equal(stored.evidence.payment,"a".repeat(64))
+})

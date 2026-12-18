@@ -1,5 +1,6 @@
 // Manual, disposable GBP 9.99 acceptance test. Uses only the provider's sandbox,
 // no application account, callback, database, webhook or entitlement write.
+import {createHash} from "node:crypto"
 import {gatewayKeys, runTrial, readCollections} from "../app/lib/gateway-sandbox.ts"
 import {setTimeout as wait} from "node:timers/promises"
 
@@ -10,13 +11,14 @@ const id = (value, prefix) => {
   return value
 }
 
-export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wait, recovery=false}={}) {
+export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wait, recovery=false, chargeback=false, record=async()=>{}}={}) {
+  valid(!(chargeback && recovery))
   valid(env.VERCEL==="1" && gatewayKeys(env).gocardless && /^[a-f0-9]{32}$/.test(ref))
   valid(/^kinseso-vision-[a-z0-9-]+\.vercel\.app$/.test(env.VERCEL_URL))
   const origin="https://"+env.VERCEL_URL
   const trial={}
   let phase="start", mandate, complete=false, clean=true
-  const note=s=>log("Bacs QA | "+(recovery?"recovery | ":"standard | ")+s)
+  const note=s=>log("Bacs QA | "+(chargeback?"chargeback | ":recovery?"recovery | ":"standard | ")+s)
   const through=async(url,init)=>{
     const u=new URL(url)
     valid(u.origin===base && !u.username && !u.password && init.redirect==="error")
@@ -39,7 +41,7 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
   }
   const action=(path,data={})=>api(path,{data})
   const simulate=(scenario,resource)=>action("/scenario_simulators/"+scenario+"/actions/run",{links:{resource}})
-  const run=()=>runTrial(env,"gocardless","professional",ref,trial,origin,async()=>{},through)
+  const run=()=>runTrial(env,"gocardless","professional",ref,trial,origin,async()=>{},through,chargeback?2:undefined)
   const history=()=>readCollections(env,"gocardless","professional",ref,trial,through)
   async function poll(read,ready,seconds=12){
     for(let i=0;i<=seconds;i++){
@@ -156,12 +158,36 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       await poll(status,v=>v==="pending_submission")
       note("retry pending on original debit")
     }
-    phase="simulated payout"
-    await simulate("payment_paid_out",pid)
-    await poll(status,v=>v==="paid_out",22)
-    const result=await history()
-    valid(result.collected===1 && result.pending===0 && result.failed===0 && result.reversed===0 && !result.partial)
-    note("same GBP 9.99 debit paid out in sandbox and counted once")
+    if(chargeback){
+      phase="simulated chargeback"
+      // This scenario advances the one pending debit through payout to chargeback.
+      await simulate("payment_charged_back",pid)
+      await poll(status,v=>v==="charged_back",30)
+      const result=await history()
+      valid(result.collected===0 && result.pending===0 && result.failed===0 && result.reversed===1 && !result.partial)
+      note("one reversal and zero collected")
+      phase="payment event reconciliation"
+      const audit=await poll(()=>api("/events?payment="+pid+"&limit=50"),r=>
+        r.events?.some(e=>e.action==="charged_back" && e.links?.payment===pid))
+      valid(!audit.meta?.cursors?.after)
+      const hash=value=>createHash("sha256").update(value).digest("hex")
+      const event=action=>{
+        const found=audit.events.filter(e=>e.resource_type==="payments" && e.action===action && e.links?.payment===pid)
+        valid(found.length===1)
+        return hash(id(found[0].id,"EV"))
+      }
+      const payout=event("paid_out"), reversal=event("charged_back")
+      valid(payout!==reversal)
+      await record({payment:hash(pid),payout,reversal})
+      note("provider payout and chargeback events verified")
+    }else{
+      phase="simulated payout"
+      await simulate("payment_paid_out",pid)
+      await poll(status,v=>v==="paid_out",22)
+      const result=await history()
+      valid(result.collected===1 && result.pending===0 && result.failed===0 && result.reversed===0 && !result.partial)
+      note("same GBP 9.99 debit paid out in sandbox and counted once")
+    }
     complete=true
   } catch {
     note("stopped at "+phase)

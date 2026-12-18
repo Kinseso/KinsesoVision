@@ -22,3 +22,16 @@ export async function previewChecks(env, send = fetch) {
 if (import.meta.main) {
   for (const line of await previewChecks(process.env)) console.log(line)
 }
+
+if(import.meta.main && process.env.VERCEL==="1" && gatewayKeys(process.env).gocardless &&
+  process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Verify an isolated Bacs sandbox chargeback d0adefb4" &&
+  Date.now()<Date.parse("2026-12-18T16:00:00Z")){
+  const {PrismaClient}=await import("@prisma/client")
+  const {checkReversal}=await import("./bacs-sandbox/chargeback.mjs")
+  const db=new PrismaClient()
+  try{
+    const r=await checkReversal(process.env,db,"d0adefb46156aef558e59dfdad3832fc")
+    console.log("Bacs QA | reversal check",r.skipped?"not claimed":r.complete&&r.clean?"closed":"review required")
+  }catch{console.log("Bacs QA | check unavailable")}
+  finally{await db.$disconnect()}
+}
