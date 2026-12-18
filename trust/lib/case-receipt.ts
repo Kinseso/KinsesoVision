@@ -1,11 +1,11 @@
-type Row={id:string;role:string;result:string;capture?:number;sha256?:string;until?:number}
+type Row={id:string;role:string;result:string;timeSource?:string;capture?:number;sha256?:string;until?:number}
 export type Receipt={caseId:string;version:number;checked:number;complete:boolean;changed:boolean;days:number;canExtend:boolean;rows:Row[];signature?:string}
 const iso=(t?:number)=>t?new Date(t).toISOString():null
 export function reportBody(r:Receipt,signed=false){
  return {
   description:"TrustCloud recording check. This "+(signed?"signed":"unsigned")+" report contains no footage and does not establish when or where a scene occurred.",
   caseId:r.caseId,version:r.version,checkedUTC:iso(r.checked),allMatched:r.complete,retentionExtended:r.changed,
-  clips:r.rows.map(x=>({id:x.id,role:x.role,result:x.result,captureUTC:iso(x.capture),expiryUTC:iso(x.until),sha256:x.sha256??null}))
+  clips:r.rows.map(x=>({id:x.id,role:x.role,result:x.result,...(x.timeSource?{fileModifiedUTC:iso(x.capture)}:{captureUTC:iso(x.capture)}),expiryUTC:iso(x.until),sha256:x.sha256??null}))
  }
 }
 function bytes(input:string){

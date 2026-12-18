@@ -1,3 +1,4 @@
+import {views,importBytes,isFormat,matchesFormat,partBytes,partCount,partKey,readOriginal,removeParts,type Format} from "./video-files.ts"
 import {warningPeriod} from "./evidence-alerts.ts"
 import {searchWindow,type Candidate} from "./interruption-clips.ts"
 import {maxBundleBytes} from "./recovery.ts"
@@ -13,7 +14,7 @@ import { z } from "zod";
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
-export const clipBytes=4_000_000
+export const clipBytes=partBytes
 type Env = {
   push?: Pick<ReturnType<typeof import("../background.ts").background>,"action"|"watch"|"event">;
   tick?: import("../background.ts").Tick;
@@ -46,6 +47,7 @@ export const hash = async (b: string | ArrayBuffer) =>
     ),
     (x) => x.toString(16).padStart(2, "0"),
   ).join("");
+const stored=(x:Row)=>({id:x.id,bytes:x.bytes,ext:x.ext})
 const uid = () => crypto.randomUUID(),
   token = () => uid() + uid();
 const fail = (status: number, message: string): never => {
@@ -240,7 +242,7 @@ export async function handle(r: Request, e: Env) {
         fail(429, "Please try later");
     }
     const data =
-      (k === "uploads" && a === "bytes") || get || del
+      ((k === "uploads" || k === "imports") && a === "bytes") || get || del
         ? {}
         : JSON.parse((await r.text()) || "{}");
     if (
@@ -1244,7 +1246,7 @@ export async function handle(r: Request, e: Env) {
         now,
       ).all<Row>();
       for (const { id: i } of expired.results) {
-        await e.BUCKET.delete("clips/" + i);
+        await removeParts(e.BUCKET,stored(await need("uploads",i)));
         await e.DB.batch([
           q(
             "DELETE FROM records WHERE tenant=? AND kind IN ('uploads','jobs') AND id=?",
@@ -1432,6 +1434,78 @@ export async function handle(r: Request, e: Env) {
       )
         fail(403, "Pair device again");
     };
+    // File imports are separate from camera pairing. They never generate a
+    // heartbeat, motion job or interruption alert for a disconnected recorder.
+    if(k==="imports"){
+      const canImport=capacity>0&&(!quota||quota.recording)
+      if(!canImport)fail(403,"Recording storage is unavailable on this account.")
+      if(post&&id==="init"&&!a){
+        const b=z.object({
+          owner:z.string(),ext:z.custom<Format>(isFormat),
+          bytes:z.number().int().min(32).max(importBytes),
+          sha256:z.string().regex(/^[a-f0-9]{64}$/),
+          capture:z.number().int().positive().max(8640000000000000),
+          source:z.enum(["Memory card","USB drive","Phone or computer","Watched folder"]),
+          consent:z.literal(true)
+        }).strict().parse(data)
+        if(b.owner!==await hash(t))fail(403,"Your account changed. Reload the Vault.")
+        const prior=await q(`SELECT id FROM records WHERE tenant=? AND kind='uploads'
+          AND json_extract(body,'$.ext') IS NOT NULL AND json_extract(body,'$.sha256')=?
+          AND ((json_extract(body,'$.status')='Verified' AND json_extract(body,'$.until')>?)
+          OR json_extract(body,'$.status')='Pending') ORDER BY created DESC LIMIT 1`,t,b.sha256,now).first<string>("id")
+        if(prior){
+          const x=await need("uploads",prior)
+          if(x.bytes!==b.bytes)fail(409,"Recording size changed. Choose the original again.")
+          if(x.status==="Verified"){
+            const original=await readOriginal(e.BUCKET,stored(x))
+            if(!original||await hash(original)!==x.sha256)fail(409,"Existing copy failed verification. Keep your original.")
+            return json(x)
+          }
+          if(x.expires<=now)return json(await edit("uploads",x,{expires:now+900000}))
+          return json(x)
+        }
+        if(await reserved()+b.bytes>capacity)fail(409,"Account storage full. Keep your originals and check Vault storage.")
+        if(e.availableBytes&&await e.availableBytes()<b.bytes)fail(409,"Shared pilot storage is full. Keep your originals.")
+        return json(await add("uploads",{
+          ext:b.ext,bytes:b.bytes,sha256:b.sha256,capture:b.capture,source:b.source,
+          timeSource:"File modified",device:"import-"+uid(),status:"Pending",parts:0,expires:now+900000
+        }))
+      }
+      const x=await need("uploads",uuid.parse(id))
+      if(!x.ext||sub)fail(404,"Import unavailable.")
+      if(post&&a==="complete"&&x.status==="Verified"&&x.until>now)return json(x)
+      if(x.status!=="Pending"||x.expires<=now)fail(409,"Import expired or closed. Choose the file again.")
+      if(x.bytes>capacity||await reserved()>capacity)fail(409,"Account storage full. Keep your originals.")
+      const count=partCount(x.bytes)
+      if(m==="PUT"&&a==="bytes"){
+        const index=Number(url.searchParams.get("part")??-1)
+        const size=Math.min(partBytes,x.bytes-index*partBytes)
+        if(!Number.isInteger(index)||index!==x.parts||index>=count||
+          r.headers.get("content-type")!=="application/octet-stream"||
+          Number(r.headers.get("content-length"))!==size)fail(400,"Unexpected file part. Retry the file.")
+        const bytes=await r.arrayBuffer()
+        if(bytes.byteLength!==size)fail(400,"Incomplete file part.")
+        if(!index&&!matchesFormat(bytes,x.ext)){
+          await edit("uploads",x,{status:"Deleted"})
+          fail(400,"The file does not match a supported recording format.")
+        }
+        await e.BUCKET.put(partKey(id,index),bytes,{onlyIf:{etagDoesNotMatch:"*"}})
+        await edit("uploads",x,{parts:index+1,expires:now+900000})
+        return json({parts:index+1})
+      }
+      if(post&&a==="complete"){
+        if(x.parts!==count)fail(409,"Upload every part before verification.")
+        const bytes=await readOriginal(e.BUCKET,stored(x))
+        if(!bytes||await hash(bytes)!==x.sha256||!matchesFormat(bytes,x.ext)){
+          await removeParts(e.BUCKET,stored(x))
+          await edit("uploads",x,{status:"Deleted"})
+          fail(409,"File verification failed. Keep your original and retry.")
+        }
+        return json(await edit("uploads",x,{status:"Verified",received:now,verified:Date.now(),
+          until:now+(quota?.days??7)*86400000,expires:null,analysed:false}))
+      }
+      fail(405,"Unknown import action")
+    }
     if (k === "uploads") {
       if (post && id === "init") {
         const b = z
@@ -1474,6 +1548,7 @@ export async function handle(r: Request, e: Env) {
         );
       }
       const x = await need(k, id);
+      if(x.ext)fail(404,"Use file import for this recording.")
       if (get) return json(x);
       if (x.status === "Verified" && a === "complete") return json(x);
       if (x.status !== "Pending" || x.expires < now)
@@ -1561,15 +1636,13 @@ export async function handle(r: Request, e: Env) {
     };
     const stream = async (i: string) => {
       const record=await clip(i);
-      const obj =
-        (await e.BUCKET.get("clips/" + i)) || fail(404, "Clip unavailable");
-      const bytes=await obj.arrayBuffer()
-      if(obj.size!==record.bytes || bytes.byteLength!==record.bytes || await hash(bytes)!==record.sha256){
+      const bytes=(await readOriginal(e.BUCKET,stored(record)))??fail(404,"Clip unavailable")
+      if(bytes.byteLength!==record.bytes || await hash(bytes)!==record.sha256){
         await audit("integrity-failed",i).run()
         return json("Integrity check failed. Playback blocked. Keep the original recording.",409)
       }
       await audit("playback", i).run();
-      return playback(bytes,r.headers.get("range"));
+      return playback(bytes,r.headers.get("range"),record.ext);
     };
     if (k === "shares") {
       const code = await hash(id || "");
@@ -1607,10 +1680,14 @@ export async function handle(r: Request, e: Env) {
       if (del) {
         const x = await need("uploads", id);
         await edit("uploads", x, { status: "Deleted", ticket: null });
-        await e.BUCKET.delete("clips/" + id);
+        await removeParts(e.BUCKET,stored(x));
         return json(true);
       }
       const x = await clip(id);
+      if(post&&a==="view"&&!sub){
+        const {view}=z.object({view:z.enum(views)}).strict().parse(data)
+        return json(await edit("uploads",x,{view}))
+      }
       if(post&&a==="save"&&quota&&!quota.days)fail(403,"Subscription required for extended retention")
       if (post && a === "save")
         return json(
@@ -1713,19 +1790,19 @@ export async function handle(r: Request, e: Env) {
             rows.push({...entry,result:"Unavailable"})
             continue
           }
-          const info={...entry,capture:x.capture,until:x.until}
-          if(!Number.isSafeInteger(x.bytes)||x.bytes<=0||x.bytes>clipBytes||(total+=x.bytes)>maxBundleBytes)
+          const info={...entry,capture:x.capture,until:x.until,...(x.ext?{timeSource:"File modified"}:{})}
+          if(!Number.isSafeInteger(x.bytes)||x.bytes<=0||x.bytes>(x.ext?importBytes:clipBytes)||(total+=x.bytes)>maxBundleBytes)
             fail(409,"The case exceeds the recording size limit.")
           if(stamp&&(stamp.capture!==x.capture||stamp.bytes!==x.bytes||stamp.sha256!==x.sha256)){
             rows.push({...info,result:"Details changed"})
             continue
           }
-          const obj=await e.BUCKET.get("clips/"+clipId)
+          const obj=await readOriginal(e.BUCKET,stored(x))
           if(!obj){
             rows.push({...info,result:"Missing file"})
             continue
           }
-          if(obj.size!==x.bytes||await hash(await obj.arrayBuffer())!==x.sha256){
+          if(obj.byteLength!==x.bytes||await hash(obj)!==x.sha256){
             rows.push({...info,result:"Fingerprint mismatch"})
             continue
           }
@@ -1766,8 +1843,8 @@ export async function handle(r: Request, e: Env) {
       // Preserve a reference even after retention ends. Never copy playback
       // grants, device keys or raw upload records into the incident.
       async function referenceFor(id: string) {
-        const {capture, bytes, sha256} = await clip(id);
-        return {capture, bytes, sha256};
+        const {capture,bytes,sha256,ext,source,timeSource,view}=await clip(id)
+        return {capture,bytes,sha256,...(view?{view}:{}),...(ext?{ext,source,timeSource}:{})}
       }
       const fields = z.object({
         title: str.optional(),
@@ -1778,11 +1855,21 @@ export async function handle(r: Request, e: Env) {
         severity: z.enum(["Low", "Medium", "High"]).optional(),
       });
       if (post && !id) {
-        const input = fields.strict().parse(data);
+        const {supporting,...input}=fields.extend({
+          supporting:z.array(uuid).min(1).max(caseClipLimit-1).optional()
+        }).strict().parse(data)
         const recording = input.clip ? {recording: await referenceFor(input.clip)} : {};
+        const context:Source[]=[]
+        if(supporting){
+          const main=input.clip??fail(400,"Choose a main clip first.")
+          for(const id of supporting)context.push({id,...await referenceFor(id)})
+          if(!validSources([{id:main,...recording.recording!},...context]))
+            fail(400,"Choose distinct recordings totalling up to 16 MB.")
+          context.sort(byCapture)
+        }
         const created = await add(k, {
           status: "Review", reviewer: "Account owner", severity: "Medium",
-          ...input, ...recording, title: str.parse(input.title),
+          ...input, ...recording, ...(supporting?{context}:{}), title: str.parse(input.title),
         });
         return json({...created,rev:0,created:now});
       }

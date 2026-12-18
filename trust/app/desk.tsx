@@ -1,5 +1,8 @@
 "use client";
 import {includesClip} from "../lib/case-timeline";
+import {LibraryTools,LibraryRow,matchClip,emptyFilter} from "./RecordingLibrary";
+import MjpegPlayer from "./MjpegPlayer"
+import FileBackup from "./FileBackup";
 import CaseBoard from "./CaseBoard";
 import CameraMonitor from "./CameraMonitor";
 import PendingUploads from "./PendingUploads";
@@ -53,7 +56,7 @@ const purpose:Record<string,string>={
   dashboard:"Check the status of your test cameras and review recent activity.",
   devices:"Register a test camera and manage which devices can send recordings.",
   live:"Record a sample clip and optionally log a trip. Set up the camera while parked.",
-  evidence:"Find a saved clip, play it back and check its recording time.",
+  evidence:"Back up videos from a memory card, phone or USB drive and check saved clips.",
   incidents:"Review flagged moments against the original footage and add notes to a case.",
   "arrival-id":"Practise a travel checklist with fictional details and control consent for each preview.",
   gateway:"Check sample partner availability. This preview sends no financial applications.",
@@ -99,15 +102,17 @@ function MemberView({ page: p }: { page: string }) {
   const [d, set] = useState<any>(),
     [msg, say] = useState(""),
     [src, play] = useState(""),
-    [filter, search] = useState(""),
+    [avi, setAvi] = useState(false),
+    [filter, search] = useState(emptyFilter),
+    [picks,selectClips]=useState<string[]>([]),
     [device, choose] = useState(""),
     [url, share] = useState("");
   useEffect(()=>{
     if(p==="dashboard" && d && location.hash==="#monitor-heading") document.getElementById("monitor-heading")?.scrollIntoView()
-    if(p==="evidence" && d && location.hash==="#expiring") document.getElementById("expiring")?.scrollIntoView()
+    if(p==="evidence" && d && ["#expiring","#import"].includes(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView()
   },[p,!!d])
   async function load() {
-    if (p === "dashboard") await api("maintenance", {});
+    if (p === "dashboard" || p==="evidence") await api("maintenance", {});
     const account = await api("account");
     if (p === "live" && !device)
       choose(new URLSearchParams(location.search).get("device") || "");
@@ -202,11 +207,19 @@ function MemberView({ page: p }: { page: string }) {
     .sort((a, b) => a.until - b.until);
   const used = (d?.account?.usage || 0) / 1e6;
   const name = (x: any) =>
-    devices.find((y) => y.id === x.device)?.label || x.device;
+    (x.view&&x.view!=="Unlabelled"?x.view+" · ":"")+(x.ext ? x.source+" · "+x.ext.toUpperCase()+" · "+x.id.slice(-6) : devices.find((y) => y.id === x.device)?.label || x.device)
+  const matching=clips.filter(x=>matchClip(x,name(x),filter))
+  const picked=picks.map(id=>clips.find(c=>c.id===id)).filter(Boolean).map(c=>({...c,label:name(c)}))
+  const removePick=(id?:string)=>selectClips(old=>id?old.filter(x=>x!==id):[])
   const [queue,enqueue]=useState<string[]>([]);
   const watch = (id: string,rest:string[]=[]) =>
     run(
-      async () => {play((await api("evidence/" + id + "/playback", {})).url);enqueue(rest)},
+      async () => {
+        const grant=await api("evidence/" + id + "/playback", {})
+        setAvi(clips.find(c=>c.id===id)?.ext==="avi")
+        play(grant.url);enqueue(rest)
+        requestAnimationFrame(()=>document.getElementById("vault-player")?.scrollIntoView({block:"center"}))
+      },
       "Playback link valid for five minutes",
     );
   const selector = (
@@ -236,7 +249,7 @@ function MemberView({ page: p }: { page: string }) {
           <h3>{value}</h3>
           {label==="Storage"&&<>
             <progress aria-label="Account storage used" max={capacity||1} value={Math.min(capacity,used)} style={{width:"100%"}}/>
-            <small>Includes pending clips · 4 MB per clip · 256 MB shared across accounts</small>
+            <small>Includes pending clips · 4 MB per live clip · 16 MB per imported file · 256 MB shared across accounts</small>
           </>}
         </div>
       ))}
@@ -263,13 +276,16 @@ function MemberView({ page: p }: { page: string }) {
               Sign in
             </a>
           )}
-          {src && (
-            <video onEnded={()=>{if(queue.length)void watch(queue[0],queue.slice(1))}} key={src} src={src} muted controls autoPlay playsInline />
-          )}
+          {src && <section id="vault-player">
+            {avi?<MjpegPlayer key={src} label="Vault recording" src={src} autoPlay onEnded={()=>{if(queue.length)void watch(queue[0],queue.slice(1))}}/>:
+              <video onError={()=>say("Preview unavailable. Download the original to use a compatible player.")} onEnded={()=>{if(queue.length)void watch(queue[0],queue.slice(1))}} key={src} src={src} muted controls autoPlay playsInline />}
+            <button type="button" onClick={()=>{play("");enqueue([])}}>Close playback</button>
+          </section>}
           {d && (
             <>
               {["dashboard", "devices", "evidence"].includes(p) &&
                 <PendingUploads key={d.account.tenant} owner={d.account.tenant} devices={devices}/>}
+              {["dashboard","devices","live"].includes(p)&&<p><a className="link" href="/trust/app/evidence#import">Back up a memory card, USB drive or phone video</a></p>}
               {p === "dashboard" && (
                 <>
                   <SocialLink />
@@ -428,24 +444,18 @@ function MemberView({ page: p }: { page: string }) {
                 ))}
               {p === "evidence" && (
                 <>
+                  <FileBackup key={"import-"+d.account.tenant} owner={d.account.tenant}
+                    capacity={d.account.workspaceBytes} used={d.account.usage} refresh={load}/>
                   {!!expiring.length && <section className="panel" id="expiring">
                     <h3>Expiring within 24 hours</h3>
                     <p>Choose a clip to save a copy or check retention.</p>
                     {expiring.map(x => <div key={x.id}>
-                      <a className="link" href={"#clip-"+x.id} onClick={() => search("")}>
+                      <a className="link" href={"#clip-"+x.id} onClick={() => search(emptyFilter)}>
                         {name(x)} · expires {time(x.until)}
                       </a>
                     </div>)}
                   </section>}
-                  <label>
-                    Search verified clips
-                    <input
-                      type="search"
-                      placeholder="Device, date or checksum"
-                      value={filter}
-                      onChange={(e) => search(e.target.value)}
-                    />
-                  </label>
+                  <LibraryTools filter={filter} change={search} count={matching.length} rows={picked} remove={removePick} refresh={load}/>
                   {!clips.length && (
                     <a href="/trust/app/live" className="link">
                       Record a clip to get started
@@ -461,23 +471,21 @@ function MemberView({ page: p }: { page: string }) {
                       />
                     </label>
                   )}
-                  {clips.length>1 && <button type="button" onClick={()=>{
-                    const ids=clips.filter(x=>(name(x)+time(x.capture)+x.sha256).toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>a.capture-b.capture).map(x=>x.id)
+                  {matching.length>1 && <button type="button" onClick={()=>{
+                    const ids=matching.slice().sort((a,b)=>a.capture-b.capture).map(x=>x.id)
                     if(ids.length)void watch(ids[0],ids.slice(1))
                   }}>Play matching clips oldest first</button>}
-                  {clips
-                    .filter((x) =>
-                      (name(x) + time(x.capture) + x.sha256)
-                        .toLowerCase()
-                        .includes(filter.toLowerCase()),
-                    )
+                  {matching
                     .map((x) => (
                       <section id={"clip-"+x.id} key={x.id} className="panel">
                         <strong>
                           {x.saved ? "Saved • " : "Verified • "}
                           {name(x)}
                         </strong>
-                        <h3>{time(x.capture)}</h3>
+                        <LibraryRow clip={x} selected={picks.includes(x.id)} refresh={load}
+                          toggle={()=>selectClips(old=>old.includes(x.id)?old.filter(id=>id!==x.id):[...old,x.id])}/>
+                        <h3>{x.ext?"File modified · ":""}{time(x.capture)}</h3>
+                        {x.ext&&<p>Imported {time(x.verified)} · The file date may differ from the recording time. If preview fails, download the original.</p>}
                         <small>
                           {(x.bytes / 1e6).toFixed(2)} MB · Available until{" "}
                           {time(x.until)}
@@ -523,7 +531,7 @@ function MemberView({ page: p }: { page: string }) {
                                   throw Error("Integrity mismatch");
                                 save(
                                   archive([
-                                    ["original.webm", new Uint8Array(buf)],
+                                    ["original."+(x.ext??"webm"), new Uint8Array(buf)],
                                     [
                                       "manifest.json",
                                       new TextEncoder().encode(
@@ -556,7 +564,7 @@ function MemberView({ page: p }: { page: string }) {
                                   x.sha256
                                 )
                                   throw Error("Integrity mismatch");
-                                save(b, x.id + ".webm");
+                                save(b, x.id + "."+(x.ext??"webm"));
                               }, "Download hash verified")
                             }
                           >

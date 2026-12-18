@@ -11,7 +11,7 @@ import {protectCopy} from "../lib/protected-copy";
 import {sources,transitionLabel} from "../lib/case-timeline";
 import styles from "./CaseBoard.module.css";
 
-type Clip = {id:string; device:string; capture:number; until:number; sha256:string; bytes:number};
+type Clip = {ext?:string;id:string; device:string; capture:number; until:number; sha256:string; bytes:number};
 type Label = (clip:Clip)=>string;
 const time = (value:number) => new Date(value).toLocaleString("en-GB");
 const describe = (clip:Clip, name:Label) => name(clip)+" · "+time(clip.capture)+" · "+clip.id.slice(-6);
@@ -39,10 +39,10 @@ function printReport(item:Incident, clip?:Clip) {
     "Reviewer label · "+(item.reviewer||"Account owner"),item.notes||"No saved notes",
     ...(item.context?.length ? sources(item).flatMap((row,i)=>[
       (i+1)+". "+(row.id===item.clip?"Main":"Supporting")+" clip · "+row.id,
-      "Captured "+new Date(row.capture).toISOString()+" · SHA-256 "+row.sha256,
+      (row.view?row.view+" · ":"")+(row.ext?"Imported · File modified ":"Captured ")+new Date(row.capture).toISOString()+" · SHA-256 "+row.sha256,
       ...(item.moments||[]).filter(m=>(m.clip??item.clip)===row.id)
         .map(m=>timestamp(m.ms)+" · "+(m.note||"Marked moment"))
-    ]) : ["Clip "+(item.clip||"None"),"SHA-256 "+(item.recording?.sha256||clip?.sha256||"Unavailable"),
+    ]) : ["Clip "+(item.clip||"None"),...(item.recording && "ext" in item.recording?["Imported · File modified "+new Date(item.recording.capture).toISOString()]:[]),"SHA-256 "+(item.recording?.sha256||clip?.sha256||"Unavailable"),
       ...(item.moments||[]).map(m=>timestamp(m.ms)+" · "+(m.note||"Marked moment"))]),
     ...(item.history||[]).map(decisionLine),"Generated "+new Date().toISOString()
   ];
@@ -158,7 +158,7 @@ function Recording({item,clips,name,moments,onChange}:{
   return <div className={styles.recording}>
     {rows.length>1 && <>
       <h3>Case timeline · {rows.length} clips</h3>
-      <p>Play in order to estimate gaps or overlaps between adjacent clips. Playback skips gaps. Camera clocks can differ.</p>
+      <p>Playback skips gaps. Camera clocks can differ. We estimate gaps only between live captures. Imported files use their modification dates.</p>
       <div className={styles.sequence} role="group" aria-label="Case timeline">
         {rows.map((row,i)=>{
           const entry=clips.find(c=>c.id===row.id);
@@ -167,8 +167,8 @@ function Recording({item,clips,name,moments,onChange}:{
           return <button key={row.id} type="button" disabled={busy} aria-pressed={active===row.id}
             onClick={()=>void open(row.id)}>
             {i+1}. {row.id===main?"Main clip":"Supporting clip"} · {entry?name(entry):row.id.slice(-6)}
-            <small>{time(row.capture)}{marked>0 && " · "+marked+" marked"}</small>
-            {previous && <small>{transitionLabel(previous.capture,row.capture,lengths[previous.id])}</small>}
+            <small>{row.view&&row.view+" · "}{row.ext?"File modified · ":""}{time(row.capture)}{marked>0 && " · "+marked+" marked"}</small>
+            {previous && !row.ext && !previous.ext && <small>{transitionLabel(previous.capture,row.capture,lengths[previous.id])}</small>}
           </button>;
         })}
       </div>
@@ -176,9 +176,9 @@ function Recording({item,clips,name,moments,onChange}:{
       <p role="status">{notice || "Clip "+(index+1)+" of "+rows.length+(continuous?" · Playing in order":"")}</p>
     </>}
     <b>{clip ? name(clip) : "Linked recording"}</b>
-    {clip && <p>Captured {time(clip.capture)} · Available until {time(clip.until)}</p>}
+    {clip && <p>{clip.ext?"File modified":"Captured"} {time(clip.capture)} · Available until {time(clip.until)}</p>}
     {!clip && <p>This recording is outside the recent list or no longer available. Saved notes remain accessible.</p>}
-    <ReviewPlayer key={src||active} src={src} moments={selected} total={moments.length} onChange={revise}
+    <ReviewPlayer key={src||active} src={src} avi={stamp?.ext==="avi"} moments={selected} total={moments.length} onChange={revise}
       onLength={seconds=>measure(old=>old[active]===seconds?old:{...old,[active]:seconds})}
       onEnded={advance} onError={()=>{play("");follow(false);warn("Playback stopped. Request a fresh link or check the original in the Vault.");}}/>
     <button type="button" disabled={busy} onClick={src?()=>{play("");follow(false);announce("");}:()=>void open(active)}>
