@@ -10,12 +10,12 @@ const id = (value, prefix) => {
   return value
 }
 
-export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wait,recovery=true}={}) {
+export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wait, recovery=false}={}) {
   valid(env.VERCEL==="1" && gatewayKeys(env).gocardless && /^[a-f0-9]{32}$/.test(ref))
   valid(/^kinseso-vision-[a-z0-9-]+\.vercel\.app$/.test(env.VERCEL_URL))
   const origin="https://"+env.VERCEL_URL
   const trial={}
-  let phase="start", mandate, subscribed, complete=false, clean=true
+  let phase="start", mandate, complete=false, clean=true
   const note=s=>log("Bacs QA | "+(recovery?"recovery | ":"standard | ")+s)
   const through=async(url,init)=>{
     const u=new URL(url)
@@ -27,25 +27,11 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       const reason=e?.error?.errors?.[0]?.reason
       const retry = reason==="retry_failed"
       note(phase+" HTTP "+r.status+(retry?" retry_failed":""))
-      if(retry){
-        // Use fixed vocabulary only. Exclude identifiers, addresses, names and numbers.
-        const words=new Set(("a account active after again against already amount an and another are as at automated automatically " +
-          "bank bacs be because been before business by can cannot charge charged collection confirmed created creditor currency current " +
-          "customer date day days debit declined did different disabled does due earlier earliest enabled enough error event exceeded " +
-          "expired fail failed failure failures first for from funds future has have if in insufficient invalid is it its last later limit " +
-          "mandate many maximum may minimum month more must needs next no not of on once only or original organisation over passed past " +
-          "pay payment payments pending permitted please possible previous processing reason request resubmission resubmitted retried " +
-          "retries retriable retry retrying retryable same sandbox scheme scheduled should since status submission submitted subscription " +
-          "than that the this time times to today too under until use was when will with within working yet you your").split(" "))
-        const msg=e?.error?.errors?.[0]?.message
-        if(typeof msg==="string")note("retry rule: "+msg.toLowerCase().split(/[^a-z]+/).slice(0,50).map(w=>words.has(w)?w:"_").join(" "))
-      }
     }
     return r
   }
-  const api=async(path,body,key)=>{
+  const api=async(path,body)=>{
     const headers={Authorization:"Bearer "+env.GOCARDLESS_SANDBOX_TOKEN,"GoCardless-Version":"2015-07-06","Content-Type":"application/json"}
-    if(key)headers["Idempotency-Key"]=ref+"-"+key
     const r=await through(base+path,{method:body?"POST":"GET",redirect:"error",cache:"no-store",
       signal:AbortSignal.timeout(9000),headers,body:body?JSON.stringify(body):undefined})
     valid(r.ok)
@@ -117,23 +103,25 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
     phase="monthly plan"
     valid((await run()).stage==="active")
     const sub=await subscription()
-    subscribed=sub.id
+    const subscribed=sub.id
     valid(sub.status==="active")
     valid((await run()).stage==="active" && trial.subscription===subscribed)
     note("monthly GBP 9.99 subscription verified and rechecked without a duplicate")
-    if(sub.upcoming_payments?.length>=2&&sub.upcoming_payments.slice(0,2).every(p=>p.amount===999)&&
-      sub.upcoming_payments[0].charge_date<sub.upcoming_payments[1].charge_date)note("next two scheduled instalments match")
+    valid(sub.upcoming_payments?.length>=2&&sub.upcoming_payments.slice(0,2).every(p=>p.amount===999)&&
+      sub.upcoming_payments[0].charge_date<sub.upcoming_payments[1].charge_date)
+    note("next two scheduled instalments match")
     phase="first collection"
     const rows=async()=>(await api("/payments?subscription="+subscribed+"&limit=10")).payments
     const payments=await poll(rows,rows=>rows.length>0,26)
     valid(payments.length===1)
     const p=payments[0], pid=id(p.id,"PM")
     valid(p.links?.subscription===subscribed && p.links?.mandate===mandate && p.amount===999 && p.currency==="GBP")
-    const status=async()=>{
+    const getPayment=async()=>{
       const item=(await api("/payments/"+pid)).payments
       valid(item.id===pid&&item.links?.subscription===subscribed&&item.links?.mandate===mandate&&item.currency==="GBP"&&item.amount===999)
-      return item.status
+      return item
     }
+    const status=async()=>(await getPayment()).status
     valid(p.status==="pending_submission" && (await history()).pending===1)
     note("one matching pending collection")
     if(recovery){
@@ -146,9 +134,8 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       phase="same payment retry"
       // The simulator advances the status but the first charge date may still be in the future.
       await sleep(10000)
-      valid(await status()==="failed")
-      const latest=(await api("/payments/"+pid)).payments
-      valid(latest.id===pid&&latest.status==="failed"&&latest.links.subscription===subscribed)
+      const latest=await getPayment()
+      valid(latest.status==="failed")
       if(latest.retry_if_possible===true){
         note("provider automatic retries enabled, manual retry skipped")
         throw Error("Already managed")
@@ -161,9 +148,10 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       const charge_date=later.toISOString().slice(0,10)
       const audit=await api("/events?payment="+pid+"&limit=10")
       const event=audit.events?.find(e=>e.action==="failed" && e.links?.payment===pid)
-      const allowed=["insufficient_funds","bank_account_closed","bank_account_disabled","bank_account_restricted","mandate_cancelled","mandate_not_found","refer_to_payer","payment_failed","invalid_bank_details","payment_not_collected","customer_advised","payment_blocked","bank_account_was_closed","mandate_is_inactive","bank_account_reference_invalid","payer_deceased","direct_debit_not_paid","unknown"]
       const cause=event?.details?.cause
-      note("failure event "+(allowed.includes(cause)?cause:"other"))
+      // Only the provider simulator's known recoverable cases are in scope.
+      valid(cause==="refer_to_payer" || cause==="insufficient_funds")
+      note("failure event "+cause)
       await action("/payments/"+pid+"/actions/retry",{charge_date})
       await poll(status,v=>v==="pending_submission")
       note("retry pending on original debit")

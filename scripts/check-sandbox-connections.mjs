@@ -22,4 +22,3 @@ export async function previewChecks(env, send = fetch) {
 if (import.meta.main) {
   for (const line of await previewChecks(process.env)) console.log(line)
 }
-if (import.meta.main) await import("./bacs-once.mjs")
