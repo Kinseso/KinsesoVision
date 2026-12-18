@@ -181,3 +181,25 @@ export async function readBacsRun(env:Env,ref:string,run:{request:string;mandate
  return {merchant:merchants.creditors?.[0],checkout:checkout.billing_requests,authority:authority.mandates,
   plan:plan.subscriptions,payments}
 }
+
+// A delayed webhook can be reconciled after the disposable test has closed.
+// Only read the cancelled test with this reference, never create a second debit.
+export async function readClosedReversal(env:Env,ref:string,ended:Date,send=fetch){
+ const call=await sandboxClient(env,"gocardless",ref,send)
+ const window=new URLSearchParams({"created_at[gte]":new Date(ended.getTime()-180000).toISOString(),
+  "created_at[lte]":new Date(ended.getTime()+30000).toISOString(),status:"cancelled",limit:"20"})
+ const plans=await call("/subscriptions?"+window)
+ requireMatch(!plans.meta?.cursors?.after && Array.isArray(plans.subscriptions))
+ const found=plans.subscriptions.filter((s:{metadata?:{test_ref?:string}})=>s.metadata?.test_ref===ref)
+ const s=found[0],expected=monthlyPence.professional
+ requireMatch(found.length===1 && s.count===2 && s.status==="cancelled" && s.currency==="GBP" &&
+   s.interval_unit==="monthly" && s.interval===1 && s.amount===expected)
+ const subscription=identifier(s.id,"SB"),mandate=identifier(s.links?.mandate,"MD")
+ const [{mandates:m},history]=await Promise.all([call("/mandates/"+mandate),call("/payments?subscription="+subscription+"&limit=10")])
+ requireMatch(m.id===mandate && m.scheme==="bacs" && m.status==="cancelled")
+ const summary=summarise("gocardless",history,subscription,expected)
+ const p=history.payments[0]
+ requireMatch(!summary.partial && history.payments.length===1 && summary.reversed===1 && p.status==="charged_back" && p.links?.mandate===mandate)
+ const payment=identifier(p.id,"PM")
+ return {payment,audit:await call("/events?payment="+payment+"&limit=50")}
+}

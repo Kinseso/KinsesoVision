@@ -167,18 +167,9 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       valid(result.collected===0 && result.pending===0 && result.failed===0 && result.reversed===1 && !result.partial)
       note("one reversal and zero collected")
       phase="payment event reconciliation"
-      const audit=await poll(()=>api("/events?payment="+pid+"&limit=50"),r=>
-        r.events?.some(e=>e.action==="charged_back" && e.links?.payment===pid))
-      valid(!audit.meta?.cursors?.after)
-      const hash=value=>createHash("sha256").update(value).digest("hex")
-      const event=action=>{
-        const found=audit.events.filter(e=>e.resource_type==="payments" && e.action===action && e.links?.payment===pid)
-        valid(found.length===1)
-        return hash(id(found[0].id,"EV"))
-      }
-      const payout=event("paid_out"), reversal=event("charged_back")
-      valid(payout!==reversal)
-      await record({payment:hash(pid),payout,reversal})
+      const proof=await poll(async()=>reversalEvidence(pid,await api("/events?payment="+pid+"&limit=50")),
+        evidence=>!!evidence,40)
+      await record(proof)
       note("provider payout and chargeback events verified")
     }else{
       phase="simulated payout"
@@ -225,4 +216,22 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
   }
   note(complete&&clean?"verified and closed":"incomplete")
   return {complete,clean}
+}
+
+
+// GoCardless can publish paid_out after charged_back. Neither event on its
+// own is sufficient. Hash only the two exact events for this synthetic debit.
+export function reversalEvidence(payment,audit){
+  id(payment,"PM")
+  valid(Array.isArray(audit.events) && !audit.meta?.cursors?.after)
+  const hash=value=>createHash("sha256").update(value).digest("hex")
+  const event=action=>{
+    const found=audit.events.filter(e=>e.resource_type==="payments" && e.action===action && e.links?.payment===payment)
+    valid(found.length<=1)
+    return found.length?hash(id(found[0].id,"EV")):null
+  }
+  const payout=event("paid_out"), reversal=event("charged_back")
+  if(!payout||!reversal)return null
+  valid(payout!==reversal)
+  return {payment:hash(payment),payout,reversal}
 }

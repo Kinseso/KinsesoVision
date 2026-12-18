@@ -17,7 +17,7 @@ for(const stop of ["none","confirm","retry","standard","unknown-event","automati
     const {rehearse}=await import("../scripts/bacs-rehearsal.mjs")
     const logs=[],issues=[],writes=[],actions=["collect_customer_details","collect_bank_account","confirm_payer_details"].map(type=>({type,status:"pending"}))
     const chargeback=["chargeback","wrong-debit","duplicate-event","missing-payout"].includes(stop)
-    let br,sub,m,p,proof
+    let br,sub,m,p,proof,eventReads=0
     const send=async(url,init)=>{
       const {pathname,origin}=new URL(url)
       if(origin!=="https://api-sandbox.gocardless.com"||init.redirect!=="error")issues.push("origin")
@@ -56,7 +56,7 @@ for(const stop of ["none","confirm","retry","standard","unknown-event","automati
             {resource_type:"payments",action:"paid_out",id:"EV111",links:{payment:p.id}},
             {resource_type:"payments",action:"charged_back",id:stop==="duplicate-event"?"EV111":"EV222",
               links:{payment:stop==="wrong-debit"?"PM222":p.id}}
-          ].slice(stop==="missing-payout"?1:0)})
+          ].slice(stop==="missing-payout"||++eventReads<3?1:0)})
           return ok({events:[{action:"failed",links:{payment:p.id},details:{cause:stop==="unknown-event"?"bank_account_closed":"refer_to_payer"}}]})
         case "/payments":return ok({payments:[p]})
         case "/payments/PM111":return ok({payments:p})
@@ -83,6 +83,7 @@ for(const stop of ["none","confirm","retry","standard","unknown-event","automati
       assert.equal(writes.filter(v=>v.endsWith("/retry")).length,["none","retry"].includes(stop)?1:0)
       assert.equal(p.status,chargeback?"charged_back":result.complete?"paid_out":"failed")
       if(stop==="chargeback"){
+        assert.equal(eventReads,3)
         const hash=s=>require("node:crypto").createHash("sha256").update(s).digest("hex")
         assert.deepEqual(proof,{payment:hash("PM111"),payout:hash("EV111"),reversal:hash("EV222")})
       }else assert.equal(proof,undefined)
@@ -121,4 +122,33 @@ test("The chargeback test checks its merchant, preview and unique claim before a
   assert.equal(runs,1)
   assert.equal(stored.complete&&stored.clean,true)
   assert.equal(stored.evidence.payment,"a".repeat(64))
+})
+
+test("Late reconciliation reads only the closed test and never issues another payment",async()=>{
+  const {reconcileReversal}=await import("../scripts/bacs-sandbox/chargeback.mjs")
+  const {fixture,ref:testRef}=require("./bacs-monitor-fixture.cjs")
+  const f=fixture(),saved=[]
+  f.subscription.status=f.mandate.status="cancelled"
+  f.payment.status="charged_back"
+  const db={$queryRaw:async()=>[{updated_at:new Date()}],$executeRaw:async(sql,...args)=>{
+    assert.match(sql.join("?"),/state @> .*"clean":true,"complete":false/)
+    saved.push(args[0]);return 1
+  }}
+  const events=["charged_back","paid_out"].map((action,i)=>({id:"EV10"+i,action,resource_type:"payments",links:{payment:f.payment.id}}))
+  const send=async(url,opt)=>{
+    const u=new URL(url)
+    assert.equal(u.origin,"https://api-sandbox.gocardless.com")
+    assert.equal(opt.method,"GET")
+    if(u.pathname==="/subscriptions")return Response.json({subscriptions:[f.subscription]})
+    if(u.pathname==="/events")return Response.json({events})
+    return Response.json(f.paths[u.pathname+u.search])
+  }
+  assert.equal(await reconcileReversal(env,db,testRef,send),true)
+  assert.doesNotMatch(saved[0],/PM111|EV10|MD111|SB111/)
+  events.pop()
+  assert.equal(await reconcileReversal(env,db,testRef,send),false)
+  f.mandate.status="active"
+  await assert.rejects(reconcileReversal(env,db,testRef,send))
+  await assert.rejects(reconcileReversal(env,db,ref,send))
+  assert.equal(saved.length,1)
 })
