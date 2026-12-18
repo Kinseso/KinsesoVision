@@ -46,6 +46,7 @@ for(const stop of ["none","confirm","retry","standard"]){
           p={id:"PM111",charge_date:"2026-12-23",amount:999,currency:"GBP",amount_refunded:0,status:"pending_submission",links:{subscription:sub.id,mandate:m.id}}
           return ok({subscriptions:sub})
         case "/subscriptions/SB111":return ok({subscriptions:sub})
+        case "/events":return ok({events:[{action:"failed",links:{payment:p.id},details:{cause:"insufficient_funds"}}]})
         case "/payments":return ok({payments:[p]})
         case "/payments/PM111":return ok({payments:p})
         case "/scenario_simulators/payment_failed/actions/run":p.status="failed";return ok({})

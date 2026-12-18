@@ -25,12 +25,21 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       // Only a status and well-known reason may leave this process.
       const e=await r.clone().json().catch(()=>null)
       const reason=e?.error?.errors?.[0]?.reason
-      const tag=typeof reason==="string" && /^[a-z_]{1,62}$/.test(reason) ? reason : "unclassified"
-      const detail=e?.error?.errors?.[0]
-      const field=["charge_date","retry_if_possible","metadata","reason","mandate","status"].includes(detail?.field) ? " "+detail.field : ""
-      const message=String(detail?.message||"").toLowerCase()
-      const hint=["charge date","earliest","later than","before","not allowed","inactive","insufficient","automatic retry","already","active mandate","no longer","disabled","cannot be retried","too early"].filter(key=>message.includes(key)).join(" ")
-      note(phase+" HTTP "+r.status+" "+tag+field+" "+hint)
+      const retry = reason==="retry_failed"
+      note(phase+" HTTP "+r.status+(retry?" retry_failed":""))
+      if(retry){
+        // Use fixed vocabulary only. Exclude identifiers, addresses, names and numbers.
+        const words=new Set(("a account active after again against already amount an and another are as at automated automatically " +
+          "bank bacs be because been before business by can cannot charge charged collection confirmed created creditor currency current " +
+          "customer date day days debit declined did different disabled does due earlier earliest enabled enough error event exceeded " +
+          "expired fail failed failure failures first for from funds future has have if in insufficient invalid is it its last later limit " +
+          "mandate many maximum may minimum month more must needs next no not of on once only or original organisation over passed past " +
+          "pay payment payments pending permitted please possible previous processing reason request resubmission resubmitted retried " +
+          "retries retriable retry retrying retryable same sandbox scheme scheduled should since status submission submitted subscription " +
+          "than that the this time times to today too under until use was when will with within working yet you your").split(" "))
+        const msg=e?.error?.errors?.[0]?.message
+        if(typeof msg==="string")note("retry rule: "+msg.toLowerCase().split(/[^a-z]+/).slice(0,50).map(w=>words.has(w)?w:"_").join(" "))
+      }
     }
     return r
   }
@@ -136,12 +145,25 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       note("failure detected with zero collected")
       phase="same payment retry"
       // The simulator advances the status but the first charge date may still be in the future.
+      await sleep(10000)
+      valid(await status()==="failed")
+      const latest=(await api("/payments/"+pid)).payments
+      valid(latest.id===pid&&latest.status==="failed"&&latest.links.subscription===subscribed)
+      if(latest.retry_if_possible===true){
+        note("provider automatic retries enabled, manual retry skipped")
+        throw Error("Already managed")
+      }
       const current=await getMandate()
       valid(current.status==="active")
       const dates=[p.charge_date,current.next_possible_charge_date]
       valid(dates.every(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))))
       const later=new Date(Math.max(...dates.map(d=>Date.parse(d))) + 7*86400000)
       const charge_date=later.toISOString().slice(0,10)
+      const audit=await api("/events?payment="+pid+"&limit=10")
+      const event=audit.events?.find(e=>e.action==="failed" && e.links?.payment===pid)
+      const allowed=["insufficient_funds","bank_account_closed","bank_account_disabled","bank_account_restricted","mandate_cancelled","mandate_not_found","refer_to_payer","payment_failed","invalid_bank_details","payment_not_collected","customer_advised","payment_blocked","bank_account_was_closed","mandate_is_inactive","bank_account_reference_invalid","payer_deceased","direct_debit_not_paid","unknown"]
+      const cause=event?.details?.cause
+      note("failure event "+(allowed.includes(cause)?cause:"other"))
       await action("/payments/"+pid+"/actions/retry",{charge_date})
       await poll(status,v=>v==="pending_submission")
       note("retry pending on original debit")
