@@ -22,14 +22,3 @@ export async function previewChecks(env, send = fetch) {
 if (import.meta.main) {
   for (const line of await previewChecks(process.env)) console.log(line)
 }
-
-if(import.meta.main && process.env.VERCEL==="1" && gatewayKeys(process.env).gocardless &&
-   process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Validate the hosted Bacs monitor on the protected preview"){
- const {PrismaClient}=await import("@prisma/client")
- const {hostedReport}=await import("../app/lib/bacs-monitor.ts")
- const db=new PrismaClient()
- try{
-  const r=await hostedReport(process.env,db)
-  console.log("Bacs review",r.status,r.merchant,r.mandate,r.first?.stage,r.renewal?.stage,r.delivery?.direct,r.delivery?.replay)
- }finally{await db.$disconnect()}
-}

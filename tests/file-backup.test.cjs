@@ -85,3 +85,52 @@ test("silent MJPEG previews respect container boundaries, dimensions and track c
  frame[9]=255
  assert.throws(()=>indexMjpeg(file()))
 })
+
+const folder=(name,entries)=>({kind:"directory",name,async *values(){yield* entries}})
+const named=(name,time=14)=>({kind:"file",getFile:async()=>new File([avi],name,{lastModified:time})})
+const nested={includeSubfolders:true}
+test("Watcher keeps separate versions for identical filenames and times across camera folders",async()=>{
+ const saved=new Map()
+ const left=[named("clip.avi")],right=[named("clip.avi")]
+ const root=folder("",[folder("DCIM",[folder("Left",left),folder("Right",right)])])
+ const one=await scan(root,new Map(),saved,nested)
+ assert.equal(one.settling,2)
+ const two=await scan(root,one.versions,saved,nested)
+ assert.equal(two.folders,3)
+ assert.deepEqual(two.paths,["DCIM/Left/clip.avi","DCIM/Right/clip.avi"])
+ assert.deepEqual(two.ready.map(f=>f.name),["clip.avi","clip.avi"])
+ for(const key of two.paths)saved.set(key,two.versions.get(key))
+ right[0]=named("clip.avi",15)
+ left.pop()
+ const changed=await scan(root,two.versions,saved,nested)
+ assert.equal(changed.settling,1)
+ assert.equal(changed.ready.length,0)
+ assert.equal(saved.size,1)
+ assert.deepEqual((await scan(root,changed.versions,saved,nested)).paths,["DCIM/Right/clip.avi"])
+})
+test("Watcher limits folder depth and excludes private system paths without reading their contents",async()=>{
+ let accessed=false
+ const deny=name=>({kind:"directory",name,async *values(){accessed=true;throw new Error()}})
+ const root=folder("",[deny(".trash"),deny("$RECYCLE.BIN"),deny("System Volume Information"),
+  folder("A",[folder("B",[folder("C",[folder("D",[named("open.avi"),deny("E")])])])])])
+ const first=await scan(root,new Map(),new Map())
+ assert.equal(first.skipped,4)
+ assert.equal(first.versions.size,0)
+ const deep=await scan(root,new Map(),new Map(),nested)
+ assert.equal(deep.skipped,4)
+ assert.equal(deep.folders,4)
+ assert.deepEqual([...deep.versions.keys()],["A/B/C/D/open.avi"])
+ assert.equal(accessed,false)
+})
+test("Watcher enforces a single selection limit, handles unreadable entries and respects stop",async()=>{
+ const big=folder("",[folder("A",Array(500).fill(named("A.avi"))),folder("B",Array(500).fill(named("B.avi")))])
+ await assert.rejects(scan(big,new Map(),new Map(),nested),/1,000/)
+ const broken={kind:"directory",name:"blocked",async *values(){throw new DOMException("blocked","NotAllowedError")}}
+ const gone={kind:"file",getFile:async()=>{throw new DOMException("gone","NotFoundError")}}
+ const safe=await scan(folder("",[broken,gone,named("ok.avi")]),new Map(),new Map(),nested)
+ assert.equal(safe.unreadable,2)
+ assert.equal(safe.settling,1)
+ const c=new AbortController()
+ const stop={kind:"file",getFile:async()=>{c.abort();return named("cancel.avi").getFile()}}
+ await assert.rejects(scan(folder("",[folder("Front",[stop])]),new Map(),new Map(),{...nested,signal:c.signal}),{name:"AbortError"})
+})

@@ -14,7 +14,7 @@ const messages={
 type Method=keyof typeof methods
 type Result={stage:keyof typeof messages;url?:string}
 export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
- const [method,choose]=useState<Method>("paypal")
+ const [method,choose]=useState<Method>(ready.gocardless&&!ready.paypal?"gocardless":"paypal")
  const [tier,plan]=useState<keyof typeof tiers>("essential")
  const [result,show]=useState<Result|null>(null)
  const [counts,report]=useState<Collections|null>(null)
@@ -35,10 +35,11 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
   }catch{warn("Connection lost. Check the provider before trying again.")}
   finally{wait(false)}
  }
- return <section id="sandbox" className="space-y-4 rounded-2xl border border-teal-600 bg-slate-900 p-5 text-white">
+ return <section id="sandbox" className="space-y-4 rounded-2xl border border-teal-600 bg-slate-900 p-3 sm:p-5 text-white">
   <p className="text-xs font-bold tracking-widest text-teal-200">ADMINISTRATOR · SANDBOX</p>
-  <h2 className="text-xl font-semibold">Test a subscription</h2>
+  <h2 className="text-xl font-semibold">Payment checks</h2>
   <Review configured={ready.paypal||ready.gocardless}/>
+  <h3 className="text-lg font-semibold">Test a subscription</h3>
   <p>Use a sandbox buyer and fictional bank details only. Tests are separate for each provider and plan. No real payment or change to account access.</p>
   <fieldset disabled={busy} className="flex flex-wrap gap-3">
    {(Object.keys(methods) as Method[]).map(k=><button key={k} type="button" aria-pressed={method===k} onClick={()=>{clear();choose(k)}}

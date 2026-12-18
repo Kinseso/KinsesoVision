@@ -2,6 +2,9 @@
 import {useCallback,useEffect,useRef,useState} from "react"
 import type {Check} from "../lib/gateway-review"
 
+import type {HostedReport} from "../lib/bacs-monitor"
+import HostedCheck from "./HostedCheck"
+
 const labels={essential:"Personal",professional:"Professional",premium:"Business"}
 const hints={
  missing:"Add sandbox keys",
@@ -11,7 +14,7 @@ const hints={
  review:"Check the provider’s records",
  checked:"History checked"
 }
-type Review={checked:string;checks:Check[]}
+type Review={checked:string;checks:Check[];hosted:HostedReport}
 function action(row:Check){
  const c=row.counts
  if(!c)return hints[row.stage]
@@ -37,7 +40,7 @@ export default function Review({configured}:{configured:boolean}){
   try{
    const r=await fetch("/api/v1/gateway-sandbox/review",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",cache:"no-store"})
    const result=await r.json()
-   if(!r.ok||result.checks?.length!==6)throw Error()
+   if(!r.ok||result.checks?.length!==6||!result.hosted)throw Error()
    report(result)
   }catch{warn("History unavailable. Wait a few minutes and refresh the checks.")}
   finally{active.current=false;wait(false)}
@@ -46,8 +49,16 @@ export default function Review({configured}:{configured:boolean}){
  if(!configured)return <p className="text-sm text-slate-300">Once credentials are configured, this page checks sandbox access and existing test payments automatically.</p>
  return <section aria-label="Sandbox overview" className="space-y-3 rounded-xl bg-slate-950 p-4">
   <h3 className="font-semibold text-teal-200">Test payment overview</h3>
-  <p className="text-sm">Checks your existing sandbox tests when you open this page. PayPal covers the past 30 days. GoCardless shows up to 100 payments. Verify renewal dates and settlement in each dashboard.</p>
-  <p role="status">{busy?"Checking both providers…":error|| (data?"Checked "+new Date(data.checked).toLocaleString("en-GB"):"")}</p>
+
+  <p role="status" className="text-sm text-slate-300">{busy?"Checking both providers…":error|| (data?"Checked "+new Date(data.checked).toLocaleString("en-GB"):"")}</p>
+  <div className="flex flex-wrap gap-3">
+   <button className="rounded-lg border p-3" type="button" disabled={busy} onClick={()=>void refresh()}>Refresh checks</button>
+   {data&&<button className="rounded-lg border p-3" type="button" onClick={()=>save(data)}>Save test report</button>}
+  </div>
+  {data&&<HostedCheck result={data.hosted}/>}
+  {data&&<details className="border-t border-slate-700 pt-3">
+   <summary className="cursor-pointer font-semibold text-teal-200">Your six sandbox plans</summary>
+   <p className="text-sm text-slate-300 my-3">These tests belong to your administrator account. PayPal covers 30 days. GoCardless covers up to 100 payments. The shared test is separate.</p>
   {data&&["paypal","gocardless"].map(method=><div key={method}>
    <h4 className="font-bold">{method==="paypal"?"PayPal":"GoCardless"}</h4>
    <ul className="divide-y divide-slate-700">{data.checks.filter(x=>x.method===method).map(row=><li className="py-3 text-sm" key={row.tier}>
@@ -55,9 +66,6 @@ export default function Review({configured}:{configured:boolean}){
     <p className="text-teal-100">{action(row)}</p>
     {row.counts&&<p>Collected {row.counts.collected} · Pending {row.counts.pending} · Failed {row.counts.failed} · Reversed {row.counts.reversed}</p>}
    </li>)}</ul></div>)}
-  <div className="flex flex-wrap gap-3">
-   <button className="rounded-lg border p-3" type="button" disabled={busy} onClick={()=>void refresh()}>Refresh checks</button>
-   {data&&<button className="rounded-lg border p-3" type="button" onClick={()=>save(data)}>Save test report</button>}
-  </div>
+  </details>}
  </section>
 }

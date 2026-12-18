@@ -39,3 +39,5 @@
 .library small{display:block}
 @media(max-width:850px){.library .filters{grid-template-columns:1fr 1fr}}
 @media(max-width:580px){.library .filters,.library .paths{grid-template-columns:minmax(0,1fr)}.chosen label{width:100%}}
+
+.card .paths select{display:block;width:100%;min-width:0}
