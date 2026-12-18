@@ -74,7 +74,8 @@ export async function readCollections(env:Env,method:Method,tier:Tier,ref:string
 }
 
 export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:Trial,origin:string,
-  save:(state:Trial)=>Promise<void>,send:typeof fetch=fetch):Promise<Result>{
+  save:(state:Trial)=>Promise<void>,send:typeof fetch=fetch,limit?:2):Promise<Result>{
+ requireMatch(limit===undefined||(method==="gocardless"&&limit===2))
  requireMatch(gatewayKeys(env)[method]&&Object.hasOwn(monthlyPence,tier)&&/^[a-f0-9]{32}$/.test(ref))
  requireMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
  const pence=monthlyPence[tier],amount=(pence/100).toFixed(2)
@@ -141,12 +142,12 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
   if(!trial.attempt)await update({attempt:Date.now()})
   requireMatch(Date.now()-trial.attempt!<5*3600_000)
   const {subscriptions:sub}=await call("/subscriptions","s",{subscriptions:{name:label,amount:pence,currency:"GBP",
-    interval_unit:"monthly",interval:1,metadata:{test_ref:ref},links:{mandate}}})
+    interval_unit:"monthly",interval:1,...(limit?{count:limit}:{}),metadata:{test_ref:ref},links:{mandate}}})
   await update({subscription:identifier(sub.id,"SB")})
  }
  const {subscriptions:sub}=await call("/subscriptions/"+identifier(trial.subscription,"SB"))
  requireMatch(sub.id===trial.subscription&&sub.links?.mandate===mandate&&sub.metadata?.test_ref===ref&&sub.amount===pence&&
-   sub.currency==="GBP"&&sub.interval_unit==="monthly"&&sub.interval===1)
+   sub.currency==="GBP"&&sub.interval_unit==="monthly"&&sub.interval===1&&(limit===undefined||sub.count===limit))
  return {stage:sub.status==="active"?"active":sub.status==="pending_customer_approval"?"pending":"stopped"}
 }
 

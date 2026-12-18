@@ -24,9 +24,8 @@ if (import.meta.main) {
 }
 
 if (import.meta.main && process.env.VERCEL === "1" && process.env.VERCEL_ENV === "preview" &&
-    process.env.VERCEL_GIT_COMMIT_REF === "trustcloud-development" && process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim() === "Open one hosted Bacs sandbox session 45de9a4d" &&
+    process.env.VERCEL_GIT_COMMIT_REF === "trustcloud-development" && process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim() === "Verify hosted mandate and start two capped Bacs test cycles 45de9a4d" &&
     Date.now() < Date.parse("2026-12-18T02:30:00Z")) {
   const {cycle} = await import("./bacs-cycle.mjs")
-  await cycle(process.env, "45de9a4dc8fb5b0d1c3ededcddfc553d", "hosted").catch(() => console.log("Bacs QA | run interrupted"))
+  await cycle(process.env, "45de9a4dc8fb5b0d1c3ededcddfc553d", "first").catch(() => console.log("Bacs QA | run interrupted"))
 }
-
