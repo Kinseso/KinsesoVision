@@ -7,6 +7,12 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Back up videos from cameras without Wi-Fi</h2>
+   <p>Open <a href="/trust/app/evidence#import" className="underline text-teal-200">Back up recordings</a>. Connect a card reader or USB drive, or choose a sample video from your phone. Import files up to 16 MB each. TrustCloud checks the saved bytes before confirming a copy.</p>
+   <p>On supported desktop browsers, choose a folder to back up existing and new videos automatically. Keep the folder connected and the tab open and awake. Only verified copies are protected if the camera is lost.</p>
+   <p>Label camera views, filter by date and select related clips. Step through supported Motion JPEG AVI footage frame by frame in a silent preview. Compare two views or combine up to eight clips in an incident with a 16 MB total limit.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Get camera alerts when the dashboard is closed</h2>
    <p>On a private device, open <a href="/trust/app/dashboard#monitor-heading" className="underline text-teal-200">Camera alerts</a> and expand Background alerts. You can include incoming calls from friends and test delivery updates. Enable notifications and send a test. On iPhone, add the site to your Home Screen and open it there.</p>
    <p>Keep the recording device awake. Delivery depends on your connection and browser. Keep a separate alarm for emergencies.</p>

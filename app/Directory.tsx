@@ -47,7 +47,7 @@ export const aliases:Record<string,string>={
  "/browser":"google news images videos search articles",
  "/trust/creators":"community feed social posts wall social networking",
  "/trust/creators?view=friends":"messages chat inbox community chat friend messages",
- "/trust/app/evidence":"cloud recordings footage vault",
+ "/trust/app/evidence":"cloud recordings footage vault automatic backup memory card microSD SD USB phone dash cam files import",
  "/trust/app/live":"camera dashcam driving gps video",
  "/trust/app/settings":"notifications alerts",
  "/payments":"pay subscription card invoice stripe",

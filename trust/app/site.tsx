@@ -70,7 +70,7 @@ const other = [
   [
     "privacy",
     "Privacy notice for the Kinseso pilot",
-    "Use synthetic scenes and aliases only. Kinseso sign-in identifies your private workspace. Joining Social Hub makes your creator name, bio, storefront, posts and replies visible to other members. Likes and follows inform recommendations. Shop clicks count towards aggregate statistics. Never post private information. Clips are accessible for seven days, extended to 30 days when saved or linked by a connection alert. Pending footage is cached on this browser until synced or cleared. Other pilot records persist until reviewed for deletion. Dating test profiles are shared with invited room members. Room access expires after 24 hours. Reports are stored separately. Messages sent to human support are saved for the team. The automated assistant uses local answers and does not forward your chat history. Request removal in Settings. Never record bystanders or upload sensitive documents.",
+    "Use synthetic scenes and aliases only. Kinseso sign-in identifies your private workspace. Joining Social Hub makes your creator name, bio, storefront, posts and replies visible to other members. Likes and follows inform recommendations. Shop clicks count towards aggregate statistics. Never post private information. Clips are accessible for seven days, extended to 30 days when saved or linked by a connection alert. Pending live clips are cached on this browser until synced or cleared. Folder backup reads videos in the selected folder while the page is open. Video files may contain audio and location data. Stop watching before changing cards. Keep a copy until the Vault confirms verification. Other pilot records persist until reviewed for deletion. Dating test profiles are shared with invited room members. Room access expires after 24 hours. Reports are stored separately. Messages sent to human support are saved for the team. The automated assistant uses local answers and does not forward your chat history. Request removal in Settings. Never record bystanders or upload sensitive documents.",
   ],
   [
     "terms",
@@ -85,7 +85,7 @@ const other = [
   [
     "pricing",
     "Free pilot limits",
-    "The standard recording pilot supports five paired devices, up to 96 MB of recordings per account within a shared 256 MB pilot limit with up to 4 MB per clip and seven days of standard clip access (30 days for saved clips). No payment is required.",
+    "The standard recording pilot supports five paired devices, up to 96 MB of recordings per account within a shared 256 MB pilot limit with up to 4 MB per live clip or 16 MB per imported file and seven days of standard clip access (30 days for saved clips). No payment is required.",
   ],
   [
     "contact",
@@ -245,6 +245,12 @@ function Info({ path }: { path: string }) {
       {path==="cookies"&&<p>To remove local preferences, use the site data controls in your browser. Clearing site data can remove unsynced footage. Confirm uploads in the <a href="/trust/app/evidence">vault</a> first.</p>}
       {path==="pricing"&&<p><a href="/trust/app/billing">Try simulated billing</a> · <a href="/pricing">Compare subscription plans</a></p>}
       {path==="ksee"&&<p><a href="/ai">Review motion flags</a> · <a href="/report">Browse reports</a></p>}
+      {["securestream","evidence-vault"].includes(path)&&<section className="panel">
+        <h2>Camera without Wi-Fi?</h2>
+        <p>Connect a memory card or USB drive to an online computer. In desktop Chrome or Edge, choose a folder to automatically save its videos while the tab stays open and awake. On a phone, pick the files to back up.</p>
+        <p>Use sample videos up to 16 MB each. Verification confirms the saved copy matches the selected file. A disconnected camera cannot send new footage or live alerts.</p>
+        <a className="btn" href="/trust/app/evidence#import">Back up recordings</a>
+      </section>}
       {path==="evidence-vault"&&<p><a href="/trust/app/evidence">Open the vault</a> · <a href="/blog/recording-check">Recording checklist</a></p>}
       {path==="securestream"&&<p><a href="/trust/app/live">Open recording</a> · <a href="/trust/app/devices">Manage cameras</a></p>}
       {path==="securestream"&&<><a className="link" href="/trust/demo">Watch the dashcam simulation and vault replay ↗</a><Cameras/></>}

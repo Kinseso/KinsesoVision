@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {Play, Bookmark, CheckCircle2} from "lucide-react"
 import {transitionLabel} from "../../trust/lib/case-timeline"
 import type {CheckedClip,CaseSummary} from "../../trust/lib/check-copy"
+import MjpegPlayer from "../../trust/app/MjpegPlayer"
 import {timestamp} from "../../trust/app/ReviewPlayer"
 
 const clock=(ms:number)=>new Date(ms).toISOString().slice(11,23)
@@ -13,6 +14,7 @@ export default function Timeline({clips,details,example,lock}:{clips:CheckedClip
  const [notice,say]=useState("")
  const section=useRef<HTMLElement>(null)
  const player=useRef<HTMLVideoElement>(null)
+ const [avi,preview]=useState<{job:number;seek?:number}>()
  const url=useRef("")
  const run=useRef(0)
  const current=clips[index]
@@ -26,15 +28,23 @@ export default function Timeline({clips,details,example,lock}:{clips:CheckedClip
  function show(i:number,seek?:number,advance=false){
    const video=player.current
    if(!video)return
-   if(!advance)video.scrollIntoView({block:"nearest"})
+   if(!advance)video.parentElement?.scrollIntoView({block:"nearest"})
    const job=++run.current
    const clip=clips[i]
    video.pause()
    if(url.current)URL.revokeObjectURL(url.current)
    choose(i)
+   say("")
+   if(clip.video.type==="video/x-msvideo"){
+     video.onended=null;video.onerror=null;video.onloadedmetadata=null;video.ondurationchange=null
+     video.removeAttribute("src");video.load()
+     url.current=""
+     preview({job,seek})
+     return
+   }
+   preview(undefined)
    url.current=URL.createObjectURL(clip.video)
    video.src=url.current
-   say("")
    function record(seconds:number){
      if(job===run.current && Number.isFinite(seconds) && seconds>0)
        measure(old=>old[i]===seconds?old:{...old,[i]:seconds})
@@ -53,7 +63,7 @@ export default function Timeline({clips,details,example,lock}:{clips:CheckedClip
      else say("Timeline finished.")
    }
    video.onerror=()=>{
-     if(job===run.current)say("This recording could not play. Try a browser that supports WebM.")
+     if(job===run.current)say("This recording could not play. Try a compatible player with the original file.")
    }
    if(seek===undefined)void video.play().catch(()=>{
      if(job===run.current && !video.error)say("Press Play in the video controls to continue.")
@@ -75,19 +85,21 @@ export default function Timeline({clips,details,example,lock}:{clips:CheckedClip
    {example && <p>Three clips from the staged break-in show the approach, the broken window and the camera cutting out.</p>}
    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.58fr)_minmax(0,1fr)]">
    <div className="min-w-0 space-y-3">
-   <video ref={player} className="aspect-video w-full rounded-xl bg-black" muted playsInline controls aria-label="Timeline recording"
+   {avi&&<MjpegPlayer key={avi.job} label="Timeline AVI recording" src={current.video} initialMS={avi.seek} autoPlay={avi.seek===undefined}
+     onEnded={()=>{if(avi.job===run.current){if(index+1<clips.length)show(index+1,undefined,true);else say("Timeline finished.")}}}/>}
+   <video ref={player} hidden={!!avi} className="aspect-video w-full rounded-xl bg-black" muted playsInline controls aria-label="Timeline recording"
      poster={example?"/trustcloud/cabin.webp":undefined}/>
-   <p className="text-sm text-teal-100" aria-live="polite">Clip {index+1} of {clips.length} · {current.main?"Main":"Supporting"} · {clock(current.capture)} UTC {notice}</p>
-   <p className="text-sm text-slate-300">Choose a marked time to pause on that frame. {clips.length>1 && "Play in order to estimate gaps or overlaps. Playback skips gaps. Camera clocks can differ."}</p>
+   <p className="text-sm text-teal-100" aria-live="polite">Clip {index+1} of {clips.length} · {current.main?"Main":"Supporting"} · {current.modified?"File modified · ":""}{clock(current.capture)} UTC {notice}</p>
+   <p className="text-sm text-slate-300">Choose a marked time to pause on that frame. {clips.length>1 && "Playback skips gaps. Camera clocks can differ. Only live captures have gap estimates."}</p>
    </div>
    <ol className="min-w-0 space-y-2 lg:max-h-[32rem] lg:overflow-y-auto lg:pr-1">
     {clips.map((c,i)=><li key={i} className={"border rounded-xl p-3 "+(index===i?"border-teal-300 bg-teal-950":"border-slate-600 bg-slate-950")}>
       <button type="button" aria-pressed={index===i} className="w-full min-h-11 text-left flex flex-wrap items-center justify-between gap-1"
         onClick={()=>show(i)}>
        <span className="font-semibold flex gap-2 items-center"><Play size={15} aria-hidden/>{i+1}. {c.main?"Main clip":"Supporting clip"}</span>
-       <span className="font-mono text-sm">{new Date(c.capture).toISOString().slice(0,10)} · {clock(c.capture)} UTC</span>
+       <span className="font-mono text-sm">{c.modified?"File modified · ":""}{new Date(c.capture).toISOString().slice(0,10)} · {clock(c.capture)} UTC</span>
       </button>
-      {i>0 && <p className="text-sm text-amber-200">{transitionLabel(clips[i-1].capture,c.capture,lengths[i-1])}</p>}
+      {i>0 && !c.modified && !clips[i-1].modified && <p className="text-sm text-amber-200">{transitionLabel(clips[i-1].capture,c.capture,lengths[i-1])}</p>}
       {c.moments.map(m=><button type="button" key={m.ms} onClick={()=>show(i,m.ms)}
         className="flex w-full flex-wrap items-center gap-2 text-sm text-left py-2 min-h-11 [overflow-wrap:anywhere]">
         <span className="text-teal-200 flex gap-1 items-center font-mono"><Bookmark size={14} aria-hidden/>{timestamp(m.ms)}</span>

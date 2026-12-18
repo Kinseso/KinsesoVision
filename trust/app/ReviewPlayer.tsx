@@ -1,5 +1,6 @@
 "use client";
 import {useRef,useState} from "react";
+import MjpegPlayer,{type Controls} from "./MjpegPlayer"
 import {BookmarkPlus} from "lucide-react";
 import styles from "./ReviewPlayer.module.css";
 
@@ -10,10 +11,10 @@ export function timestamp(ms:number) {
   return part(ms/60000)+":"+part((ms/1000)%60)+"."+String(ms%1000).padStart(3,"0");
 }
 
-export default function ReviewPlayer({src,moments,onChange,training=false,onError,onEnded,onLength,total=moments.length}:{
-  onLength?:(seconds:number)=>void; onEnded?:()=>void; total?:number; src:string; moments:Moment[]; onChange:(value:Moment[])=>void; training?:boolean; onError:()=>void;
+export default function ReviewPlayer({src,avi=false,moments,onChange,training=false,onError,onEnded,onLength,total=moments.length}:{
+  avi?:boolean; onLength?:(seconds:number)=>void; onEnded?:()=>void; total?:number; src:string; moments:Moment[]; onChange:(value:Moment[])=>void; training?:boolean; onError:()=>void;
 }) {
-  const video=useRef<HTMLVideoElement>(null);
+  const video=useRef<Controls>(null);
   const [ready,setReady]=useState(false);
   const [feedback,say]=useState("");
   function mark() {
@@ -39,13 +40,15 @@ export default function ReviewPlayer({src,moments,onChange,training=false,onErro
   }
   return <div className={styles.player}>
     {src && <>
-      <video key={src} ref={video} aria-label={training?"Practice recording":"Case recording"} src={src}
+      {avi?<MjpegPlayer key={src} src={src} ref={video} label="Case recording" autoPlay
+        onReady={duration=>{setReady(true);onLength?.(duration)}} onEnded={onEnded} onError={()=>setReady(false)}/>:
+      <video key={src} ref={el=>{video.current=el}} aria-label={training?"Practice recording":"Case recording"} src={src}
         controls playsInline muted autoPlay={!training} preload="metadata"
         onDurationChange={e=>{if(Number.isFinite(e.currentTarget.duration))onLength?.(e.currentTarget.duration)}}
         onEnded={e=>{onLength?.(e.currentTarget.currentTime);onEnded?.()}} onLoadedMetadata={()=>setReady(true)} onError={()=>{setReady(false);onError();}}
         poster={training?"/trustcloud/cabin.webp":undefined}>
         {training && <track label="English" srcLang="en" kind="captions" src="/trustcloud/cabin.vtt"/>}
-      </video>
+      </video>}
       <button type="button" disabled={!ready || total>=caseMomentLimit} onClick={mark}>
         <BookmarkPlus size={18} aria-hidden/>Mark this moment
       </button>

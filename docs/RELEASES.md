@@ -91,3 +91,11 @@ The production baseline is 023870b4e2497d9094194cbe3ed55258973a1f89 at dpl_4vWaL
 ### Billing
 
 Keep the checkout hold in place. A non-trial renewal requires the matching latest settled invoice. Subscribe the existing signed webhook to invoice.paid in addition to its previous events after rollout. Recheck payout restrictions, event delivery, failure recovery, commercial terms and refunds before enabling sales. PayPal and GoCardless tests stay on the protected development branch.
+
+## Beta 52 release checklist
+
+The preceding live version was 1.0.0-beta.51, revision 266f65423e2ae7adb744f280b33eab454401f3f3, deployment dpl_D2m5E5cf9msJ4diQFHPkT8es7mr5. The remote rollback tag `rollback/pre-beta52-266f654` resolves to that full revision. Payment settings, entitlements, schema and credentials are unchanged.
+
+- See [File backup](FILE-BACKUP.md) for card, USB, phone and folder backup limits. Check the release page and the SecureStream link. Verify a synthetic AVI upload, a folder import, case marks, export and offline playback using the isolated browser setup.
+- Older versions of the service only read single-part WebM. Preserve the database and all recording parts if rolling back. A rollback can suspend access to imports. Restore the compatible reader before relying on imported recordings again.
+- A real card, iPhone export and recorder firmware require separate hardware tests.

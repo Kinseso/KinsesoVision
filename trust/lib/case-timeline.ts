@@ -1,8 +1,9 @@
+import {isFormat,type Format} from "./video-files.ts"
 import {maxBundleBytes} from "./recovery.ts"
 
 export const caseClipLimit = 8
 export const caseMomentLimit = 10
-export type Stamp = {capture:number; bytes:number; sha256:string}
+export type Stamp = {view?:string;ext?:Format;timeSource?:string;source?:string;capture:number; bytes:number; sha256:string}
 export type Source = Stamp & {id:string}
 export type Marker = {ms:number; note:string; clip?:string}
 export type CaseSources = {clip?:string; recording?:Stamp; context?:Source[]; moments?:Marker[]}
@@ -21,7 +22,7 @@ export function includesClip(item:CaseSources,id:string) {
 export function validSources(rows:Source[]) {
   return rows.length>0 && rows.length<=caseClipLimit &&
     new Set(rows.map(c=>c.id)).size===rows.length &&
-    rows.every(c=>typeof c.id==="string" && c.id.length>0 && c.id.length<=80 &&
+    rows.every(c=>!!c && (c.ext===undefined||isFormat(c.ext)) && typeof c.id==="string" && c.id.length>0 && c.id.length<=80 &&
       Number.isSafeInteger(c.capture) && c.capture>0 && c.capture<=8640000000000000 &&
       Number.isSafeInteger(c.bytes) && c.bytes>0 && typeof c.sha256==="string" && /^[0-9a-f]{64}$/.test(c.sha256)) &&
     rows.reduce((n,c)=>n+c.bytes,0)<=maxBundleBytes

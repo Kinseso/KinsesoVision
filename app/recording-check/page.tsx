@@ -137,9 +137,9 @@ export default function Check(){
     <strong>{report.clips.length} {report.clips.length===1?"clip":"clips"} · {report.bytes.toLocaleString()} bytes</strong>
     {report.caseSHA256&&<><p>Case file checksum matches · SHA-256</p><code className="block break-all text-sm text-teal-200">{report.caseSHA256}</code></>}
     <p>Calculated ZIP SHA-256</p><code className="block break-all text-sm text-teal-200">{report.sha256}</code>
-    <details><summary className="cursor-pointer py-2">Capture times and clip checksums</summary>
+    <details><summary className="cursor-pointer py-2">{report.clips.some(clip=>clip.timeSource)?"Recording dates and clip checksums":"Capture times and clip checksums"}</summary>
      <ol>{report.clips.map((clip,i)=><li className="border-t border-slate-600 py-3" key={clip.file}>
-      {i+1}. {clip.main?"Main · ":""}<time dateTime={clip.captureUTC}>{clip.captureUTC}</time> · {clip.bytes.toLocaleString()} bytes
+      {i+1}. {clip.main?"Main · ":""}{clip.timeSource?"File modified · ":""}<time dateTime={clip.captureUTC}>{clip.captureUTC}</time> · {clip.bytes.toLocaleString()} bytes
       <code className="block break-all text-sm">{clip.sha256}</code></li>)}</ol>
     </details>
     {!locked && valid && !mismatch && <ProtectCopy dark busy={loading} save={encrypt}/>}

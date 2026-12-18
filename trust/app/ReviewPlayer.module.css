@@ -12,3 +12,10 @@
  .player li {grid-template-columns:minmax(0,1fr) auto;gap:5px;margin:15px 0}
  .player li input {grid-row:2;grid-column:1/-1}
 }
+.motion{background:#0b2532;color:#f3faff;border-radius:12px;padding:12px;max-width:100%;min-width:0}
+.motion img{background:#06131d;display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+.motion p{color:#d2ebe8!important;font-size:.94rem;margin:10px 0;line-height:1.45;font-variant-numeric:tabular-nums}
+.motion input[type=range]{display:block;accent-color:#69dfcd;min-width:0;width:100%;margin:0;padding:0;cursor:pointer}
+.motion>div{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.motion div button{background:#a1f4e7;color:#092c3a;min-height:42px;border-radius:9px;font-size:.9rem;padding:8px 12px;white-space:normal;font-weight:bold}
+.motion div button:disabled{opacity:.56}
