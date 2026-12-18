@@ -71,7 +71,7 @@ export default function HostedCheck({result}:{result:HostedReport}){
     delivery.receiverSeen?"The receiver has a signed sandbox delivery. None matches these debits yet.":
     "Waiting for a signed delivery from GoCardless. Replays are counted separately."}</p>
    {delivery&&!delivery.receiverSeen&&<Setup/>}
-   <p className="mt-3 text-slate-300">Live merchant approval is unverified. <a className="text-teal-200 underline" target="_blank" rel="noreferrer" href="https://manage.gocardless.com/">Check live account <ArrowUpRight className="inline" size={15} aria-hidden/></a></p>
+   <p className="mt-3 text-slate-300">This report checks the sandbox only. <a className="text-teal-200 underline" target="_blank" rel="noreferrer" href="https://manage.gocardless.com/">Check live account <ArrowUpRight className="inline" size={15} aria-hidden/></a></p>
   </div>
  </section>
 }

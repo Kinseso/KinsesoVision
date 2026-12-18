@@ -14,7 +14,8 @@ export async function POST(req:Request){
  const user=(await getServerSession(authOptions))?.user as {id?:string;staffVerified?:boolean;adminVerified?:boolean}|undefined
  if(!user?.id||!user.staffVerified||!user.adminVerified)return reply({error:"Administrator verification required."},403)
  const owner=reference(user.id)
- if(!owner||!await allowAttempt("readiness",owner,req.headers))return reply({error:"Please wait before checking again."},429)
+ // Read-only loads on return or exit must not consume the quota for starting a test.
+ if(!owner||!await allowAttempt("sandboxReview",owner,req.headers))return reply({error:"Please wait before checking again."},429)
  try{
   const slots=reviewSlots(owner)
   const [table]=await prisma.$queryRaw<{ready:boolean}[]>`SELECT to_regclass('public."GatewayRehearsal"') IS NOT NULL AS ready`

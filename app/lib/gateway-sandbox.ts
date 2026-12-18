@@ -1,3 +1,4 @@
+import {sandboxLanding} from "./sandbox-return.ts"
 import {summarise} from "./test-collections.ts"
 import {monthlyPence} from "./subscription-summary.ts"
 
@@ -80,7 +81,8 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
  requireMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
  const pence=monthlyPence[tier],amount=(pence/100).toFixed(2)
  const label="Kinseso test "+tier+" GBP "+amount
- const landing=origin+"/payments#sandbox"
+ const landing=sandboxLanding(origin,method,tier,"return")
+ const exit=sandboxLanding(origin,method,tier,"exit")
  const update=async(patch:Trial)=>{Object.assign(trial,patch);await save({...trial})}
  const call=await sandboxClient(env,method,ref,send)
  if(method==="paypal"){
@@ -102,7 +104,7 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
     price?.currency_code==="GBP"&&Number(price.value)===Number(amount))
   if(!trial.subscription){
    const item=await call("/v1/billing/subscriptions","s",{plan_id:trial.plan,custom_id:ref,
-     application_context:{shipping_preference:"NO_SHIPPING",user_action:"SUBSCRIBE_NOW",return_url:landing,cancel_url:landing}})
+     application_context:{shipping_preference:"NO_SHIPPING",user_action:"SUBSCRIBE_NOW",return_url:landing,cancel_url:exit}})
    await update({subscription:identifier(item.id,"I-")})
    const link=item.links?.find((v:{rel:string})=>v.rel==="approve")
    if(link)await update({approval:approval(method,link.href)})
@@ -123,7 +125,7 @@ export async function runTrial(env:Env,method:Method,tier:Tier,ref:string,trial:
  if(br.status==="pending"){
   if(!trial.approval){
    const {billing_request_flows:flow}=await call("/billing_request_flows","f",{billing_request_flows:{
-    redirect_uri:landing,exit_uri:landing,links:{billing_request:trial.request}}})
+    redirect_uri:landing,exit_uri:exit,links:{billing_request:trial.request}}})
    requireMatch(flow.links?.billing_request===trial.request)
    await update({approval:approval(method,flow.authorisation_url)})
   }

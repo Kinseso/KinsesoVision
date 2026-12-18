@@ -1,6 +1,7 @@
 "use client"
 import {useState} from "react"
 import Review from "./Review"
+import type {SandboxReturn} from "../lib/sandbox-return"
 import type {Collections} from "../lib/test-collections"
 import {monthlyPence} from "../lib/subscription-summary"
 const methods={paypal:"PayPal",gocardless:"GoCardless"}
@@ -13,9 +14,9 @@ const messages={
 }
 type Method=keyof typeof methods
 type Result={stage:keyof typeof messages;url?:string}
-export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
- const [method,choose]=useState<Method>(ready.gocardless&&!ready.paypal?"gocardless":"paypal")
- const [tier,plan]=useState<keyof typeof tiers>("essential")
+export default function Sandbox({ready,selection}:{ready:Record<Method,boolean>;selection:SandboxReturn|null}){
+ const [method,choose]=useState<Method>(selection?.method??(ready.gocardless&&!ready.paypal?"gocardless":"paypal"))
+ const [tier,plan]=useState<keyof typeof tiers>(selection?.tier??"essential")
  const [result,show]=useState<Result|null>(null)
  const [counts,report]=useState<Collections|null>(null)
  const [busy,wait]=useState(false)
@@ -38,7 +39,11 @@ export default function Sandbox({ready}:{ready:Record<Method,boolean>}){
  return <section id="sandbox" className="space-y-4 rounded-2xl border border-teal-600 bg-slate-900 p-3 sm:p-5 text-white">
   <p className="text-xs font-bold tracking-widest text-teal-200">ADMINISTRATOR · SANDBOX</p>
   <h2 className="text-xl font-semibold">Payment checks</h2>
-  <Review configured={ready.paypal||ready.gocardless}/>
+  {selection&&method===selection.method&&tier===selection.tier&&!result&&<div className="rounded-lg border border-teal-500 bg-slate-950 p-4 text-sm">
+   <p className="font-semibold">{methods[method]} · {tiers[tier]} · {selection.step==="exit"?"Checkout closed":"Back from checkout"}</p>
+   <p className="mt-2">Returning here does not confirm payment or change your plan. Review the provider status below before continuing the test.</p>
+  </div>}
+  <Review configured={ready.paypal||ready.gocardless} locked={busy} onRefresh={()=>report(null)}/>
   <h3 className="text-lg font-semibold">Test a subscription</h3>
   <p>Use a sandbox buyer and fictional bank details only. Tests are separate for each provider and plan. No real payment or change to account access.</p>
   <fieldset disabled={busy} className="flex flex-wrap gap-3">

@@ -1,3 +1,4 @@
+import {previewOrigin} from "@/app/lib/sandbox-return"
 import {randomBytes} from "node:crypto"
 import {getServerSession} from "next-auth"
 import {z} from "zod"
@@ -23,8 +24,8 @@ export async function POST(req:Request){
  const fields=input.safeParse(await req.json().catch(()=>null))
  if(!owner||!fields.success)return reply({error:"Choose a provider and test plan."},400)
  const {method,tier}=fields.data
- const host=process.env.VERCEL_URL
- if(!gatewayKeys(process.env)[method]||!host||!/^[-a-z0-9]+\.vercel\.app$/.test(host))return reply({error:"Sandbox credentials or preview address unavailable."},503)
+ const origin=previewOrigin(process.env,new URL(req.url).origin)
+ if(!gatewayKeys(process.env)[method]||!origin)return reply({error:"Sandbox credentials or preview address unavailable."},503)
  if(!await allowAttempt("readiness",owner,req.headers))return reply({error:"Please wait before checking again."},429)
  const slot=owner+"-"+method+"-"+tier
  const lease=randomBytes(16).toString("hex")
@@ -50,7 +51,7 @@ export async function POST(req:Request){
   if(!row)return reply({error:"A check is in progress. Wait for it to finish."},409)
   try{
    if(row.stale&&!row.state.subscription&&!(method==="gocardless"&&row.state.approval))return reply({error:"This incomplete test has expired. Reconcile the provider record before restarting."},409)
-   const result=await runTrial(process.env,method,tier,row.ref,row.state,"https://"+host,async state=>{
+   const result=await runTrial(process.env,method,tier,row.ref,row.state,origin,async state=>{
      const n=await prisma.$executeRaw`UPDATE "GatewayRehearsal" SET state=${JSON.stringify(state)}::jsonb WHERE slot=${slot} AND lease=${lease}`
      if(n!==1)throw Error("Test already in progress")
    })

@@ -57,4 +57,20 @@ On the protected development preview, sign in as a verified administrator and op
 
 This report covers the hosted checkout of 18 December 2026. It checks the designated K&B GROUPS LTD sandbox merchant, fulfilled billing request, Bacs mandate, capped monthly plan and payment history together. 23 December 2026 is the first scheduled debit date. GoCardless simulated payout before that date. The second date is 25 January 2027. A second provider payment must have a distinct ID, match the exact £9.99, currency, mandate, subscription and expected date, and have no refund before a payout can be shown. Provider outages, mismatches and unavailable receipts never count as a pass.
 
-The receiver matches signed receipts to the exact payment hashes. An unrelated dashboard test may verify connectivity without matching either debit. Replayed events are counted separately. See [sandbox receiver setup](../scripts/bacs-sandbox/README.md) for the signing secret, branch isolation and renewal checks. The hosted confirmation reached Vercel sign-in and the Payments page was checked separately. The live merchant still requires its own review.
+The receiver matches signed receipts to the exact payment hashes. An unrelated dashboard test may verify connectivity without matching either debit. Replayed events are counted separately. See [sandbox receiver setup](../scripts/bacs-sandbox/README.md) for the signing secret, branch isolation and renewal checks. On 18 December 2026 the merchant dashboard showed full verification. The sandbox dashboard showed HTTP 200 for a direct test webhook. The receiver matched one signed paid_out event to the first test payment. This delivery does not establish a bank settlement or renewal. The automatic check of the second scheduled payment is due at noon UK time on 25 January 2027.
+
+## Checkout return and reversal checks
+
+New GoCardless and PayPal approval links return to the configured preview host. The plan, provider and exit or return message restore the selection for verified administrators. The provider API determines payment status. Opening a return URL alone cannot start a plan or grant access. Read-only reports have their own limit of six checks per administrator and 30 per network in 15 minutes.
+
+The hosted GoCardless confirmation reached the protected preview sign-in. The signed-in round trip was tested locally with a simulated provider. A full signed-in return through the actual hosted sandbox still needs confirmation. Keep live checkout disabled pending that check, the renewal and the live access policy for reversals.
+
+After a local build, run these checks with Python Playwright, Chromium at `/usr/bin/chromium` and a disposable local PostgreSQL server on 127.0.0.1 port 55437. The local role `qa` must be able to create databases. Each run uses a new database in this disposable cluster and the local app on port 3456.
+
+```sh
+for outcome in chargeback refund partial; do
+  TRUSTCLOUD_DISPOSABLE_POSTGRES=yes QA_BACS_OUTCOME="$outcome" python tests/local-bacs-return.py || exit 1
+done
+```
+
+Each case exercises a signed-in return and exit, a false payment claim, restricted access, an explicit plan start, then the payment report before and after a simulated reversal. The sandbox must leave the free test account and an independent paid account unchanged. These checks do not issue refunds or test live customer access changes.

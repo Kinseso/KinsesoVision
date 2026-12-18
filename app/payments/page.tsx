@@ -1,16 +1,18 @@
 import {getServerSession} from "next-auth"
 import {authOptions} from "@/app/lib/auth"
+import {sandboxSelection} from "../lib/sandbox-return"
 import Sandbox from "./Sandbox"
 import {rehearsal,gatewayKeys} from "../lib/gateway-sandbox"
 import {billing} from "./receipts"
 export const dynamic="force-dynamic"
-export default async function Payments(){
+export default async function Payments({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+ const selection=rehearsal(process.env)?sandboxSelection(await searchParams):null
  const user=(await getServerSession(authOptions))?.user as {staffVerified?:boolean;adminVerified?:boolean}|undefined
  const signed=!!user
  const {checkout,portal}=billing(process.env)
  return <main className="mx-auto max-w-3xl p-6 space-y-6">
   <h1 className="text-3xl font-bold">Payments and billing</h1>
-  {rehearsal(process.env)&&user?.adminVerified&&user.staffVerified&&<Sandbox ready={gatewayKeys(process.env)}/>}
+  {rehearsal(process.env)&&user?.adminVerified&&user.staffVerified&&<Sandbox key={JSON.stringify(selection)} ready={gatewayKeys(process.env)} selection={selection}/>}
   <section className="rounded-2xl bg-slate-900 text-white p-6 space-y-4">
    <h2 className="text-xl font-semibold">Stripe checkout</h2>
    {!checkout?<div><p>Card payments are currently unavailable. No trial starts when you compare plans.</p>

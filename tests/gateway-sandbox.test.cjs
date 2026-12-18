@@ -27,6 +27,9 @@ for(const [tier,pence] of Object.entries({essential:499,professional:999,premium
    if(u.pathname==="/v1/billing/plans")return response(plan={...body,id:"P-1234"})
    if(u.pathname==="/v1/billing/plans/P-1234")return response(plan)
    if(u.pathname==="/v1/billing/subscriptions"){
+    const landing=origin+"/payments?sandboxProvider=paypal&sandboxPlan="+tier+"&sandboxStep="
+    assert.equal(body.application_context.return_url,landing+"return#sandbox")
+    assert.equal(body.application_context.cancel_url,landing+"exit#sandbox")
     created++
     return response(sub={...body,id:"I-1234",status:"APPROVAL_PENDING",links:[{rel:"approve",href:"https://www.sandbox.paypal.com/approve"}]})
    }
@@ -60,7 +63,12 @@ for(const [tier,pence] of Object.entries({essential:499,professional:999,premium
    switch(u.pathname){
     case "/billing_requests":return response({billing_requests:br={...body.billing_requests,id:"BRQ123",status:"pending"}})
     case "/billing_requests/BRQ123":return response({billing_requests:br})
-    case "/billing_request_flows":return response({billing_request_flows:{...body.billing_request_flows,authorisation_url:"https://pay-sandbox.gocardless.com/test"}})
+    case "/billing_request_flows":{
+     const landing=origin+"/payments?sandboxProvider=gocardless&sandboxPlan="+tier+"&sandboxStep="
+     assert.equal(body.billing_request_flows.redirect_uri,landing+"return#sandbox")
+     assert.equal(body.billing_request_flows.exit_uri,landing+"exit#sandbox")
+     return response({billing_request_flows:{...body.billing_request_flows,authorisation_url:"https://pay-sandbox.gocardless.com/test"}})
+    }
     case "/billing_requests/BRQ123/actions/fulfil":br.status="fulfilled";br.links={mandate_request_mandate:"MD123"};return response({billing_requests:br})
     case "/mandates/MD123":return response({mandates:{scheme:"bacs",id:"MD123",status:mandate}})
     case "/subscriptions":created++;return response({subscriptions:sub={...body.subscriptions,id:"SB123",status:"active"}})

@@ -31,7 +31,7 @@ function save(result:Review){
  a.download="kinseso-sandbox-"+result.checked.slice(0,10)+".json";a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-export default function Review({configured}:{configured:boolean}){
+export default function Review({configured,locked,onRefresh}:{configured:boolean;locked:boolean;onRefresh:()=>void}){
  const [data,report]=useState<Review>(),[error,warn]=useState(""),[busy,wait]=useState(false)
  const active=useRef(false)
  const refresh=useCallback(async()=>{
@@ -39,6 +39,10 @@ export default function Review({configured}:{configured:boolean}){
   active.current=true;wait(true);warn("");report(undefined)
   try{
    const r=await fetch("/api/v1/gateway-sandbox/review",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",cache:"no-store"})
+   if(r.status===429){
+    warn("Too many checks. Wait 15 minutes before refreshing the sandbox report.")
+    return
+   }
    const result=await r.json()
    if(!r.ok||result.checks?.length!==6||!result.hosted)throw Error()
    report(result)
@@ -52,7 +56,7 @@ export default function Review({configured}:{configured:boolean}){
 
   <p role="status" className="text-sm text-slate-300">{busy?"Checking both providers…":error|| (data?"Checked "+new Date(data.checked).toLocaleString("en-GB"):"")}</p>
   <div className="flex flex-wrap gap-3">
-   <button className="rounded-lg border p-3" type="button" disabled={busy} onClick={()=>void refresh()}>Refresh checks</button>
+   <button className="rounded-lg border p-3" type="button" disabled={busy||locked} onClick={()=>{onRefresh();void refresh()}}>Refresh checks</button>
    {data&&<button className="rounded-lg border p-3" type="button" onClick={()=>save(data)}>Save test report</button>}
   </div>
   {data&&<HostedCheck result={data.hosted}/>}

@@ -63,7 +63,11 @@ Do not substitute a manual payment or retry for a renewal.
 
 ## Release gate
 
-Live approval must come from the K&B GROUPS LTD merchant dashboard. Confirm
-payout eligibility, customer return behaviour, direct webhook delivery,
-renewal, reversals and entitlement reconciliation before enabling checkout.
+On 18 December 2026 the K&B GROUPS LTD dashboard showed full verification.
+The direct sandbox test delivery returned HTTP 200 and produced one matching
+signed event in addition to the earlier replay checks. No resend is needed.
+The local browser tests use a simulated provider for the signed-in return and
+reversals. Confirm the hosted signed-in return, second provider payment,
+live payout eligibility, production webhook handling and customer access
+after reversals before enabling checkout.
 The sandbox receipt ledger has no live billing or entitlement permissions.
