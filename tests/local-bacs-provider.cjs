@@ -8,6 +8,7 @@ assert.equal(env.VERCEL_ENV,"preview")
 assert.equal(env.VERCEL_URL,"fixture.vercel.app")
 const dir=env.QA_BACS_DIR
 const original=globalThis.fetch
+const {paths}=require("./bacs-monitor-fixture.cjs").fixture()
 const read=name=>fs.readFileSync(dir+"/"+name,"utf8")
 let request,plan
 globalThis.fetch=async(input,init)=>{
@@ -17,6 +18,7 @@ globalThis.fetch=async(input,init)=>{
  assert.equal(init.redirect,"error")
  const body=init.body&&JSON.parse(init.body)
  const reply=data=>Response.json(data)
+ if(init.method==="GET"&&Object.hasOwn(paths,url.pathname+url.search))return reply(paths[url.pathname+url.search])
  if(init.method==="POST")fs.appendFileSync(dir+"/writes",url.pathname+"\n")
  switch(url.pathname){
   case "/creditors":return reply({creditors:[]})

@@ -74,3 +74,11 @@ done
 ```
 
 Each case exercises a signed-in return and exit, a false payment claim, restricted access, an explicit plan start, then the payment report before and after a simulated reversal. The sandbox must leave the free test account and an independent paid account unchanged. These checks do not issue refunds or test live customer access changes.
+
+## Automatic delivery and the separate chargeback test
+
+The protected **Payments → Payment checks** report separates payment status from webhook delivery. The receiver verifies the signature and deduplicates receipts. For each debit the report compares the payment, event type, action and exact event identifier against GoCardless. The server compares SHA-256 hashes and exports only statuses and counts. A successful signed dashboard test can show **Payment ID only** when its event ID differs from the original payout. Replay events cannot confirm automatic delivery. No new test payment is required to refresh this report.
+
+The **Separate chargeback test** uses a different fictional payer, mandate and capped subscription from the two-month test. On 18 December 2026 GoCardless simulated a £9.99 payment followed by a chargeback. The app counted one reversal and zero collected payments. The subscription and mandate were cancelled and read back. GoCardless sent the signed chargeback before the payout. The two event identifiers matched after a read-only provider check on the closed test. Later receipt of the payout cannot reinstate the payment. These events are excluded from both monthly debit counts.
+
+The local browser test above also seeds a disposable receipt ledger through the signed webhook handler and checks replay exclusion, duplicate delivery, chargeback isolation and the redacted download. The local PostgreSQL role needs permission to create a NOLOGIN test role and configure its disposable database. Do not use a shared database for these fixtures. This remains a payment reporting test. No customer subscription or recording access is changed.

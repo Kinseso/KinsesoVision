@@ -12,6 +12,8 @@ function fixture(){
  const renewal={...structuredClone(payment),id:"PM222",charge_date:run.dates[1]}
  const history={payments:[payment],meta:{cursors:{after:null}}}
  const paths={
+  "/events?payment=PM111&limit=50":{events:[{id:"EV103",resource_type:"payments",action:"paid_out",links:{payment:"PM111"}}]},
+  "/events?payment=PM222&limit=50":{events:[{id:"EV203",resource_type:"payments",action:"paid_out",links:{payment:"PM222"}}]},
   "/creditors?limit=1":{creditors:[merchant]},
   "/billing_requests/BRQ111":{billing_requests:checkout},
   "/mandates/MD111":{mandates:mandate},

@@ -22,15 +22,3 @@ export async function previewChecks(env, send = fetch) {
 if (import.meta.main) {
   for (const line of await previewChecks(process.env)) console.log(line)
 }
-
-if(import.meta.main && process.env.VERCEL==="1" && gatewayKeys(process.env).gocardless &&
-  process.env.VERCEL_GIT_COMMIT_MESSAGE?.trim()==="Match delayed Bacs events on the closed chargeback test d0adefb4"){
-  const {PrismaClient}=await import("@prisma/client")
-  const {reconcileReversal}=await import("./bacs-sandbox/chargeback.mjs")
-  const db=new PrismaClient()
-  try{
-    const matched=await reconcileReversal(process.env,db,"d0adefb46156aef558e59dfdad3832fc")
-    console.log("Bacs QA | delayed evidence",matched?"verified":"no change")
-  }catch{console.log("Bacs QA | delayed check unavailable")}
-  finally{await db.$disconnect()}
-}

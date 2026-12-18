@@ -32,6 +32,8 @@ const id=process.env.QA_ID
 })().finally(()=>db.$disconnect())
 """, QA_ID=uid, QA_PASS=password)
 
+setup("node","tests/local-bacs-ledger.cjs")
+
 def login(ctx, admin):
     req=ctx.request
     csrf=req.get(origin+"/api/auth/csrf").json()["csrfToken"]
@@ -92,6 +94,16 @@ def check(browser, directory):
     main.set_default_timeout(12000)
     main.goto(origin+"/payments",wait_until="networkidle")
     panel=main.locator("#sandbox")
+    hosted=panel.get_by_role("region",name="Hosted Direct Debit test")
+    hosted.get_by_text("Payment ID only",exact=True).wait_for()
+    hosted.get_by_text("No debit issued yet",exact=True).wait_for()
+    hosted.get_by_text("Both events verified",exact=True).wait_for()
+    assert main.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if os.getenv("QA_BACS_SCREENSHOTS"):
+        for width in (390,1280):
+            main.set_viewport_size({"width":width,"height":920})
+            hosted.screenshot(path=os.path.join(os.environ["QA_BACS_SCREENSHOTS"],f"report-{width}.png"))
+        main.set_viewport_size({"width":390,"height":844})
     panel.get_by_label("Monthly test price").select_option("professional")
     button="Start or check GoCardless test"
     panel.get_by_role("button",name=button).click()
@@ -134,6 +146,11 @@ def check(browser, directory):
     with tab.expect_download() as event:
         dest.get_by_role("button",name="Save test report").click()
     report=json.loads(event.value.path().read_text())
+    evidence=report["hosted"]["delivery"]
+    assert evidence==dict(direct=1,replay=1,receiverSeen=True,first="payment_only",renewal="not_issued",
+                          chargeback=dict(closed=True,reversed=1,collected=0,payout=True,reversal=True))
+    assert not any(token in str(report) for token in ["PM111","PM333","EV103","EVmanual","EV333","EV334",hashlib.sha256(b"PM333").hexdigest()])
+    print("Signed events reconciled by debit, duplicate ignored, replay excluded and report redacted")
     row=next(v for v in report["checks"] if v["method"]=="gocardless" and v["tier"]=="professional")
     assert row["counts"]==dict(collected=0,pending=0,reversed=1,failed=0,partial=False)
     assert not any(token in str(report) for token in ["BRQ001","SB001","PM001","MD001",uid,"sandbox_fixture_only"])

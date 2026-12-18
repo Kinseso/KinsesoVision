@@ -71,3 +71,21 @@ reversals. Confirm the hosted signed-in return, second provider payment,
 live payout eligibility, production webhook handling and customer access
 after reversals before enabling checkout.
 The sandbox receipt ledger has no live billing or entitlement permissions.
+
+## Delayed chargebacks
+
+The closed reversal exercise uses a separate reference and synthetic payment.
+Only sandbox data is used. There is no invocation in the regular build or UI.
+The chargeback helper claims a new test once on the isolated branch. It uses
+the GoCardless payment_charged_back simulator on its own pending debit,
+checks for one reversal with zero collected, then closes the plan and mandate.
+The final ledger holds event and payment hashes and completion flags only.
+
+Webhooks and event history can arrive out of order. An interrupted evidence
+check with confirmed cleanup can use reconcileReversal on its original
+reference. It reads a narrow window of cancelled subscriptions and checks
+the exact reference, cadence, price, mandate, debit, payout and chargeback.
+It makes only GET requests to the provider and can update only the same
+incomplete chargeback evidence row. Never start another debit to obtain
+a delayed receipt. Closed evidence must match both signed receipts before
+the report shows both events as verified.

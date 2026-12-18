@@ -203,3 +203,15 @@ export async function readClosedReversal(env:Env,ref:string,ended:Date,send=fetc
  const payment=identifier(p.id,"PM")
  return {payment,audit:await call("/events?payment="+payment+"&limit=50")}
 }
+
+// A dashboard test can name a real sandbox debit. Only an event listed by
+// GoCardless for that same payment can corroborate an automatic payout.
+export async function readPayoutEvent(env:Env,ref:string,payment:string,send=fetch){
+ const call=await sandboxClient(env,"gocardless",ref,send)
+ const audit=await call("/events?payment="+identifier(payment,"PM")+"&limit=50")
+ requireMatch(Array.isArray(audit.events) && !audit.meta?.cursors?.after)
+ const rows=audit.events.filter((e:{resource_type:string;action:string;links?:{payment:string}})=>
+   e.resource_type==="payments" && e.action==="paid_out" && e.links?.payment===payment)
+ requireMatch(rows.length===1)
+ return identifier(rows[0].id,"EV")
+}

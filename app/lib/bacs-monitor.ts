@@ -1,16 +1,19 @@
 import {createHash} from "node:crypto"
 import type {PrismaClient} from "@prisma/client"
-import {gatewayKeys,readBacsRun} from "./gateway-sandbox.ts"
+import {gatewayKeys,readBacsRun,readPayoutEvent} from "./gateway-sandbox.ts"
 import {monthlyPence} from "./subscription-summary.ts"
 import {summarise} from "./test-collections.ts"
 
-// Only the isolated two-payment test is shared among verified administrators.
+// Only two designated synthetic runs are shared among verified administrators.
 // No client input can select a different subscription or Neon branch.
 const ref="45de9a4dc8fb5b0d1c3ededcddfc553d"
+const chargebackRef="d0adefb46156aef558e59dfdad3832fc"
 const dates=["2026-12-23","2027-01-25"] as const
 const pence=monthlyPence.professional
 type Run={request:string;mandate:string;subscription:string;first:string;second:string|null;dates:string[]}
-type Delivery={direct:number;replay:number;receiverSeen:boolean}
+type PayoutProof="not_issued"|"waiting"|"payment_only"|"unverified"|"matched"
+type Delivery=Counts & {first:PayoutProof;renewal:PayoutProof;
+ chargeback:{closed:true;reversed:1;collected:0;payout:boolean;reversal:boolean}|null}
 type Stage="scheduled"|"pending"|"confirmed"|"paid_out"|"failed"|"reversed"|"cancelled"|"review"
 type Cycle={date:string;stage:Stage}
 type Merchant="successful"|"in_review"|"action_required"|"unknown"
@@ -45,15 +48,54 @@ async function readRun(db:PrismaClient){
  return row
 }
 
-async function receipts(db:PrismaClient,payments:string[]):Promise<Delivery>{
- const hashes=payments.map(id=>createHash("sha256").update(id).digest("hex"))
- const [counts]=await db.$queryRaw<Delivery[]>`SELECT
-   count(*) FILTER (WHERE source='sandbox')::int AS direct,
-   count(*) FILTER (WHERE source='replay')::int AS replay,
-   EXISTS(SELECT 1 FROM kinseso_bacs_qa.receipts WHERE source='sandbox') AS "receiverSeen"
-   FROM kinseso_bacs_qa.receipts WHERE kind='payments' AND resource_hash=ANY(${hashes}::text[])`
- match(counts && Number.isInteger(counts.direct) && Number.isInteger(counts.replay) && typeof counts.receiverSeen==="boolean")
- return {direct:counts.direct,replay:counts.replay,receiverSeen:counts.receiverSeen}
+const hash=(id:string)=>createHash("sha256").update(id).digest("hex")
+type Receipt={payment:string;source:"sandbox"|"replay";event:string;action:string}
+type Counts={direct:number;replay:number;receiverSeen:boolean}
+type Proof={payment:string;payout:string;reversal:string}
+type ReversalRun={test:string;complete:boolean;clean:boolean;evidence?:Proof}
+function validProof(run:ReversalRun|null,excluded:string[]):Proof|null{
+ const p=run?.evidence
+ if(run?.test!=="chargeback"||run.complete!==true||run.clean!==true||!p||excluded.includes(p.payment))return null
+ const fields=[p.payment,p.payout,p.reversal]
+ return new Set(fields).size===3&&fields.every(h=>typeof h==="string"&&/^[a-f0-9]{64}$/.test(h))?p:null
+}
+
+// Only the first two payments count towards the shared subscription. The
+// third is a separate, closed chargeback exercise with its own event pair.
+async function receipts(db:PrismaClient,env:Record<string,string|undefined>,payments:string[],send:typeof fetch):Promise<Delivery>{
+ const hashes=payments.map(hash)
+ const [run]=await db.$queryRaw<{state:ReversalRun}[]>`SELECT state FROM kinseso_bacs_qa.runs
+   WHERE ref=${chargebackRef} AND current_setting('neon.branch_id',true)='br-winter-bonus-abqrnwis'`
+ const proof=validProof(run?.state,hashes)
+ const scope=proof?[...hashes,proof.payment]:hashes
+ const [result]=await db.$queryRaw<{events:Receipt[];receiverSeen:boolean}[]>`SELECT
+   EXISTS(SELECT 1 FROM kinseso_bacs_qa.receipts WHERE source='sandbox') AS "receiverSeen",
+   COALESCE(jsonb_agg(to_jsonb(r)),'[]'::jsonb) AS events FROM (
+    SELECT source,resource_hash AS payment,event_hash AS event,action
+    FROM kinseso_bacs_qa.receipts WHERE kind='payments' AND resource_hash=ANY(${scope}::text[])
+    AND current_setting('neon.branch_id',true)='br-winter-bonus-abqrnwis' LIMIT 501
+   ) r`
+ match(Array.isArray(result?.events) && result.events.length<=500 && typeof result.receiverSeen==="boolean")
+ const direct=result.events.filter(e=>e.source==="sandbox")
+ const counts:Counts={direct:direct.filter(e=>hashes.includes(e.payment)).length,
+   replay:result.events.filter(e=>e.source==="replay"&&hashes.includes(e.payment)).length,
+   receiverSeen:result.receiverSeen}
+ const exact=(payment:string,action:string,event:string)=>direct.some(e=>
+   e.payment===payment && e.action===action && e.event===event)
+ async function payout(index:number):Promise<PayoutProof>{
+   const payment=hashes[index]
+   if(!payment)return "not_issued"
+   if(!direct.some(e=>e.payment===payment && e.action==="paid_out"))return "waiting"
+   const event=await readPayoutEvent(env,ref,payments[index],send).catch(()=>null)
+   if(!event)return "unverified"
+   return exact(payment,"paid_out",hash(event))?"matched":"payment_only"
+ }
+ const [first,renewal]=await Promise.all([payout(0),payout(1)])
+ return {...counts,first,renewal,chargeback:!proof?null:{
+   closed:true,reversed:1,collected:0,
+   payout:exact(proof.payment,"paid_out",proof.payout),
+   reversal:exact(proof.payment,"charged_back",proof.reversal)
+ }}
 }
 
 export async function hostedReport(env:Record<string,string|undefined>,db:PrismaClient,send=fetch):Promise<HostedReport>{
@@ -81,7 +123,7 @@ export async function hostedReport(env:Record<string,string|undefined>,db:Prisma
   const scheduled=plan.upcoming_payments?.some((p:{charge_date:string;amount:number})=>p.charge_date===dates[1] && p.amount===pence)
   const renewal=next?stage(next):plan.status==="cancelled"||authority.status==="cancelled"?"cancelled":
     plan.status==="active"&&authority.status==="active"&&scheduled?"scheduled":"review"
-  const delivery=await receipts(db,rows.map((p:{id:string})=>p.id)).catch(()=>null)
+  const delivery=await receipts(db,env,next?[original.id,next.id]:[original.id],send).catch(()=>null)
   return {status:"checked",pence,liveApproval:"unverified",checkout:"fulfilled",
    merchant:["successful","in_review","action_required"].includes(merchant.verification_status)?merchant.verification_status:"unknown",
    mandate:["active","cancelled"].includes(authority.status)?authority.status:"review",
