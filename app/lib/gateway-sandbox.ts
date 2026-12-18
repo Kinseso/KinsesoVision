@@ -164,3 +164,18 @@ export async function checkConnection(env:Env,method:Method,send:typeof fetch=fe
  }
  return {connected:true,method}
 }
+
+// All paths come from the designated synthetic run. A review cannot call
+// runTrial, invoke the simulator or write to a provider.
+export async function readBacsRun(env:Env,ref:string,run:{request:string;mandate:string;subscription:string},send=fetch){
+ const call=await sandboxClient(env,"gocardless",ref,send)
+ const request=identifier(run.request,"BRQ")
+ const mandate=identifier(run.mandate,"MD")
+ const subscription=identifier(run.subscription,"SB")
+ const [merchants,checkout,authority,plan,payments]=await Promise.all([
+  call("/creditors?limit=1"),call("/billing_requests/"+request),call("/mandates/"+mandate),
+  call("/subscriptions/"+subscription),call("/payments?subscription="+subscription+"&limit=10")
+ ])
+ return {merchant:merchants.creditors?.[0],checkout:checkout.billing_requests,authority:authority.mandates,
+  plan:plan.subscriptions,payments}
+}

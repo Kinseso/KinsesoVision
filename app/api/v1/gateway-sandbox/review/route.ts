@@ -3,6 +3,7 @@ import {authOptions,reference} from "@/app/lib/auth"
 import {allowAttempt} from "@/app/lib/accountLimits"
 import {rehearsal} from "@/app/lib/gateway-sandbox"
 import {gatewayReview,reviewSlots,type Rehearsal} from "@/app/lib/gateway-review"
+import {hostedReport} from "@/app/lib/bacs-monitor"
 import {prisma} from "@/lib/prisma"
 
 const reply=(data:object,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}})
@@ -18,6 +19,7 @@ export async function POST(req:Request){
   const slots=reviewSlots(owner)
   const [table]=await prisma.$queryRaw<{ready:boolean}[]>`SELECT to_regclass('public."GatewayRehearsal"') IS NOT NULL AS ready`
   const rows=table.ready?await prisma.$queryRaw<Rehearsal[]>`SELECT slot,ref,state FROM "GatewayRehearsal" WHERE slot=ANY(${slots}::text[])`:[]
-  return reply(await gatewayReview(process.env,owner,rows))
+  const [review,hosted]=await Promise.all([gatewayReview(process.env,owner,rows),hostedReport(process.env,prisma)])
+  return reply({...review,hosted})
  }catch{return reply({error:"Could not read the sandbox history. Try again later."},502)}
 }
