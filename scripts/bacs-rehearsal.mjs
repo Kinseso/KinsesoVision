@@ -10,13 +10,13 @@ const id = (value, prefix) => {
   return value
 }
 
-export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wait}={}) {
+export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wait,recovery=true}={}) {
   valid(env.VERCEL==="1" && gatewayKeys(env).gocardless && /^[a-f0-9]{32}$/.test(ref))
   valid(/^kinseso-vision-[a-z0-9-]+\.vercel\.app$/.test(env.VERCEL_URL))
   const origin="https://"+env.VERCEL_URL
   const trial={}
   let phase="start", mandate, subscribed, complete=false, clean=true
-  const note=s=>log("Bacs QA | "+s)
+  const note=s=>log("Bacs QA | "+(recovery?"recovery | ":"standard | ")+s)
   const through=async(url,init)=>{
     const u=new URL(url)
     valid(u.origin===base && !u.username && !u.password && init.redirect==="error")
@@ -25,8 +25,12 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
       // Only a status and well-known reason may leave this process.
       const e=await r.clone().json().catch(()=>null)
       const reason=e?.error?.errors?.[0]?.reason
-      const safe=["forbidden","invalid_state","invalid_document","invalid_field","invalid_api_usage","not_found","validation_failed","restricted_resource","idempotent_creation_conflict","not_permitted","invalid_bank_details","invalid_bank_account","missing_customer_details","not_supported","invalid_request","invalid_transition","invalid","required","access_denied","invalid_parameter","insufficient_permissions"]
-      note(phase+" HTTP "+r.status+(safe.includes(reason)?" "+reason:""))
+      const tag=typeof reason==="string" && /^[a-z_]{1,62}$/.test(reason) ? reason : "unclassified"
+      const detail=e?.error?.errors?.[0]
+      const field=["charge_date","retry_if_possible","metadata","reason","mandate","status"].includes(detail?.field) ? " "+detail.field : ""
+      const message=String(detail?.message||"").toLowerCase()
+      const hint=["charge date","earliest","later than","before","not allowed","inactive","insufficient","automatic retry","already","active mandate","no longer","disabled","cannot be retried","too early"].filter(key=>message.includes(key)).join(" ")
+      note(phase+" HTTP "+r.status+" "+tag+field+" "+hint)
     }
     return r
   }
@@ -123,16 +127,25 @@ export async function rehearse(env, ref, {send=fetch, log=console.log, sleep=wai
     }
     valid(p.status==="pending_submission" && (await history()).pending===1)
     note("one matching pending collection")
-    phase="failed debit"
-    await simulate("payment_failed",pid)
-    await poll(status,v=>v==="failed")
-    const fail=await history()
-    valid(fail.failed===1 && fail.collected===0)
-    note("failure detected with zero collected")
-    phase="same payment retry"
-    await action("/payments/"+pid+"/actions/retry",{metadata:{reason:"Sandbox recovery test"}})
-    await poll(status,v=>v==="pending_submission")
-    note("retry pending on original debit")
+    if(recovery){
+      phase="failed debit"
+      await simulate("payment_failed",pid)
+      await poll(status,v=>v==="failed")
+      const fail=await history()
+      valid(fail.failed===1 && fail.collected===0)
+      note("failure detected with zero collected")
+      phase="same payment retry"
+      // The simulator advances the status but the first charge date may still be in the future.
+      const current=await getMandate()
+      valid(current.status==="active")
+      const dates=[p.charge_date,current.next_possible_charge_date]
+      valid(dates.every(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))))
+      const later=new Date(Math.max(...dates.map(d=>Date.parse(d))) + 7*86400000)
+      const charge_date=later.toISOString().slice(0,10)
+      await action("/payments/"+pid+"/actions/retry",{charge_date})
+      await poll(status,v=>v==="pending_submission")
+      note("retry pending on original debit")
+    }
     phase="simulated payout"
     await simulate("payment_paid_out",pid)
     await poll(status,v=>v==="paid_out",22)

@@ -12,7 +12,7 @@ test("Bacs acceptance requires an isolated development sandbox even with a valid
   }
   assert.equal(calls,0)
 })
-for(const stop of ["none","confirm","retry"]){
+for(const stop of ["none","confirm","retry","standard"]){
   test("Bacs rehearsal closes its synthetic resources, interruption at "+stop,async()=>{
     const {rehearse}=await import("../scripts/bacs-rehearsal.mjs")
     const logs=[],issues=[],writes=[],actions=["collect_customer_details","collect_bank_account","confirm_payer_details"].map(type=>({type,status:"pending"}))
@@ -37,13 +37,13 @@ for(const stop of ["none","confirm","retry"]){
         case "/billing_requests/BRQ111/actions/cancel":br.status="cancelled";return ok({})
         case "/billing_requests/BRQ111/actions/fulfil":
           br.status="fulfilled";br.links={mandate_request_mandate:"MD111"}
-          m={id:"MD111",scheme:"bacs",status:"pending_submission"};return ok({})
+          m={id:"MD111",next_possible_charge_date:"2026-12-22",scheme:"bacs",status:"pending_submission"};return ok({})
         case "/mandates/MD111":return ok({mandates:m})
         case "/scenario_simulators/mandate_activated/actions/run":m.status="active";return ok({})
         case "/subscriptions":
           if(m.status!=="active"||sub)issues.push("unexpected plan")
           sub={...body.subscriptions,id:"SB111",status:"active"}
-          p={id:"PM111",amount:999,currency:"GBP",amount_refunded:0,status:"pending_submission",links:{subscription:sub.id,mandate:m.id}}
+          p={id:"PM111",charge_date:"2026-12-23",amount:999,currency:"GBP",amount_refunded:0,status:"pending_submission",links:{subscription:sub.id,mandate:m.id}}
           return ok({subscriptions:sub})
         case "/subscriptions/SB111":return ok({subscriptions:sub})
         case "/payments":return ok({payments:[p]})
@@ -51,7 +51,7 @@ for(const stop of ["none","confirm","retry"]){
         case "/scenario_simulators/payment_failed/actions/run":p.status="failed";return ok({})
         case "/payments/PM111/actions/retry":
           if(stop==="retry")throw Error("secret")
-          if(p.status!=="failed")issues.push("retry")
+          if(p.status!=="failed"||body.data.charge_date!=="2026-12-30")issues.push("retry")
           p.status="pending_submission";return ok({})
         case "/scenario_simulators/payment_paid_out/actions/run":p.status="paid_out";return ok({})
         case "/subscriptions/SB111/actions/cancel":sub.status="cancelled";return ok({})
@@ -59,16 +59,16 @@ for(const stop of ["none","confirm","retry"]){
         default:issues.push(pathname);throw Error("secret")
       }
     }
-    const result=await rehearse(env,ref,{send,log:line=>logs.push(line),sleep:async()=>{}})
+    const result=await rehearse(env,ref,{send,recovery:stop!=="standard",log:line=>logs.push(line),sleep:async()=>{}})
     assert.deepEqual(issues,[])
-    assert.deepEqual(result,{complete:stop==="none",clean:true})
+    assert.deepEqual(result,{complete:["none","standard"].includes(stop),clean:true})
     assert.doesNotMatch(logs.join(" "),/secret|BRQ111|PM111|SB111|MD111|sandbox_only_for_test/)
     if(stop==="confirm")assert.equal(br.status,"cancelled")
     else {
       assert.equal(sub.status,"cancelled")
       assert.equal(m.status,"cancelled")
       assert.equal(writes.filter(v=>v==="/subscriptions").length,1)
-      assert.equal(writes.filter(v=>v.endsWith("/retry")).length,1)
+      assert.equal(writes.filter(v=>v.endsWith("/retry")).length,stop==="standard"?0:1)
       assert.equal(p.status,stop==="retry"?"failed":"paid_out")
     }
   })
