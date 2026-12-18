@@ -60,7 +60,7 @@ export async function collect({task,ref,state,save,api,run,history,sleep=wait,lo
   check(task==="first" || task==="renewal")
   const first=task==="first"
   const trial=state.trial
-  check(first || (state.first && trial.subscription && state.dates?.length===2))
+  check(first || (state.first && state.mandate && trial?.subscription && state.dates?.length===2))
   const get=async(type,id)=>(await api("/"+type+"/"+id))[type]
   const simulate=(action,resource)=>api("/scenario_simulators/"+action+"/actions/run",{data:{links:{resource}}})
   const poll=async(read,ready)=>{
@@ -126,6 +126,14 @@ export async function collect({task,ref,state,save,api,run,history,sleep=wait,lo
     }
     return list.sort((a,b)=>a.charge_date.localeCompare(b.charge_date))
   }
+  async function recordEvents(p,key){
+    // Only identifiers and action names for the signed replay, never bank or payer data.
+    const {events}=await api("/events?payment="+p.id+"&limit=50")
+    const selected=events.filter(e=>e.resource_type==="payments" && e.links?.payment===p.id &&
+      ["created","submitted","confirmed","paid_out"].includes(e.action))
+    state[key]=selected.map(e=>({id:validId(e.id,"EV"),resource_type:"payments",action:e.action,links:{payment:p.id}}))
+    await save()
+  }
   let list=await poll(rows,v=>v.length>0)
   if(!state.dates){
     check(first && list.length===1)
@@ -141,7 +149,13 @@ export async function collect({task,ref,state,save,api,run,history,sleep=wait,lo
   if(state.first)check(list[0].id===state.first)
   if(!first){
     check(list[0].status==="paid_out")
-    if(list.length===1){log("second debit has not been generated");return}
+    if(list.length===1){
+      const h=await history()
+      check(h.collected===1 && !h.partial && !h.failed && !h.pending && !h.reversed)
+      await recordEvents(list[0],"firstEvents")
+      log("second debit has not been generated")
+      return
+    }
     check(list[1].id!==state.first && list[1].charge_date===state.dates[1] && state.dates[1]>state.dates[0])
     if(state.second)check(state.second===list[1].id)
   }else check(list.length===1)
@@ -160,12 +174,7 @@ export async function collect({task,ref,state,save,api,run,history,sleep=wait,lo
   state[first?"first":"second"]=p.id
   await save()
   log(first?"first GBP 9.99 sandbox payment paid out":"distinct GBP 9.99 renewal paid out")
-  // Only identifiers and action names for the signed replay, never bank or payer data.
-  const {events}=await api("/events?payment="+p.id+"&limit=50")
-  const selected=events.filter(e=>e.resource_type==="payments" && e.links?.payment===p.id &&
-    ["created","submitted","confirmed","paid_out"].includes(e.action))
-  state[first?"firstEvents":"secondEvents"]=selected.map(e=>({id:validId(e.id,"EV"),resource_type:"payments",action:e.action,links:{payment:p.id}}))
-  await save()
+  await recordEvents(p,first?"firstEvents":"secondEvents")
   if(first)return
   const current=await subscription()
   if(current.status==="active")await api("/subscriptions/"+sid+"/actions/cancel",{data:{}})
