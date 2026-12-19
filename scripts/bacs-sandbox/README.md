@@ -66,8 +66,10 @@ Do not substitute a manual payment or retry for a renewal.
 On 18 December 2026 the K&B GROUPS LTD dashboard showed full verification.
 The direct sandbox test delivery returned HTTP 200 and produced one matching
 signed event in addition to the earlier replay checks. No resend is needed.
-The local browser tests use a simulated provider for the signed-in return and
-reversals. Confirm the hosted signed-in return, second provider payment,
+On 19 December 2026 a separate signed-in customer returned successfully from
+the hosted sandbox. The test mandate was cancelled and the temporary account
+removed. See [the checkout record](../../docs/GATEWAY-SANDBOX.md#signed-in-customer-checkout).
+Confirm the second provider payment,
 live payout eligibility, production webhook handling and customer access
 after reversals before enabling checkout.
 The sandbox receipt ledger has no live billing or entitlement permissions.
