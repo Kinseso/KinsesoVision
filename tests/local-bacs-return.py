@@ -34,6 +34,19 @@ const id=process.env.QA_ID
 
 setup("node","tests/local-bacs-ledger.cjs")
 
+member_test=os.getenv("QA_MEMBER_CHECKOUT")=="yes"
+if member_test:
+    setup("node","-e","""
+const db=new (require('@prisma/client').PrismaClient)()
+const id="customer"+process.env.QA_ID
+;(async()=>{
+ const password=await require("bcrypt").hash(process.env.QA_PASS,12)
+ const ref=require("node:crypto").createHash("sha256").update("member-bacs:"+id).digest("hex").slice(0,32)
+ await db.user.create({data:{id,name:"Tester",email:"qa-directdebit-"+process.env.QA_ID+"@example.invalid",password}})
+ await db.$executeRaw`INSERT INTO kinseso_bacs_qa.runs(ref,state) VALUES (${ref},'{"test":"member-approval"}'::jsonb)`
+})().finally(()=>db.$disconnect())
+""", QA_ID=uid, QA_PASS=password)
+
 def login(ctx, admin):
     req=ctx.request
     csrf=req.get(origin+"/api/auth/csrf").json()["csrfToken"]
@@ -164,6 +177,66 @@ def check(browser, directory):
     assert len(writes())==3
     print("Single plan, paid to reversed, clean report, unchanged free and separate paid account access passed")
 
+def customer_check(browser,directory):
+    customer=browser.new_context(viewport={"width":390,"height":844})
+    other=browser.new_context()
+    login(other,False)
+    endpoint=origin+"/api/v1/gateway-sandbox/customer"
+    (directory/"approval").write_text("pending")
+    def route(r):
+        if r.request.url.startswith(origin+"/"):
+            return r.continue_()
+        if r.request.url!="https://pay-sandbox.gocardless.com/local-test":
+            return r.abort()
+        links=[]
+        for key,step in (("exit_uri","exit"),("redirect_uri","return")):
+            url=json.loads((directory/"urls").read_text())[key]
+            assert url=="https://fixture.vercel.app/payments?directDebit="+step+"#direct-debit"
+            links.append(f'<a href="{origin}/payments?directDebit={step}&paid=true#direct-debit">{step}</a>')
+        r.fulfill(status=200,content_type="text/html",body=" ".join(links))
+    def post(ctx,action,site=origin,**extra):
+        return ctx.request.post(endpoint,headers={"origin":site},data={"action":action,**extra})
+    customer.route("**/*",route)
+    other.route("**/*",route)
+    tab=customer.new_page()
+    tab.set_default_timeout(12000)
+    tab.goto(origin+"/payments?directDebit=return&paid=true",wait_until="networkidle")
+    assert post(customer,"start").status==403
+    assert post(other,"start").status==403
+    tab.get_by_text("Sign in to check your test status",exact=True).click()
+    tab.wait_for_url("**/login",wait_until="networkidle")
+    tab.locator('input[name=email]').fill("qa-directdebit-"+uid+"@example.invalid")
+    tab.locator('input[name=password]').fill(password)
+    tab.locator('button[type=submit]').click()
+    tab.wait_for_url(origin+"/payments",wait_until="networkidle")
+    tab.get_by_text("Try Direct Debit",exact=True).wait_for()
+    assert not (directory/"writes").exists()
+    assert post(customer,"start","https://unrelated.example").status==403
+    assert post(customer,"start",ref="x").status==400
+    assert customer.request.post(origin+"/api/v1/gateway-sandbox/review",headers={"origin":origin},data={}).status==403
+    initial=customer.request.get(origin+"/api/billing/status").json()
+    assert initial["plan"]=="free"
+    tab.get_by_role("button",name="Open test form").click()
+    tab.get_by_text("exit",exact=True).click()
+    tab.get_by_text("Approval pending",exact=True).wait_for()
+    assert post(other,"close").status==403
+    tab.get_by_role("button",name="Resume test form").click()
+    tab.get_by_text("return",exact=True).wait_for()
+    (directory/"approval").write_text("approved")
+    tab.get_by_text("return",exact=True).click()
+    tab.get_by_text("Test mandate created",exact=True).wait_for()
+    assert tab.locator("#sandbox").count()==0
+    assert tab.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert customer.request.get(origin+"/api/auth/session").json()["user"]["id"]=="customer"+uid
+    tab.reload(wait_until="networkidle")
+    tab.get_by_text("Test mandate created",exact=True).wait_for()
+    tab.get_by_role("button",name="Close test").click()
+    tab.get_by_text("Test closed",exact=True).wait_for()
+    assert post(customer,"start").json()=={"stage":"closed"}
+    assert (directory/"writes").read_text().splitlines()==["/billing_requests","/billing_request_flows","/billing_request_flows","/mandates/MD001/actions/cancel"]
+    assert customer.request.get(origin+"/api/billing/status").json()==initial
+    print("Customer sign-in, invite isolation, exit, resume, verified return, reload, closed mandate and unchanged access passed")
+
 with tempfile.TemporaryDirectory() as root:
     env.update(QA_BACS_DIR=root,NODE_OPTIONS="--require="+os.path.abspath("tests/local-bacs-provider.cjs"))
     server=subprocess.Popen(["node_modules/.bin/next","start","-H","127.0.0.1","-p","3456"],env=env)
@@ -172,7 +245,7 @@ with tempfile.TemporaryDirectory() as root:
         assert server.poll() is None
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path="/usr/bin/chromium")
-            check(browser,Path(root))
+            (customer_check if member_test else check)(browser,Path(root))
             browser.close()
     finally:
         server.terminate()

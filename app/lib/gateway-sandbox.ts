@@ -215,3 +215,64 @@ export async function readPayoutEvent(env:Env,ref:string,payment:string,send=fet
  requireMatch(rows.length===1)
  return identifier(rows[0].id,"EV")
 }
+
+// The invited customer rehearsal can only request and close a test mandate.
+// It cannot start a subscription, create a payment, or change account access.
+export async function customerCheckout(env:Env,invite:import("./member-bacs.ts").Invite,action:"start"|"status"|"close",
+ origin:string,save:(request:string,closed:boolean)=>Promise<void>,send=fetch):
+ Promise<{stage:import("./member-bacs.ts").CheckoutStage;url?:string}>{
+ const {ref}=invite
+ const call=await sandboxClient(env,"gocardless",ref,send)
+ requireMatch(/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin))
+ if(invite.closed)return {stage:"closed"}
+ let request=invite.request
+ if(!request){
+   if(action!=="start")return {stage:"invited"}
+   const {billing_requests:item}=await call("/billing_requests","member-request",{billing_requests:{
+     mandate_request:{scheme:"bacs",currency:"GBP"},metadata:{test_ref:ref}}})
+   request=identifier(item.id,"BRQ")
+   await save(request,false)
+ }
+ const path="/billing_requests/"+identifier(request,"BRQ")
+ async function readRequest(){
+   const {billing_requests:r}=await call(path)
+   requireMatch(r.id===request&&r.metadata?.test_ref===ref&&r.mandate_request?.scheme==="bacs"&&!r.payment_request)
+   return r
+ }
+ const item=await readRequest()
+ if(["cancelled","failed","expired"].includes(item.status)){
+   if(action==="close")await save(request,true)
+   return {stage:"closed"}
+ }
+ if(item.status==="fulfilled"){
+   const mid=identifier(item.links?.mandate_request_mandate,"MD")
+   const mandate=async()=>{
+     const {mandates:m}=await call("/mandates/"+mid)
+     requireMatch(m.id===mid&&m.scheme==="bacs")
+     return m.status
+   }
+   const status=await mandate()
+   if(status!=="cancelled"){
+     requireMatch(["pending_submission","submitted","active","pending_customer_approval"].includes(status))
+     if(action!=="close")return {stage:"fulfilled"}
+     await call("/mandates/"+mid+"/actions/cancel","member-close-mandate",{data:{}})
+     requireMatch(await mandate()==="cancelled")
+   }
+   if(action==="close")await save(request,true)
+   return {stage:"closed"}
+ }
+ requireMatch(["pending","ready_to_fulfil"].includes(item.status))
+ if(action==="close"){
+   await call(path+"/actions/cancel","member-close-request",{data:{}})
+   requireMatch((await readRequest()).status==="cancelled")
+   await save(request,true)
+   return {stage:"closed"}
+ }
+ if(item.status==="ready_to_fulfil")return {stage:"approved"}
+ if(action!=="start")return {stage:"pending"}
+ const {billing_request_flows:flow}=await call("/billing_request_flows","member-flow",{billing_request_flows:{
+   links:{billing_request:request},redirect_uri:origin+"/payments?directDebit=return#direct-debit",
+   exit_uri:origin+"/payments?directDebit=exit#direct-debit"}})
+ requireMatch(flow.links?.billing_request===request)
+ return {stage:"pending",url:approval("gocardless",flow.authorisation_url)}
+}

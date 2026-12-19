@@ -10,7 +10,7 @@ const dir=env.QA_BACS_DIR
 const original=globalThis.fetch
 const {paths}=require("./bacs-monitor-fixture.cjs").fixture()
 const read=name=>fs.readFileSync(dir+"/"+name,"utf8")
-let request,plan
+let request,plan,closed=false
 globalThis.fetch=async(input,init)=>{
  const url=new URL(input.url||input)
  if(["localhost","127.0.0.1"].includes(url.hostname))return original(input,init)
@@ -38,8 +38,9 @@ globalThis.fetch=async(input,init)=>{
    fs.writeFileSync(dir+"/urls",JSON.stringify({redirect_uri,exit_uri}))
    return reply({billing_request_flows:{links,authorisation_url:"https://pay-sandbox.gocardless.com/local-test"}})
   }
+  case "/mandates/MD001/actions/cancel":closed=true;return reply({})
   case "/mandates/MD001":
-   return reply({mandates:{id:"MD001",scheme:"bacs",status:"active"}})
+   return reply({mandates:{id:"MD001",scheme:"bacs",status:closed?"cancelled":"active"}})
   case "/subscriptions":
    assert.ok(!plan)
    assert.equal(request.status,"fulfilled")
