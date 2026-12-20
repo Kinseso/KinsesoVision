@@ -1,4 +1,6 @@
-import {publicURLs} from "./lib/public-pages"
+import {articlePage,publicURLs} from "./lib/public-pages"
+import {articles} from "./articles"
 export default function sitemap(){
- return publicURLs.map(url=>({url}))
+ const guides=articles.map(article=>articlePage(article).alternates.canonical)
+ return [...publicURLs,...guides].map(url=>({url}))
 }

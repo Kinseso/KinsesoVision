@@ -1,3 +1,4 @@
+import {articlePage} from "@/app/lib/public-pages"
 import {articles} from "@/app/articles"
 import MediaGuide from "@/app/MediaGuide"
 import {notFound} from "next/navigation"
@@ -6,7 +7,8 @@ export function generateStaticParams(){return articles.map(({slug})=>({slug}))}
 export async function generateMetadata({params}:Props){
  const {slug}=await params
  const a=articles.find(x=>x.slug===slug)
- return {title:a?.title,description:a?.body[0]}
+ if(!a)notFound()
+ return articlePage(a)
 }
 export default async function Story({params}:Props){
  const {slug}=await params
