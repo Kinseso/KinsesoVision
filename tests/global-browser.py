@@ -53,14 +53,28 @@ try:
             assert page.goto(origin+"/sitemap.xml").ok
             xml=page.request.get(origin+"/sitemap.xml").body()
             pages=[e.text for e in ElementTree.fromstring(xml).findall(".//{*}loc")]
-            assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases","/founder","/trust/about","/trust/privacy"])
+            assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases","/founder","/trust/about","/trust/privacy",
+                "/trust","/trust/demo","/trust/evidence-vault","/trust/faq","/trust/ksee","/trust/pricing","/trust/securestream",
+                "/blog/compare-cover","/blog/first-clip","/blog/first-order","/blog/recording-check"])
             titles=set()
             for url in pages:
-                assert page.goto(origin+urlsplit(url).path).ok
+                response=page.goto(origin+urlsplit(url).path)
+                assert response.status==200 and response.request.redirected_from is None
+                assert "noindex" not in response.headers.get("x-robots-tag","").lower()
+                assert not page.locator('meta[name="robots" i][content*="noindex" i],meta[name="googlebot" i][content*="noindex" i]').count()
                 assert page.locator('link[rel=canonical]').get_attribute('href')==url
                 assert page.locator('meta[property="og:url"]').get_attribute('content')==url
                 titles.add(page.title())
-            assert len(titles)==8
+            assert len(titles)==len(pages)
+            for old,new in [("/cloud/files","/trust/app/evidence"),("/social/feed","/trust/creators"),("/ai/device/list","/trust/app/devices")]:
+                response=page.request.get(origin+old+"?sample=1",headers={"accept":"text/html"},max_redirects=0)
+                assert response.status==308 and response.headers["location"] in (new, origin+new)
+                target=page.request.get(origin+new,max_redirects=0)
+                assert target.status==200 and "noindex" in target.headers.get("x-robots-tag","")
+            assert page.request.get(origin+"/ai/device/list",headers={"accept":"application/json"}).status==410
+            if not live:
+                for path in ["/trust/missing-page","/blog/missing-post","/missing-page"]:
+                    assert page.request.get(origin+path).status==404, path
             print('Sitemap, distinct titles, canonical and social metadata passed')
         assert page.goto(origin+"/map",wait_until="networkidle").ok
         main=page.locator("main").filter(has_text="Route planner").first

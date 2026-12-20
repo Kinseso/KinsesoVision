@@ -65,3 +65,33 @@ async function checkPage(path){
 }
 for(let i=0;i<paths.length;i+=2)await Promise.all(paths.slice(i,i+2).map(checkPage))
 console.log("Verified public directory links",paths.length)
+
+// The menu also links to private workspaces. Only the separate sitemap should
+// contain canonical, public URLs. Check both on the actual deployed host.
+const robots=await (await inspect("/robots.txt")).text()
+assert.ok(robots.includes("Sitemap: "+origin+"/sitemap.xml"))
+const xml=await (await inspect("/sitemap.xml")).text()
+const listed=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1])
+assert.ok(listed.includes(origin+"/")&&listed.includes(origin+"/trust/securestream"))
+assert.equal(new Set(listed).size,listed.length)
+async function checkListing(address){
+ const {pathname}=new URL(address)
+ assert.equal(address,origin+pathname)
+ assert.match(pathname,/^\/[a-z0-9/-]*$/)
+ const res=await inspect(pathname)
+ assert.doesNotMatch(res.headers.get("x-robots-tag")||"",/noindex|\bnone\b/i,pathname)
+ const html=(await res.text()).replace(/<script[\s\S]*?<\/script>/gi,"")
+ const canonicals=html.match(/<link\b(?=[^>]*\brel="canonical")[^>]*>/gi)||[]
+ assert.equal(canonicals.length,1,pathname)
+ assert.ok(canonicals[0].includes('href="'+address+'"'),pathname)
+ assert.doesNotMatch(html,/<meta\b(?=[^>]*name="(?:robots|googlebot)")[^>]*content="[^"]*(?:noindex|\bnone\b)/i,pathname)
+}
+for(let i=0;i<listed.length;i+=3)await Promise.all(listed.slice(i,i+3).map(checkListing))
+for(const [oldPath,target] of [["/cloud/files","/trust/app/evidence"],["/social/feed","/trust/creators"],["/ai/device/list","/trust/app/devices"]]){
+ const res=await fetch(origin+oldPath,{redirect:"manual",headers:{accept:"text/html"},signal:AbortSignal.timeout(15000)})
+ assert.equal(res.status,308,oldPath)
+ assert.equal(new URL(res.headers.get("location"),origin).href,origin+target)
+ const page=await inspect(target)
+ assert.match(page.headers.get("x-robots-tag")||"",/noindex/i,target)
+}
+console.log("Verified sitemap entries and old navigation links",listed.length)
