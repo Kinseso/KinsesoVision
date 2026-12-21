@@ -1,0 +1,15 @@
+.panel{border:1px solid #99c7c4;border-radius:14px;padding:14px 18px;background:#fff;margin:16px 0;overflow-wrap:anywhere}
+.panel summary{display:flex;align-items:center;cursor:pointer;gap:10px}
+.panel summary::after{content:"+";font-size:1.45rem;margin-left:auto}
+.panel[open] summary::after{content:"−"}
+.panel li{margin:.7rem 0}
+.panel ol{list-style:decimal;padding-left:1.2rem}
+.panel[open] li a{text-decoration:underline;color:#00615b;font-weight:650}
+.panel[open] label{display:flex;margin:1rem 0 .35rem;align-items:flex-start;gap:10px;font-weight:600}
+.panel[open] label input[type=checkbox]{width:20px;margin:2px 0;height:20px;flex:none;accent-color:#00615b}
+.panel input[type=password]{width:min(100%,24rem);display:block;background:#eff7f7;color:#123d50;border:1px solid #539790;padding:10px;border-radius:6px}
+.panel strong svg{display:inline;vertical-align:middle}
+.panel[open] button{margin-right:8px}
+.panel button.light{color:#00675e;background:#e9f6f4;border:1px solid #6daaa6}
+.panel button.light:hover{background:#d7efec}
+@media(max-width:540px){.panel{padding:12px}.panel[open] button{margin-right:0}}

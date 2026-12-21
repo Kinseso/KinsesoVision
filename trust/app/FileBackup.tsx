@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react"
 import {CloudUpload,FolderSync,FileVideo2,ShieldCheck} from "lucide-react"
 import {backUp,BackupError,UnsupportedVideo,scan,scanPeriod,maxDepth,type Directory,type Picker,type Source} from "../lib/file-backup"
+import DesktopBackup from "./DesktopBackup"
 import {extensions} from "../lib/video-files"
 import s from "./FileBackup.module.css"
 
@@ -163,7 +164,7 @@ export default function FileBackup({owner,used,capacity,refresh}:{
           </select></label>
           <small>{nested?"Choose a sample folder only. This includes videos up to "+maxDepth+" levels below it, including new camera folders. Folders starting with a dot and common system folders are skipped.":"Choose one sample folder. To cover separate camera views together, select Include subfolders."} Up to 1,000 entries.</small>
           <button type="button" disabled={!agree||running||!!pending.length} onClick={()=>void start(true)}>Choose folder and start</button></>:
-          <p>For automatic backup, use desktop Chrome or Edge with a connected folder. On this browser, choose files each time.</p>}
+          <p>Use Chrome or Edge on a computer for browser folder backup. You can also use the desktop helper below.</p>}
       </div>
     </div>
     {pending.length>0&&!running&&<button type="button" className={s.outline} onClick={()=>setPending([])}>Clear selection</button>}
@@ -173,6 +174,7 @@ export default function FileBackup({owner,used,capacity,refresh}:{
     {results.length>0&&<ul className={s.results} aria-label="Latest file results">{results.map((item,i)=>
       <li key={i}><b>{item.name}</b> · {item.note} {item.id&&<a className="link" href={"/trust/app/incidents?clip="+item.id}>Create case</a>}</li>)}</ul>}
     </>:<p>New recording storage is unavailable on this account.</p>}
+    <DesktopBackup key={owner} owner={owner} capacity={capacity} refresh={refresh}/>
     <p className={s.foot}><ShieldCheck size={19} aria-hidden/>Only verified files are backed up. Keep the originals. An offline camera cannot send footage or live alerts by itself.</p>
   </section>
 }
