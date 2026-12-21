@@ -1,3 +1,5 @@
+import {reference} from "@/app/lib/auth"
+import {desktopBackup,desktopOwner,type Desktop} from "./desktop"
 import {current} from "@/app/lib/config-store"
 import {allowance} from "@/app/lib/business-settings"
 import {activeTier,resourcesEnabled} from "@/app/lib/entitlements"
@@ -18,7 +20,7 @@ import {handle,sharedBytes,clipBytes} from "./lib/api"
 export function prune(d:Delivery){
  return preview(new Request("https://www.kinsesogroups.co.uk/api/v1/push"),undefined,{expired:d})
 }
-export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expired?:Delivery}){
+export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expired?:Delivery;desktop?:Desktop}){
  const tasks:Array<()=>Promise<void>>=[]
  const secret=siteSecret()
  const {settings}=await current()
@@ -71,7 +73,8 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
      return {body,size:body.length,uploaded:row.created,arrayBuffer:async()=>body.buffer}
     }
    }
-   const userId=r.headers.get("oai-authenticated-user-id")
+   const desktop=internal?.desktop
+   const userId=desktop?desktopOwner(conn,desktop):r.headers.get("oai-authenticated-user-id")
    const tier=userId&&resourcesEnabled()?activeTier(await tx.billingAccount.findUnique({
      where:{userId},select:{plan:true,status:true,accessUntil:true}
    })):null
@@ -82,7 +85,7 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
    const expired=internal?.expired
    if(expired)conn.prepare("DELETE FROM records WHERE tenant=? AND kind='browser' AND id=? AND created=?").run(expired.owner,expired.id,expired.created)
    const skip=expired||(internal?.tick&&!push?.active(internal.tick))
-   const response=skip?new Response(null,{status:204}):await handle(r,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
+   const run=(request:Request)=>handle(request,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
       push,tick:internal?.tick,seal:secret?r=>signReceipt(secret,r):undefined,
       maintenance:settings.maintenance,alerts:settings.alerts,storageAlert:settings.storageAlert,
       teamSeats:async owner=>resourcesEnabled()?allowance(settings,activeTier(await tx.billingAccount.findUnique({where:{userId:owner}}))).team:0,
@@ -90,6 +93,15 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
       LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.STRIPE_TEST_WEBHOOK_SECRET,PRICES:process.env.STRIPE_TEST_PRICES})
+   const response=skip?new Response(null,{status:204}):desktop?
+    await desktopBackup(conn,desktop,userId,secret||"",r,!settings.maintenance&&plan.recording&&plan.storageBytes>0,async()=>{
+     if(!userId)return null
+     const person=await tx.user.findUnique({where:{id:userId},select:{password:true}})
+     if(!person?.password)return null
+     const [role]=await tx.$queryRaw<{mode:string;revision:number}[]>`SELECT mode,revision FROM "MemberAccess" WHERE ref=${reference(userId)}`
+     if(role?.mode==="suspended"||role?.mode==="closed")return null
+     return {password:person.password,revision:role?.revision??0}
+    },run):await run(r)
    if(response.status>=500)throw Error("Pilot operation failed")
    conn.close();db=undefined
    const bytes=readFileSync(file)
