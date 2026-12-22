@@ -25,7 +25,8 @@ jobs:
       - name: Exercise the real desktop controls with an offline Vault fixture
         run: python tests/desktop-helper.py
       - name: Install pinned build tools
-        run: python -m pip install --require-hashes --only-binary=:all: -r scripts/windows-requirements.txt
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r scripts/windows-requirements.txt
       - name: Build Windows app with its private runtime
         run: python scripts/package-windows.py
       - name: Check the packaged app launches and shuts down normally
