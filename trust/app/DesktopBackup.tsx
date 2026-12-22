@@ -64,9 +64,9 @@ export default function DesktopBackup({owner,capacity,refresh}:{
    <p>Use one computer for up to 24 hours. Leave the desktop helper running, the computer awake and online, and the recordings folder connected. Signing out of the browser leaves the helper running.</p>
    {connection?.state==="off"&&capacity>0&&<>
     <ol>
-     <li><a href={api} download="TrustCloud-Backup.py">Download the desktop helper</a> on a trusted computer. It needs <a href="https://www.python.org/downloads/" target="_blank" rel="noreferrer">Python 3.10 or later</a> with Tk. Open the file with Python.</li>
-     <li>Choose a dedicated folder. The helper checks for videos up to 16 MB each. Keep the originals. You can include subfolders.</li>
-     <li>Create a code below and paste it only into your own helper. Confirm permission in the helper and choose <strong>Start backup</strong>.</li>
+     <li>On a trusted computer, <a href={api} download="TrustCloud-Backup.py">download the desktop helper</a> and open it with <a href="https://www.python.org/downloads/" target="_blank" rel="noreferrer">Python 3.10 or later</a> with Tk. If you already have the Windows pilot ZIP, extract it and open TrustCloud-Backup.exe instead.</li>
+     <li>Select <strong>Choose folder</strong> in the helper. Use a dedicated sample folder. Select <strong>Check folder</strong> to check compatibility locally before uploading. Keep the originals. The limit is 16 MB per video.</li>
+     <li>Create a code below and paste it only into your own helper. Confirm permission in the helper and choose <strong>Start backup</strong>. Look for <strong>Saved now</strong> or <strong>Already in Vault</strong> next to each recording.</li>
     </ol>
     <label><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/><span>I have permission to upload existing and new sample videos, including audio, to this Vault.</span></label>
     <button type="button" disabled={busy||!consent} onClick={()=>void update("issue")}>Create pairing code</button>
