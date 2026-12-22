@@ -60,7 +60,7 @@ def controls(ui):
             if fn():
                 return
             time.sleep(.03)
-        raise AssertionError('Desktop control timed out')
+        raise AssertionError(('Desktop control timed out', [w.cget('text') for w in labels], results()))
 
     widgets=list(all_widgets(ui))
     buttons=[item for item in widgets if isinstance(item,ttk.Button)]
@@ -84,6 +84,14 @@ def controls(ui):
         with (folder/'over.mp4').open('wb') as large:
             large.truncate(16_000_001)
         (folder/'.private.webm').write_bytes(sample)
+        canonical,root=module['source'](folder)
+        front=canonical/'Front.webm'
+        stamp=module['version'](front.lstat())
+        header=module['snapshot'](front,stamp,canonical,root,header=True)
+        if header!=file_bytes[:1024]:
+            import os
+            with front.open("rb") as f:
+                raise AssertionError(('Fixture identity mismatch',stamp,module['version'](os.fstat(f.fileno()))))
         with patch.object(filedialog,'askdirectory',return_value=str(folder)):
             button('Choose folder').invoke()
         button('Check folder').invoke()

@@ -80,6 +80,17 @@ def root_id(folder):
     return info.st_dev, info.st_ino
 
 
+def source(folder):
+    # Windows can supply a short (8.3) temp path or expand it to a long name
+    # during resolve(). Compare like paths and retain the original disk identity.
+    selected = Path(folder).absolute()
+    root = root_id(selected)
+    canonical = selected.resolve(strict=True)
+    if root_id(canonical) != root:
+        raise Stop("The folder changed. Choose it again.")
+    return canonical, root
+
+
 def scan(folder, nested, root, detail=None):
     if root != root_id(folder):
         raise Stop("The folder changed. Reconnect the original card and start again.")
@@ -165,8 +176,7 @@ def supported(content, ext, size=None):
 
 def check_folder(folder, nested, stop, report, detail):
     """Local preflight. A matching header alone does not establish a safe copy."""
-    folder = Path(folder).absolute()
-    root = root_id(folder)
+    folder, root = source(folder)
     files, large, skipped = scan(folder, nested, root, detail)
     ready = unreadable = 0
     for path, stamp in files.items():
@@ -220,8 +230,7 @@ def upload(key, content, ext, capture, stop, progress):
 
 
 def watch(folder, nested, code, stop, report, detail=lambda name, state: None):
-    folder = Path(folder).absolute()
-    root = root_id(folder)
+    folder, root = source(folder)
     if not re.fullmatch(r"pair\.\d{13}\.[\w-]{24}\.[\w-]{24}", code, re.ASCII):
         raise Stop("Paste the complete pairing code from your own Vault.")
     try:
