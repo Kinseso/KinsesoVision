@@ -142,12 +142,21 @@ def snapshot(path, expected, folder, root, header=False):
     if (root_id(folder) != root or not path.resolve(strict=True).is_relative_to(folder)
             or linked(path.lstat())):
         raise Stop("The recording source changed. Check the folder.")
+    def unchanged(file):
+        # Windows path and open-handle queries can disagree on the meaning of
+        # ctime. Check it path-to-path, and compare device, file ID, size and
+        # last write time against the open handle on both sides of the read.
+        info = path.lstat()
+        handle = version(os.fstat(file.fileno()))
+        return (not linked(info) and version(info) == expected and
+                (handle[:4] == expected[:4] if os.name == "nt" else handle == expected))
+
     with path.open("rb") as file:
-        if version(os.fstat(file.fileno())) != expected:
+        if not unchanged(file):
             return None
         size = min(1024, expected[2]) if header else expected[2]
         content = file.read(size)
-        if len(content) != size or version(os.fstat(file.fileno())) != expected:
+        if len(content) != size or not unchanged(file):
             return None
         return content
 

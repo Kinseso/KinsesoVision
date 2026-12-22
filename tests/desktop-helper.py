@@ -87,6 +87,10 @@ def controls(ui):
         canonical,root=module['source'](folder)
         front=canonical/'Front.webm'
         stamp=module['version'](front.lstat())
+        for index in range(len(stamp)):
+            changed=list(stamp)
+            changed[index]+=1
+            assert module['snapshot'](front,tuple(changed),canonical,root,header=True) is None
         header=module['snapshot'](front,stamp,canonical,root,header=True)
         if header!=file_bytes[:1024]:
             import os
