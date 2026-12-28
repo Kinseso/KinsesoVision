@@ -14,7 +14,7 @@ export default function Founder(){
     <p className="text-xl">When Kingsley’s dashcam was stolen, the footage he needed went with it. He founded Kinseso to explore how to keep a recording safe beyond the camera.</p>
     <p>His work draws on his studies in applied artificial intelligence and data analytics at the University of Bradford. At Kinseso, he also focuses on digital skills for young people through <a href="/academy" className="underline">Kinseso Academy</a>.</p>
     <nav aria-label="Founder information" className="flex flex-wrap gap-4 text-teal-200 underline">
-     <a href="/trust/about#founder">Full biography</a><a href="/founder-archive">Awards and certificates</a><a href="/trust/about#press">Press coverage</a>
+     <a href="/trust/about#founder">Full biography</a><a href="/founder-archive">Awards and training</a><a href="/trust/about#press">Press coverage</a>
     </nav>
    </div>
    <figure className="max-w-60"><img className="rounded-3xl w-full aspect-[3/4] object-cover object-right" src="/learn/computer.webp" alt="Kingsley Agbeso in a dark suit"/><figcaption className="mt-2 text-sm">AI-assisted portrait</figcaption></figure>

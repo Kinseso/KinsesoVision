@@ -71,19 +71,17 @@ try:
             hosts.add(target.hostname)
         assert hosts=={"guardian.ng","newtelegraphng.com","dailytrust.com","businessday.ng","www.thisdaylive.com","thenationonlineng.net","www.vanguardngr.com","independent.ng"}
         fit()
-        page.get_by_role("link",name="Founder archive and certificates").click()
+        page.get_by_role("link",name="Founder archive and training summary").click()
         page.wait_for_url("**/founder-archive")
         page.wait_for_load_state("networkidle")
         assert page.locator("main article").count()==4
         assert page.locator("#photographs ol li").count()==12
         import hashlib,zipfile,json
-        with page.expect_download() as downloaded:
-            page.get_by_text("Download four certificates",exact=False).click()
-        with zipfile.ZipFile(downloaded.value.path()) as z:
-            cat=json.loads(z.read("catalogue.json"))
-            assert len(z.namelist())==6 and len(cat["certificates"])==4
-            for record in cat["certificates"]:
-                assert hashlib.sha256(z.read("certificates/"+record["file"])).hexdigest()==record["sha256"]
+        assert page.locator('main a[href*="founder-records"], main a[download]').count()==0
+        assert page.get_by_text("Contact the issuing institution", exact=False).count()==1
+        if not live:
+            for path in ("kennedy-phd.pdf","health-social-care-level-5.pdf","health-social-care-management-level-7.png","infection-prevention.pdf","Kingsley-Agbeso-certificates.zip","catalogue.json"):
+                assert page.request.get(origin+"/founder-records/"+path, max_redirects=0).status in (404,410)
         page.get_by_text("Create a photo ZIP on your phone",exact=True).click()
         page.context.set_offline(True)
         fixture=open("public/learn/computer.webp","rb").read()
@@ -97,7 +95,7 @@ try:
         page.get_by_text("Clear selection",exact=True).click()
         page.context.set_offline(False)
         fit()
-        print(width,"founder archive, four file hashes and offline duplicate-name photo ZIP passed")
+        print(width,"founder summary, six retired downloads and offline duplicate-name photo ZIP passed")
         assert page.goto(origin+"/academy",wait_until="networkidle").ok
         playback("computer")
         main=page.locator("main:has(#lesson)").last
