@@ -50,7 +50,7 @@ try:
  time.sleep(3)
  with sync_playwright() as p:
   calls=os.environ.get("CALLS_ONLY")=="yes"
-  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls or os.environ.get("CAMERA_ONLY")=="yes" or os.environ.get("RECOVERY_ONLY")=="yes" else []
+  flags=["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream","--allow-loopback-in-peer-connection"] if calls or os.environ.get("FILE_BACKUP_ONLY")=="yes" or os.environ.get("CAMERA_ONLY")=="yes" or os.environ.get("RECOVERY_ONLY")=="yes" else []
   b=p.chromium.launch(executable_path='/usr/bin/chromium',args=flags)
   def login(who):
    ctx=b.new_context(viewport={'width':390,'height':844})

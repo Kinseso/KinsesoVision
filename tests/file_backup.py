@@ -181,4 +181,34 @@ def check_file_backup(url,owner,other,post,get):
   timeline.get_by_text("Silent preview",exact=False).wait_for()
   assert not errors,errors
   print('PASS camera label, filters, comparison, mixed-format incident and export')
+ # Capture, back up and recover a disposable original using only the web interface.
+ page.goto(url+"/trust/app/evidence#import",wait_until="networkidle")
+ card.get_by_role("button",name="Record here with Kinseso").click()
+ desk=card.locator("#camera")
+ consent=card.get_by_label("I have permission to back up",exact=False)
+ consent.check()
+ startn=len(records())
+ desk.get_by_label("Clip length").select_option("4")
+ desk.get_by_label("I have permission to capture",exact=False).check()
+ desk.get_by_role("button",name="Open camera").click()
+ desk.get_by_role("button",name="Record 4 seconds").click()
+ desk.get_by_role("button",name="Queue original for my Vault").wait_for()
+ digest=desk.locator("code").inner_text()
+ with page.expect_download() as captured:desk.get_by_role("button",name="Save original video").click()
+ data0=captured.value.path().read_bytes()
+ assert hashlib.sha256(data0).hexdigest()==digest
+ desk.get_by_role("button",name="Queue original for my Vault").click()
+ assert len(records())==startn and choose.is_disabled() and not consent.is_checked()
+ assert card.get_by_role("combobox",name="Source",exact=True).input_value()=="Phone or computer"
+ consent.check()
+ choose.click()
+ card.get_by_text("1 verified · 0 skipped").wait_for()
+ saved=[i for i in records() if i.get("sha256")==digest]
+ assert len(saved)==1
+ recovered=saved[0]
+ assert get(other,"evidence/"+recovered["id"]).status==404
+ with page.expect_download() as recoveredfile:page.locator("#clip-"+recovered["id"]).get_by_role("button",name="Download original").click()
+ assert recoveredfile.value.path().read_bytes()==data0
+ assert not errors,errors
+ print("PASS Kinseso capture to Vault, revocation of earlier consent, fresh consent, one verified original, cross-account denial, identical download",len(data0))
  page.close()

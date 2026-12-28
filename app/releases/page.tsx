@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Use the Kinseso camera workspace</h2>
+   <p><a className="underline text-teal-200" href="/trust/demo#camera">Open a phone or webcam input</a> with permission, save a still or make a short local recording. Sound is optional. Save the original and its SHA-256 fingerprint before clearing the workspace.</p>
+   <p>Sign into the Vault to record and queue an original directly. Backup still requires your separate permission. You can compare a downloaded copy against the original in file review. Direct wireless controls for external dashcams remain under investigation.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Check dashcam clips before backup</h2>
    <p><a className="underline text-teal-200" href="/trust/demo#camera-fit">Check your camera requirements</a> for file backup, live video or control.</p>
    <p><a className="underline text-teal-200" href="/trust/demo#camera-check">Review camera files</a> on this device. Check up to four files, compare fingerprints, label views and mark times on playable clips. Save a silent excerpt from a compatible Motion JPEG AVI. Keep the original recordings. The review does not control a camera or upload footage.</p>

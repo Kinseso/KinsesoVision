@@ -5,6 +5,7 @@ import {views,readClip,reviewLimit,notes,setPoint,type Review,type View} from ".
 import {extensions,formats} from "../lib/video-files"
 import MjpegPlayer,{type Controls} from "./MjpegPlayer"
 import {excerpt} from "../lib/avi-excerpt"
+import CopyCheck from "./CopyCheck"
 import {routes} from "../lib/camera-adapters"
 import s from "./CameraReview.module.css"
 
@@ -169,6 +170,7 @@ function Inspection({queue,busy,insideVault}:Props){
      <p>{ext.toUpperCase()} · {(file.size/1e6).toFixed(2)} MB</p>
      <label>Local view label<select value={clip.view} onChange={e=>edit({...clip,view:e.target.value as View})}>{views.map(v=><option key={v}>{v}</option>)}</select></label>
      <small>SHA-256 of the selected file</small><code>{clip.sha256}</code>
+     <CopyCheck key={clip.sha256} source={file} expected={clip.sha256}/>
      <p>Save the labels, hashes and marks privately. No filenames or footage are included. Closing this panel clears the review.</p>
      <button type="button" onClick={()=>download(new Blob([JSON.stringify(notes(clips),null,2)],{type:"application/json"}),"kinseso-review.json")}>Save review notes</button>
     </div>

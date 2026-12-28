@@ -4,6 +4,7 @@ import {ArrowUpRight,ChevronRight,CirclePlay,CloudCheck,Download,Video} from "lu
 import styles from "./CameraStories.module.css"
 import CameraReview from "./CameraReview"
 import CameraFit from "./CameraFit"
+import CameraDesk from "./CameraDesk"
 import PracticeCase from "./PracticeCase"
 
 const equipment=[
@@ -104,6 +105,7 @@ export function Stories(){
   </div>
   <div className={styles.below}>
    <CameraFit pause={()=>video.current?.pause()}/>
+   <CameraDesk pause={()=>video.current?.pause()}/>
    <CameraReview onOpen={()=>video.current?.pause()}/>
    <PracticeCase onOpen={()=>video.current?.pause()}/>
    <div className={styles.process}>

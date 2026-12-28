@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react"
 import {CloudUpload,FolderSync,FileVideo2,ShieldCheck} from "lucide-react"
 import {backUp,BackupError,UnsupportedVideo,scan,scanPeriod,maxDepth,type Directory,type Picker,type Source} from "../lib/file-backup"
+import CameraDesk from "./CameraDesk"
 import CameraReview from "./CameraReview"
 import DesktopBackup from "./DesktopBackup"
 import {extensions} from "../lib/video-files"
@@ -16,6 +17,7 @@ const sources:Source[]=["Memory card","USB drive","Phone or computer"]
 export default function FileBackup({owner,used,capacity,refresh}:{
   owner:string;used:number;capacity:number;refresh:()=>Promise<void>
 }){
+  const [recordHere,workspace]=useState(false)
   const [source,setSource]=useState<Source>("Memory card")
   const [folder,enableFolder]=useState(false)
   const [nested,includeNested]=useState(false)
@@ -135,10 +137,15 @@ export default function FileBackup({owner,used,capacity,refresh}:{
     <p>Use a memory card, a USB drive or an exported phone video. No camera app or pairing required.</p>
     <p className={s.meta}>Up to 16 MB per file · {mb(Math.max(0,capacity-used))} account space available · Shared pilot limits apply</p>
     <details><summary>Connect a memory card or phone</summary>
-      <p>Stop recording and switch off the camera before removing the card. Connect a card reader to your computer or phone. On iPhone, choose Browse and look in Locations, or export a clip from the recorder app to Files.</p>
+      <p>Stop recording and switch off the camera before removing the card. Connect a card reader to your computer or phone. On iPhone, choose Browse and look in Locations, or select the original video in Files.</p>
       <p>Supported containers include MP4, MOV, AVI, M4V, WebM, MKV, TS, MTS and M2TS. Playback depends on your browser. For larger files, keep the original and export a short sample separately.</p>
     </details>
     <a href="/trust/demo#camera-fit" target="_blank" rel="noreferrer">Check camera requirements (new tab)</a>
+    {capacity>0&&(recordHere?<CameraDesk key={owner} busy={running||!!pending.length} queue={file=>{
+      if(running||pending.length)return
+      setSource("Phone or computer");setPending([file]);consent(false);report([]);problem("");summarise("")
+      notify("Original selected locally. Confirm permission and choose Back up selected videos.")
+    }}/>:<p><button className={s.outline} type="button" onClick={()=>workspace(true)}>Record here with Kinseso</button></p>)}
     <CameraReview insideVault busy={running||!!pending.length} queue={capacity>0?files=>{
       setSource("Memory card");setPending(files);consent(false);report([]);problem("");summarise("")
       notify("Files queued locally. Confirm the source and grant permission below, then start the backup.")

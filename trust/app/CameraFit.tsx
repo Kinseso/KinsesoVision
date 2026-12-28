@@ -9,7 +9,7 @@ const choices=[
   "Each sample is 16 MB or smaller. Supported containers include AVI, MP4, MOV, M4V, WebM, MKV, TS, MTS and M2TS.",
   "For playback, the browser must decode the video or the AVI must have one supported Motion JPEG video track. A file extension alone is insufficient."],
   limit:"Keep the original. A power-only cable cannot transfer files. If a clip exceeds the pilot limit, save it safely and use a shorter test recording."},
- {title:"Record live",icon:Video,headline:"Use a phone camera or webcam input",result:"Try a local preview",next:"Open SecureStream",checks:[
+ {title:"Record live",icon:Video,headline:"Use a phone camera or webcam input",result:"Try a local preview",next:"Try the camera here",checks:[
   "Your operating system offers the camera as a video input. USB cameras need webcam mode or a compatible capture device.",
   "Allow video access in a secure browser. Browser recording requires WebM recording support. The microphone stays off.",
   "Keep the recording page open, the device awake and the camera powered. Check the preview and choose the right lens before starting."],
@@ -42,7 +42,7 @@ export default function CameraFit({pause}:{pause:()=>void}){
     <b>{current.result}</b>
     <h3>{current.headline}</h3>
     <p>{current.limit}</p>
-    <a href={files?"#camera-check":"/trust/app/live"} onClick={()=>{
+    <a href={files?"#camera-check":selected===1?"#camera":"/trust/app/live"} onClick={()=>{
      pause()
      if(files){const panel=document.getElementById("camera-check");if(panel instanceof HTMLDetailsElement)panel.open=true}
     }}>{current.next}<ArrowDownRight size={18} aria-hidden/></a>
