@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Compare two camera angles</h2>
+   <p><a className="underline text-teal-200" href="/trust/demo#camera-check">Open local file review</a> and choose two compatible clips. Mark the same moment in each file, then compare overlapping footage side by side or picture in picture.</p>
+   <p>Save a labelled PNG and separate notes with both SHA-256 fingerprints. Times are requested offsets. Review is silent and local. Keep the original videos.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Connect a device</h2>
    <p><a className="underline text-teal-200" href="/trust/connect">Choose a phone camera, video file or Wi-Fi setup</a>. Open setup from a QR code or a prepared NFC tag. Compatible browsers can write a blank tag or check its public link.</p>
    <p>Tag and QR links only open setup. Back up readable recordings through the Vault. Direct Wi-Fi controls for external dashcams remain under evaluation.</p>

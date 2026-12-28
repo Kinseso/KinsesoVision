@@ -104,6 +104,36 @@ try:
         assert data[0]["endMs"]>data[0]["startMs"]==0 and data[1]["startMs"]==500
         assert data[1]["view"]=="Front" and data[1]["sha256"]==hashlib.sha256(mp4.read_bytes()).hexdigest()
         assert all(f.name not in raw for f in [avi,mp4,duplicate,invalid])
+        button("Compare views").click()
+        pair=card.locator('canvas[aria-label="Silent comparison of two local camera views"]')
+        assert pair.get_attribute("width")=="1280"
+        card.get_by_text("A 500 ms · B 0 ms",exact=True).wait_for()
+        scrub=card.get_by_label("Comparison position")
+        assert scrub.get_attribute("min")=="0" and int(scrub.get_attribute("max"))==1499
+        button("Play comparison").click()
+        p.wait_for_function("""Number(document.querySelector('[aria-label="Comparison position"]').value)>0""")
+        button("Pause comparison").click()
+        button("Go to marks").click()
+        card.get_by_text("A 500 ms · B 0 ms",exact=True).wait_for()
+        button("Picture in picture").click()
+        with p.expect_download() as pic:button("Save comparison PNG").click()
+        picbytes=pic.value.path().read_bytes()
+        assert picbytes.startswith(b"\x89PNG") and int.from_bytes(picbytes[16:20],"big")==1280
+        if os.environ.get("TAP_SHOTS"): Path(os.environ["TAP_SHOTS"]+"/inset.png").write_bytes(picbytes)
+        with p.expect_download() as pairlog:button("Save comparison notes").click()
+        note=pairlog.value.path().read_text()
+        ps=json.loads(note)
+        assert ps["kind"]=="Inset" and [i["requestedMs"] for i in ps["sources"]]==[500,0]
+        assert ps["sources"][0]["sha256"]==data[1]["sha256"] and ps["sources"][1]["sha256"]==digest and "front.mp4" not in note
+        button("Side by side").click()
+        p.wait_for_function("""!document.querySelector('[aria-label="Comparison position"]').disabled""")
+        scrub.press("End")
+        assert scrub.input_value()=="1499",scrub.input_value()
+        card.get_by_text("A 1999 ms · B 1499 ms",exact=True).wait_for()
+        fit()
+        button("Close comparison").click()
+        assert not pair.count()
+        print(width,"PASS two 1080p sources, 500 ms offset, overlap, play and pause, inset, labelled PNG, digest notes and end position")
         fit()
         card.locator(":scope > summary").click()
         card.locator("code").wait_for(state="detached")

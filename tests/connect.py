@@ -40,7 +40,7 @@ try:
     fit()
    button("NFC & QR").click()
    d.get_by_text("Tag writing is unavailable",exact=False).wait_for();fit()
-   assert d.get_by_role("img",name="QR code",exact=False).evaluate("img=>img.naturalWidth")>0
+   assert d.get_by_role("img",name="QR code",exact=False).evaluate("async img=>{await img.decode();return img.naturalWidth}")>0
    snap("qr")
    assert p.evaluate("calls===0 && writes.length===0")
    p.evaluate("""window.NDEFReader=class{

@@ -5,6 +5,7 @@ import {views,readClip,reviewLimit,notes,setPoint,type Review,type View} from ".
 import {extensions,formats} from "../lib/video-files"
 import MjpegPlayer,{type Controls} from "./MjpegPlayer"
 import {excerpt} from "../lib/avi-excerpt"
+import AngleReview from "./AngleReview"
 import CopyCheck from "./CopyCheck"
 import {routes} from "../lib/camera-adapters"
 import s from "./CameraReview.module.css"
@@ -175,6 +176,7 @@ function Inspection({queue,busy,insideVault}:Props){
      <button type="button" onClick={()=>download(new Blob([JSON.stringify(notes(clips),null,2)],{type:"application/json"}),"kinseso-review.json")}>Save review notes</button>
     </div>
    </div>
+   {clips.length>=2&&<AngleReview key={clips.map(c=>[c.sha256,c.from,c.view].join("-")).join("_")+selected} clips={clips} selected={selected} save={download} pause={()=>position()?.pause()}/>}
    <p><strong>Local review only.</strong> A fingerprint cannot prove when a scene occurred. A clip is backed up only after the Vault confirms verification.</p>
    {!online&&<p role="alert">Your device reports it is offline. Reconnect before backing up.</p>}
    {queue?<><p>Only the complete files will enter the queue. Apply labels again in the Vault. Check the source and permissions below before starting a backup.</p>

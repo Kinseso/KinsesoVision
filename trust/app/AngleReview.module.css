@@ -1,0 +1,8 @@
+.box{min-width:0;margin:18px 0;padding:clamp(13px,2.4vw,24px);border:1px solid #8bbeb4;border-radius:16px;overflow-wrap:anywhere}
+.box h3{font-size:21px;font-weight:700;margin:0}
+.box label{display:block;margin:14px 0}
+.box select,.box input{display:block;width:100%;max-width:28rem;min-height:40px;accent-color:#35bda8}
+.box .work input{max-width:none}
+.box canvas{width:100%;height:auto;display:block;background:#0b1e2c;border-radius:12px}
+.tools{display:flex;flex-wrap:wrap;gap:10px}
+.box button{white-space:normal;max-width:100%}
