@@ -18,10 +18,19 @@ def check(browser, width):
     mobile = width < 768
     context = browser.new_context(viewport=dict(width=width,height=820), is_mobile=mobile,
                                   has_touch=mobile, service_workers="block")
-    outbound, errors = [], []
+    outbound, errors, queries = [], [], []
     def intercept(route):
         req = route.request
         parts = urlsplit(req.url)
+        if req.method=="POST" and req.url==origin+"/api/v1/search":
+            item=req.post_data_json
+            queries.append(item)
+            assert "cookie" not in req.all_headers()
+            if item["q"]=="failure":
+                return route.fulfill(status=503)
+            return route.fulfill(json={"failed":[],"hits":[{"title":"Sample "+item["mode"],
+              "source":"Wikipedia","snippet":"A library catalogue contains a detailed list of the available books and documents.",
+              "url":"https://en.wikipedia.org/wiki/Library"}]})
         if req.method == "GET":
             if req.url.startswith(origin + "/"):
                 return route.continue_()
@@ -44,17 +53,11 @@ def check(browser, width):
         response=page.goto(origin+"/browser", wait_until="load")
         assert response.status==200 and page.url==origin+"/browser"
         main.get_by_text("Saved bookmarks unavailable on this device.").wait_for()
-        assert button("Google").get_attribute("aria-pressed")=="true"
+        assert button("Web").get_attribute("aria-pressed")=="true"
         assert button("Search").is_disabled()
     def check_layout():
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert not errors,errors
-    def arrived(params):
-        page.get_by_role("heading",name="Test destination reached").wait_for()
-        assert len(context.pages)==1 and page.url.startswith("https://www.google.com/search?")
-        assert outbound==[("www.google.com","/search",params,None)],outbound
-        outbound.clear()
-        check_layout()
     start()
     for invalid in ("  ", "javascript:void(0)", "http://example.org", "https://a:b@example.org"):
         box.fill(invalid)
@@ -62,19 +65,43 @@ def check(browser, width):
         box.press("Enter")
     box.fill("  café & C++ #1  ")
     check_layout()
-    assert not outbound
+    google=main.get_by_role("group",name="Optional search engines").get_by_role("link",name="Google",exact=False)
+    assert google.is_visible() and parse_qs(urlsplit(google.get_attribute("href")).query)["q"]==["café & C++ #1"]
+    assert not outbound and not queries
     box.press("Enter")
-    arrived({"q":["café & C++ #1"]})
-    page.go_back(wait_until="load")
-    box.wait_for()
-    assert page.url==origin+"/browser"
-    box.fill("nearest electric vehicle charging stations")
-    assert not outbound
+    main.get_by_text("Sample Web",exact=True).wait_for()
+    assert queries==[{"mode":"Web","q":"café & C++ #1","exact":False}]
+    assert page.url==origin+"/browser" and len(context.pages)==1 and not outbound
+    box.fill("British Library")
+    button("Exact phrase").click()
     if mobile:
         button("Search").tap()
     else:
         button("Search").click()
-    arrived({"q":["nearest electric vehicle charging stations"]})
+    main.get_by_text("KSEE highlights").wait_for()
+    for kind in ("Images","Videos","News","Web"):
+        main.get_by_role("group",name="Result type").get_by_role("button",name=kind,exact=True).click()
+        main.get_by_text("Sample "+kind,exact=True).wait_for()
+        assert queries[-1]=={"q":"British Library","mode":kind,"exact":True}
+        check_layout()
+    button("＋ New tab").click()
+    box.fill("failure")
+    box.press("Enter")
+    button("Try again").wait_for()
+    button("Close tab").click()
+    main.get_by_text("Sample Web",exact=True).wait_for()
+    assert len(queries)==7
+    button("Private").click()
+    assert not box.input_value() and not button("Bookmark").count()
+    box.fill("innovator founder")
+    box.press("Enter")
+    main.locator('a[href="https://www.gov.uk/innovator-founder-visa"]').wait_for()
+    assert button("Back").is_disabled()
+    assert not main.locator('a[href^="https://www.google.com"]').count()
+    button("Exit private").click()
+    assert box.input_value()=="British Library"
+    main.get_by_text("Sample Web",exact=True).wait_for()
+    check_layout()
     start()
     button("Kinseso").click()
     box.fill("renewal")
@@ -91,14 +118,7 @@ def check(browser, width):
     box.press("Enter")
     main.get_by_text("0 Kinseso results",exact=True).wait_for()
     assert not outbound and page.url==origin+"/browser"
-    button("Google").click()
-    main.locator("summary").filter(has_text="Google search options").click()
-    button("Images").click()
-    button("Exact phrase").click()
-    check_layout()
-    assert not outbound
-    button("Search").click()
-    arrived({"q":['"unique synthetic test phrase"'],"tbm":["isch"]})
+    assert len(queries)==7 and not outbound
     start()
     box.fill("example.org/path")
     box.press("Enter")
@@ -108,7 +128,7 @@ def check(browser, width):
     assert outbound==[("example.org","/path",{},None)] and len(context.pages)==1
     check_layout()
     context.close()
-    print(width,"signed-out Search, Enter, Back, site-only filters, exact images, address fallback, no pre-submit traffic passed (intercepted destinations)")
+    print(width,"signed-out Web, Enter, touch, media/news, KSEE, tabs, offline index, private, filters, fallback passed (simulated sources)")
 
 try:
     with sync_playwright() as pw:

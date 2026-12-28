@@ -80,23 +80,23 @@ test("Quotes keep cover categories separate and total instalments including fees
 test("Local web search returns directory aliases and article content",()=>{
  let query="renewal"
  const directory=load("app/Directory.tsx",{})
- const Search=load("app/SearchDesk.tsx",{react:{...React,useState:x=>[Array.isArray(x)&&x[0]?.entries?[{...x[0],term:query}]:x,()=>{}]},"./SearchDesk.module.css":{},"./Directory":directory,"./articles":load("app/articles.ts",{})}).default
+ const Search=load("app/SearchDesk.tsx",{react:{...React,useState:x=>[Array.isArray(x)&&x[0]?.entries?[{...x[0],term:query}]:x,()=>{}]},"./SearchDesk.module.css":{},"./browser-engine/panel":{},"./browser-engine/rank":require("../app/browser-engine/rank.ts"),"./browser-engine/voice":{Voice:()=>null},"./Directory":directory,"./articles":load("app/articles.ts",{})}).default
  const html=()=>renderToStaticMarkup(React.createElement(Search))
  assert.match(html(),/href="\/insurance"/)
  assert.match(html(),/href="\/blog\/compare-cover"/)
  query="camera gps"
  assert.match(html(),/href="\/trust\/app\/live"/)
 })
-test("Guest search submits words to Google only in web mode and refuses unsafe addresses",()=>{
+test("Web search posts only on submit and keeps credentialed addresses and local searches out of provider traffic",()=>{
  const directory=load("app/Directory.tsx",{})
- let term="",scope="Google",exact=false,mode="Web"
+ let term="",scope="Web",exact=false,mode="Web"
  const Search=load("app/SearchDesk.tsx",{react:{...React,
   useState:x=>[Array.isArray(x)&&x[0]?.entries?[{...x[0],term,scope,mode,exact}]:x,()=>{}],
-  useEffect:()=>{},useRef:()=>({current:null})},
-  "./SearchDesk.module.css":{},"./Directory":directory,"./articles":load("app/articles.ts",{})}).default
+  useEffect:()=>{},useRef:current=>({current})},
+  "./SearchDesk.module.css":{},"./browser-engine/panel":{},"./browser-engine/rank":require("../app/browser-engine/rank.ts"),"./browser-engine/voice":{Voice:()=>null},"./Directory":directory,"./articles":load("app/articles.ts",{})}).default
  const calls=[]
- const previous=global.window
- global.window={location:{assign:url=>calls.push(url)}}
+ const previous=global.fetch
+ global.fetch=async (url,init)=>{calls.push([url,init.credentials,JSON.parse(init.body)]);return Response.json({hits:[],failed:[]})}
  const submit=()=>{
   const form=Search().props.children[1].props.children.find(c=>c.type==="form")
   let prevented=false
@@ -108,17 +108,12 @@ test("Guest search submits words to Google only in web mode and refuses unsafe a
   term="  £5 & C++ #1  "
   for(scope of ["Kinseso","Apps","Articles"])submit()
   assert.deepEqual(calls,[])
-  scope="Google"
+  scope="Web"
   submit()
-  assert.deepEqual(calls,["https://www.google.com/search?q=%C2%A35+%26+C%2B%2B+%231"])
   exact=true
-  mode="Images"
   submit()
-  assert.equal(calls[1],"https://www.google.com/search?q=%22%C2%A35+%26+C%2B%2B+%231%22&tbm=isch")
- }finally{
-  if(previous===undefined)delete global.window
-  else global.window=previous
- }
+  assert.deepEqual(calls,[false,true].map(exact=>["/api/v1/search","omit",{q:"£5 & C++ #1",mode:"Web",exact}]))
+ }finally{global.fetch=previous}
 })
 test("Vehicle edits invalidate the quote and review for that policy type",()=>{
  const {changeDetails,changeCost}=load("app/Insurance.tsx",{})

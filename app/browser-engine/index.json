@@ -1,0 +1,445 @@
+{
+  "date": "2026-12-28",
+  "pages": [
+    {
+      "title": "UK bank holidays - GOV.UK",
+      "url": "https://www.gov.uk/bank-holidays",
+      "snippet": "Find out when bank holidays are in England, Wales, Scotland and Northern Ireland - including past and future bank holidays"
+    },
+    {
+      "title": "Passports, travel and living abroad - GOV.UK",
+      "url": "https://www.gov.uk/browse/abroad",
+      "snippet": "Includes renewing passports and travel advice by country"
+    },
+    {
+      "title": "Benefits - GOV.UK",
+      "url": "https://www.gov.uk/browse/benefits",
+      "snippet": "Includes eligibility, appeals, tax credits and Universal Credit"
+    },
+    {
+      "title": "Births, deaths, marriages and care - GOV.UK",
+      "url": "https://www.gov.uk/browse/births-deaths-marriages",
+      "snippet": "Parenting, civil partnerships, divorce and Lasting Power of Attorney"
+    },
+    {
+      "title": "Business and self-employed - GOV.UK",
+      "url": "https://www.gov.uk/browse/business",
+      "snippet": "Tools and guidance for businesses"
+    },
+    {
+      "title": "Business debt and continuity options - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/business-debt-continuity-options",
+      "snippet": "Help with financial problems and options for business turnaround or closure"
+    },
+    {
+      "title": "Business innovation, protection and cyber security - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/business-innovation-protection-cyber-security",
+      "snippet": "Get research and development (R&D) funding, protect your intellectual property, and comply with data protection rules"
+    },
+    {
+      "title": "Business tax and returns - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/business-tax-returns",
+      "snippet": "Understand, file and pay your business taxes"
+    },
+    {
+      "title": "Business waste - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/business-waste",
+      "snippet": "Manage waste, recycling and producer duties"
+    },
+    {
+      "title": "Buying and selling outside of Great Britain - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/buying-selling-outside-great-britain",
+      "snippet": "Import goods to Great Britain and export goods"
+    },
+    {
+      "title": "Childcare and education providers - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/childcare-education-providers",
+      "snippet": "Register services and meet education and childcare standards"
+    },
+    {
+      "title": "Commercial transport and logistics - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/commercial-transport-logistics",
+      "snippet": "Transport operator licences, safety and training"
+    },
+    {
+      "title": "Construction and property management - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/construction-property-management",
+      "snippet": "Build, develop, rent out property or run construction services"
+    },
+    {
+      "title": "Employ people - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/employ-people",
+      "snippet": "Hire staff, pay people, and meet employer duties"
+    },
+    {
+      "title": "Energy and utility suppliers - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/energy-utility-suppliers",
+      "snippet": "Get energy licences and meet environmental rules"
+    },
+    {
+      "title": "Farming, forestry and fishing businesses - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/farming-forestry-fishing",
+      "snippet": "Run a farm, manage woodland or operate a commercial fishing business"
+    },
+    {
+      "title": "Food, hospitality and retail - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/food-hospitality-retail",
+      "snippet": "Start and run your restaurant, café, pub, shop or food business"
+    },
+    {
+      "title": "Grow your business - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/grow-your-business",
+      "snippet": "Finance growth, innovate and win work"
+    },
+    {
+      "title": "Healthcare, life sciences and social care - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/healthcare-life-sciences-social-care",
+      "snippet": "Run a care home, medical practice, pharmacy, life sciences or health service business"
+    },
+    {
+      "title": "Keep your business running - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/keep-your-business-running",
+      "snippet": "Meet legal duties, file reports and manage risk"
+    },
+    {
+      "title": "Manufacturing and industry - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/manufacturing-industry",
+      "snippet": "Run a factory, production facility or industrial operation"
+    },
+    {
+      "title": "Media, creative and entertainment - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/media-creative-entertainment",
+      "snippet": "Regulations and tax reliefs for creative, broadcasting and gambling businesses"
+    },
+    {
+      "title": "Mining, quarrying and extraction - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/mining-quarrying-extraction",
+      "snippet": "Safety, permits, environmental impact and legacy issues"
+    },
+    {
+      "title": "Professional and financial services - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/professional-financial-services",
+      "snippet": "Start and run an accountancy, legal, financial advice or other professional practice"
+    },
+    {
+      "title": "Running a charity or non-profit - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/running-charity",
+      "snippet": "Set up your organisation, understand trustee duties, and manage finances and funding"
+    },
+    {
+      "title": "Sell or transfer your business - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/sell-transfer-your-business",
+      "snippet": "Includes managing sales and mergers, and updating tax and records"
+    },
+    {
+      "title": "Space and aerospace - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/space-aerospace",
+      "snippet": "Build aircraft, operate space missions or provide aviation services"
+    },
+    {
+      "title": "Start your business - GOV.UK",
+      "url": "https://www.gov.uk/browse/business/start-your-business",
+      "snippet": "Plan, set up and register a business"
+    },
+    {
+      "title": "Driving and transport - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving",
+      "snippet": "Includes vehicle tax, MOT and driving licences"
+    },
+    {
+      "title": "Transport and driving businesses - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/businesses",
+      "snippet": "Vehicle operators and licences, managing vehicles and employing drivers"
+    },
+    {
+      "title": "Buy, sell or scrap a vehicle - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/buy-sell-scrap-vehicle",
+      "snippet": "Buy or sell a vehicle, check a used vehicle, written off vehicles, scrapping a vehicle"
+    },
+    {
+      "title": "Clean air zones, emissions and electric vehicles - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/clean-air-zones-emissions-electric-vehicles",
+      "snippet": "Congestion charges, vehicle emissions, ebikes and electric cars"
+    },
+    {
+      "title": "Driving with medical conditions, Blue Badges and transport for disabled people - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/disability-health-condition",
+      "snippet": "Check and report your medical condition, get a Blue Badge, mobility scooters and bus passes"
+    },
+    {
+      "title": "HGV, bus and coach drivers - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/drivers-lorries-buses",
+      "snippet": "Become a HGV or bus driver, find training, drivers' hours rules, specialist tests"
+    },
+    {
+      "title": "Reporting vehicle and driving offences - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/driving-enforcing-the-law",
+      "snippet": "Reporting untaxed or abandoned vehicles and other crimes"
+    },
+    {
+      "title": "Driving licences - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/driving-licences",
+      "snippet": "Apply for, renew or update your licence, view or share your driving licence, add new categories"
+    },
+    {
+      "title": "Driving in the UK and abroad - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/driving-uk-and-abroad",
+      "snippet": "Using a foreign licence in the UK, driving abroad, toll roads and DART charge, bringing a vehicle to the UK"
+    },
+    {
+      "title": "The Highway Code, road safety and vehicle rules - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/highway-code-road-safety",
+      "snippet": "Rules for motorists, cyclists and pedestrians and road safety"
+    },
+    {
+      "title": "Driving tests and learning to drive or ride - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/learning-to-drive",
+      "snippet": "Find driving lessons, book and manage theory and driving tests, tests for different vehicles"
+    },
+    {
+      "title": "Build or adapt a vehicle - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/manufacture-adapt-vehicle",
+      "snippet": "Vehicle approval, registering a vehicle, manufacturing regulations"
+    },
+    {
+      "title": "Number plates, vehicle registration and log books - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/number-plate",
+      "snippet": "Update details in your (V5C) log book, get a personalised number plate or trade licence plate"
+    },
+    {
+      "title": "Parking and public transport - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/parking-public-transport-environment",
+      "snippet": "Public transport and bus passes, parking and blue badges"
+    },
+    {
+      "title": "Penalty points, fines and driving bans - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/penalty-points-fines-bans",
+      "snippet": "Penalties and fines, speeding, drink-driving, parking fines, appeals"
+    },
+    {
+      "title": "Teaching people to drive - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/teaching-people-to-drive",
+      "snippet": "Become an instructor, book and manage tests, manage your ADI registration"
+    },
+    {
+      "title": "Vehicle and driver data and information - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/vehicle-and-driver-information",
+      "snippet": "Get vehicle information, check MOT history, check driving licence history"
+    },
+    {
+      "title": "Vehicle tax, MOT and insurance - GOV.UK",
+      "url": "https://www.gov.uk/browse/driving/vehicle-tax-mot-insurance",
+      "snippet": "Pay or cancel vehicle tax, register your vehicle off road, book or check an MOT, insurance"
+    },
+    {
+      "title": "Education and learning - GOV.UK",
+      "url": "https://www.gov.uk/browse/education",
+      "snippet": "Includes student loans, admissions and apprenticeships"
+    },
+    {
+      "title": "Housing and local services - GOV.UK",
+      "url": "https://www.gov.uk/browse/housing-local-services",
+      "snippet": "Owning or renting and council services"
+    },
+    {
+      "title": "Money and tax - GOV.UK",
+      "url": "https://www.gov.uk/browse/tax",
+      "snippet": "Includes debt and Self Assessment"
+    },
+    {
+      "title": "Visas and immigration - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration",
+      "snippet": "Apply to visit, work, study, settle or seek asylum in the UK"
+    },
+    {
+      "title": "Travelling to the UK - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/arriving-in-the-uk",
+      "snippet": "Moving your belongings, going through customs and tax"
+    },
+    {
+      "title": "Seek protection or asylum - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/asylum",
+      "snippet": "Claiming asylum as a refugee, the asylum process and support"
+    },
+    {
+      "title": "Commonwealth citizens and British nationals (overseas) - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/commonwealth-british-nationals-overseas",
+      "snippet": "BNO visa, right of abode, UK Ancestry visa"
+    },
+    {
+      "title": "EU, EEA and Swiss citizens - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/eu-eea-swiss",
+      "snippet": "Settled and pre-settled status, EU Settlement Scheme family permit, Frontier Worker permit"
+    },
+    {
+      "title": "Family in the UK - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/family-visas",
+      "snippet": "Partner, spouse, dependant and family member visas and permits"
+    },
+    {
+      "title": "Immigration appeals and status problems - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/immigration-appeals",
+      "snippet": "Appeal against a visa, settlement or asylum decision, immigration status problems"
+    },
+    {
+      "title": "Live permanently in the UK - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/settle-in-the-uk",
+      "snippet": "Ways to settle in the UK, indefinite leave to remain (ILR) and routes to British citizenship"
+    },
+    {
+      "title": "Study in the UK - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/student-visas",
+      "snippet": "Student visas for courses, degrees and independent schools"
+    },
+    {
+      "title": "Visit the UK - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/tourist-short-stay-visas",
+      "snippet": "Visit for tourism, business or a short stay (up to 6 months), airport transit visas"
+    },
+    {
+      "title": "Ukrainians and their families - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/ukrainian-nationals",
+      "snippet": "Find the right visa, Homes for Ukraine Sponsorship scheme, Ukraine Permission Extension scheme, Ukraine Family Scheme visa"
+    },
+    {
+      "title": "What you need to do - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/what-you-need-to-do",
+      "snippet": "Check if you need a UK Visa, electronic travel authorisation (ETA) or get access to an eVisa to prove your immigration status if you’re not a British citizen or Irish national"
+    },
+    {
+      "title": "Work in the UK - GOV.UK",
+      "url": "https://www.gov.uk/browse/visas-immigration/work-visas",
+      "snippet": "Skilled Worker visa, Graduate visa, other work visas, right to work"
+    },
+    {
+      "title": "Working, jobs and pensions - GOV.UK",
+      "url": "https://www.gov.uk/browse/working",
+      "snippet": "Includes holidays, finding a job and redundancy"
+    },
+    {
+      "title": "Armed forces - GOV.UK",
+      "url": "https://www.gov.uk/browse/working/armed-forces",
+      "snippet": "Includes reserve forces and armed forces pensions, benefits and financial assistance"
+    },
+    {
+      "title": "Finding a job - GOV.UK",
+      "url": "https://www.gov.uk/browse/working/finding-job",
+      "snippet": "Job search, Jobseeker's Allowance (JSA), job offers, right to work share codes, apprenticeships and volunteering"
+    },
+    {
+      "title": "Check the MOT status of a vehicle - GOV.UK",
+      "url": "https://www.gov.uk/check-mot-status",
+      "snippet": "Find out the MOT test status of a vehicle - check the date of the MOT test and the expiry date of an MOT test pass."
+    },
+    {
+      "title": "Check if a vehicle is taxed - GOV.UK",
+      "url": "https://www.gov.uk/check-vehicle-tax",
+      "snippet": "Check and report if a vehicle has up-to-date vehicle tax or is 'off road' (SORN)"
+    },
+    {
+      "title": "Find a job - GOV.UK",
+      "url": "https://www.gov.uk/find-a-job",
+      "snippet": "Search and apply for jobs in Great Britain using ‘Find a job’."
+    },
+    {
+      "title": "Graduate visa: Overview - GOV.UK",
+      "url": "https://www.gov.uk/graduate-visa",
+      "snippet": "Apply for a Graduate route visa if you’ve been on a student visa and want to stay in the UK to work - eligibility, fees, documents, extend, bring your partner and children."
+    },
+    {
+      "title": "Innovator Founder visa: Overview - GOV.UK",
+      "url": "https://www.gov.uk/innovator-founder-visa",
+      "snippet": "Apply for an Innovator Founder visa if you've been endorsed for a business idea: eligibility, documents, extend or switch, bring your family."
+    },
+    {
+      "title": "Register to vote - GOV.UK",
+      "url": "https://www.gov.uk/register-to-vote",
+      "snippet": "Register to vote to take part in elections in the UK. Includes how to get on the electoral register and how to update your address on the register."
+    },
+    {
+      "title": "Set up a business - GOV.UK",
+      "url": "https://www.gov.uk/set-up-business",
+      "snippet": "Choosing a legal structure when you're starting a business: the differences between being a sole trader and a limited company, including legal risk, registration and taxes."
+    },
+    {
+      "title": "Student visa : Overview - GOV.UK",
+      "url": "https://www.gov.uk/student-visa",
+      "snippet": "Apply for a Student visa to study in the UK if you're 16 or over - eligibility, extend or switch your visa, how much it costs and how long it takes"
+    },
+    {
+      "title": "Kinseso Vision | TrustCloud and creator tools",
+      "url": "https://www.kinsesogroups.co.uk/",
+      "snippet": "Explore Kinseso services, from Creative Pilot and Social Hub to route planning, business analytics and cloud recording tools."
+    },
+    {
+      "title": "Product guides | Kinseso Vision",
+      "url": "https://www.kinsesogroups.co.uk/blog",
+      "snippet": "Read practical guides to recording, checking clips, comparing cover and placing a test order."
+    },
+    {
+      "title": "Two quotes, one renewal date",
+      "url": "https://www.kinsesogroups.co.uk/blog/compare-cover",
+      "snippet": "An annual premium of £540 and a plan costing £45 a month can look identical. Check the first payment. If the second offer requires £80 up front plus eleven payments of £45, it costs £575 before extra fees."
+    },
+    {
+      "title": "Make a short clip readable without sound",
+      "url": "https://www.kinsesogroups.co.uk/blog/first-clip",
+      "snippet": "Choose one original photo with a quiet area behind the text. Write a short headline that makes sense without audio. Preview it on a small screen and check that the letters stand out."
+    },
+    {
+      "title": "From a basket to a test order",
+      "url": "https://www.kinsesogroups.co.uk/blog/first-order",
+      "snippet": "Try the Express delivery sample. Choose Morning and add two parcels. The basket should show £9.98. Change one to Afternoon by reducing the first quantity and adding a separate option."
+    },
+    {
+      "title": "How to check a recording reached the vault",
+      "url": "https://www.kinsesogroups.co.uk/blog/recording-check",
+      "snippet": "Use a blank wall or an object you own for a short test. Leave the recording page open while clips upload. Watch for the upload confirmation before closing the tab."
+    },
+    {
+      "title": "Multi-stop route planner | Kinseso Vision",
+      "url": "https://www.kinsesogroups.co.uk/map",
+      "snippet": "Plan stops, reorder places and download an itinerary. Start from a landmark or preview your approximate location."
+    },
+    {
+      "title": "TrustCloud camera backup | Kinseso Vision",
+      "url": "https://www.kinsesogroups.co.uk/trust",
+      "snippet": "Explore the TrustCloud pilot for dashcams and other cameras. See how verified clips can be recovered after a device is lost."
+    },
+    {
+      "title": "Connect a phone or camera | Kinseso TrustCloud",
+      "url": "https://www.kinsesogroups.co.uk/trust/connect",
+      "snippet": "Set up a phone camera or webcam, import an original from a card and learn which Wi-Fi cameras can supply video to Kinseso TrustCloud."
+    },
+    {
+      "title": "Dashcam recovery demo | TrustCloud",
+      "url": "https://www.kinsesogroups.co.uk/trust/demo",
+      "snippet": "Watch a simulated break-in, replay a saved clip and follow a sample recording through a case review."
+    },
+    {
+      "title": "Evidence Vault and recording recovery | TrustCloud",
+      "url": "https://www.kinsesogroups.co.uk/trust/evidence-vault",
+      "snippet": "Learn how to replay a verified clip, keep a separate copy and check file integrity with the TrustCloud pilot."
+    },
+    {
+      "title": "Frequently asked questions | Kinseso Vision",
+      "url": "https://www.kinsesogroups.co.uk/trust/faq",
+      "snippet": "Find answers about TrustCloud, recording storage and using the Kinseso pilot."
+    },
+    {
+      "title": "KSEE motion review | TrustCloud",
+      "url": "https://www.kinsesogroups.co.uk/trust/ksee",
+      "snippet": "See how the pilot highlights changes in brightness for manual review and why a motion flag alone cannot identify an accident."
+    },
+    {
+      "title": "Free pilot limits | TrustCloud",
+      "url": "https://www.kinsesogroups.co.uk/trust/pricing",
+      "snippet": "Check the free pilot’s device, upload and storage limits and see how long verified recordings remain available."
+    },
+    {
+      "title": "SecureStream recording and camera setup | TrustCloud",
+      "url": "https://www.kinsesogroups.co.uk/trust/securestream",
+      "snippet": "Learn about recording with a browser camera, importing clips from a memory card and checking that a backup has finished."
+    }
+  ]
+}
