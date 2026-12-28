@@ -112,7 +112,7 @@ export default function Releases(){
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Browse the founder archive</h2>
    <p><a className="underline" href="/academy">Kinseso Academy</a> now has 12 lessons in English and French. Try conversion rates, forecast errors and classifier performance in the new data labs. Finish all 12 challenges and quizzes to download a personalised self-study certificate.</p>
-   <p>Read four certificates, download a ZIP with file checksums and browse a descriptive index of the award photographs.</p>
+   <p>The archive now summarises four qualifications and training records alongside a descriptive index of award photographs.</p>
    <a className="underline text-teal-200" href="/founder-archive">Open the archive</a>
   </article>
   <article className="rounded-2xl border border-slate-700 p-6 space-y-4">

@@ -270,7 +270,7 @@ function Info({ path }: { path: string }) {
               <h2>Kingsley Agbeso</h2>
               <a href="/founder#pilot">Try the TrustCloud recovery test and share feedback</a>
               <p>Kingsley’s studies include an MSc in Applied Artificial Intelligence and Data Analytics at the University of Bradford and a PhD specialising in AI Data Analytics in Healthcare from Kennedy University in Saint Lucia.</p>
-              <p><a href="/founder-archive">Founder archive and certificates</a> · <a href="#recognition">Awards and fellowships</a> · <a href="#press">Media coverage</a></p>
+              <p><a href="/founder-archive">Founder archive and training summary</a> · <a href="#recognition">Awards and fellowships</a> · <a href="#press">Media coverage</a></p>
               <p>Kingsley founded Kinseso in Bradford after losing the footage he needed when his dashcam was stolen. That experience led to a practical question. How could a recording survive the loss of the camera?</p>
               <p>Today, his work at Kinseso also includes <a href="/academy">Kinseso Academy</a>, where young people can explore computers, train a small AI model and learn to question what the numbers tell them.</p>
               <p><a href="https://find-and-update.company-information.service.gov.uk/company/17325555/officers" rel="noreferrer">Companies House</a> records Kingsley Iziegbe Agbeso as a director of K&amp;B Groups Ltd, appointed on 7 July 2026.</p>
@@ -290,7 +290,7 @@ function Info({ path }: { path: string }) {
           </p>
           <div id="recognition" style={{scrollMarginTop:100,marginTop:30}}>
             <h3>Awards and professional recognition</h3>
-            <p>From certificates and awards shared by Kingsley Agbeso.</p>
+            <p>Based on information supplied by Kingsley Agbeso.</p>
             <ul style={{padding:0,listStyle:"none",display:"grid",gap:18}}>
               <li><strong>2026 African Debt Recovery Icon</strong><br/>
                 The Global Excellence Awards for Financial Consultants and Debt Recovery Business Leaders in Africa recognised Kingsley’s contributions to professional and ethical practice in debt recovery in Abuja, Nigeria, in November 2026.</li>
