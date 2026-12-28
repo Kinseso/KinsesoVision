@@ -29,6 +29,7 @@
 .toolbar .submit:disabled{opacity:1;background:#244459;color:#c5d7df;border-color:#365b70}
 .filters{gap:6px}
 .filters button{border-radius:22px;min-height:38px;font-size:13px;padding:7px 13px}
+.filters button.exact{display:inline-block}
 .filters button[aria-pressed=true]{background:#194745;color:#8af6e7;border-color:#529c95}
 .info{font-size:14px;color:#b2ccda;padding-block:5px 10px}
 .info button{flex:none}
@@ -71,7 +72,8 @@
  .brand>span{width:36px;height:36px;border-radius:11px}
  .brand svg{width:22px}
  .filters{gap:4px}
- .filters button{padding:6px 10px}
+ .filters button{padding:6px 8px}
+ .filters .phrase{display:none}
  .info{font-size:13px}
  .toolbar .box input{font-size:16px}
  .toolbar label.box{padding-inline:10px}

@@ -55,7 +55,7 @@ export const serviceInfo:Record<ServicePath,readonly [Use,string]>={
  "/beauty":["Tool","Plan a sample consultation and estimate costs."],
  "/salon":["Tool","Compare services without making a booking."],
  "/fashion":["Tool","Build a sample outfit and compare costs."],
- "/browser":["Tool","Search Kinseso or choose an external search provider."],
+ "/browser":["Tool","Search the web or Kinseso without signing in."],
  "/map":["Tool","Plan a route using public landmarks."],
  "/marketplace":["Simulation","Create a sample basket without placing a live order."],
  "/insurance":["Tool","Compare your own estimates. No advice or cover is provided."],

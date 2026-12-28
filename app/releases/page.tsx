@@ -7,6 +7,10 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Search without signing in</h2>
+   <p>In <a className="underline text-teal-200" href="/browser">Kinseso Browser</a>, enter a search and press Enter or tap Search to open Google results in the same tab. Choose Kinseso, Apps or Articles to keep your search on this site.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Compare two camera angles</h2>
    <p><a className="underline text-teal-200" href="/trust/demo#camera-check">Open local file review</a> and choose two compatible clips. Mark the same moment in each file, then compare overlapping footage side by side or picture in picture.</p>
    <p>Save a labelled PNG and separate notes with both SHA-256 fingerprints. Times are requested offsets. Review is silent and local. Keep the original videos.</p>

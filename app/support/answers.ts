@@ -40,7 +40,7 @@ const topics:[RegExp,string,string][]=[
  [/profile|bio/,"Open My profile to edit your Social Hub name and bio. Dating profiles are separate.","/profile"],
  [/alert|notification|setting/,"Open Settings and alerts to review your account preferences.","/trust/app/settings"],
  [/status|statistic|analytics/,"Open My activity to refresh your personal totals.","/stats"],
- [/browser|web search/,"Enter a search term to search Kinseso first. Choose a search mode to open Google in a new tab.","/browser"],
+ [/browser|web search/,"No sign-in is needed. Type a query and press Enter or Search for Google results in this tab. Select Kinseso, Apps or Articles to search locally.","/browser"],
  [/arrival|gateway/,"ArrivalID helps organise a checklist. Gateway referrals are simulations.","/trust/app/arrival-id"],
  [/^hi$|^hello|^hey|help$|what can you do/,"Ask about an order, your account, insurance, recording or any Kinseso menu. Choose Talk to a person whenever you need staff.","/test-centre"]
 ]

@@ -95,12 +95,13 @@ try:
         assert menu.get_attribute("open") is None
         print(width,"header, six filters, reset, shortcut and browser search passed")
         box=main.get_by_role("searchbox")
+        button("Kinseso").click()
         for value in ["Test recording","clips & cameras + SD"]:
             box.fill(value)
             box.press("Enter")
             button("Bookmark").click()
         button("Exact phrase").click()
-        main.locator("summary").filter(has_text="Search Google").click()
+        main.locator("summary").filter(has_text="Google search options").click()
         button("Images").click()
         for host in ["www.google.com","duckduckgo.com","www.bing.com"]:
             a=main.locator('a[href^="https://'+host+'/"]')
@@ -119,6 +120,7 @@ try:
         button("Close tab").click()
         button("Forget closed tab").click()
         assert not button("Reopen closed tab").count()
+        button("Kinseso").click()
         box.fill("x"*250)
         box.press("Enter")
         for _ in range(11):button("＋ New tab").click()

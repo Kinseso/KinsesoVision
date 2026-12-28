@@ -42,6 +42,7 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),page.url
             assert not errors,errors
         go("/browser")
+        button("Kinseso").click()
         box=main.get_by_role("searchbox")
         box.fill("renewal")
         box.press("Enter")

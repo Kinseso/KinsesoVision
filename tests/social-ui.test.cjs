@@ -87,6 +87,39 @@ test("Local web search returns directory aliases and article content",()=>{
  query="camera gps"
  assert.match(html(),/href="\/trust\/app\/live"/)
 })
+test("Guest search submits words to Google only in web mode and refuses unsafe addresses",()=>{
+ const directory=load("app/Directory.tsx",{})
+ let term="",scope="Google",exact=false,mode="Web"
+ const Search=load("app/SearchDesk.tsx",{react:{...React,
+  useState:x=>[Array.isArray(x)&&x[0]?.entries?[{...x[0],term,scope,mode,exact}]:x,()=>{}],
+  useEffect:()=>{},useRef:()=>({current:null})},
+  "./SearchDesk.module.css":{},"./Directory":directory,"./articles":load("app/articles.ts",{})}).default
+ const calls=[]
+ const previous=global.window
+ global.window={location:{assign:url=>calls.push(url)}}
+ const submit=()=>{
+  const form=Search().props.children[1].props.children.find(c=>c.type==="form")
+  let prevented=false
+  form.props.onSubmit({preventDefault(){prevented=true}})
+  assert.ok(prevented)
+ }
+ try{
+  for(term of [" ","javascript:void(0)","//example.org","https://a:b@example.org","http://example.org"])submit()
+  term="  £5 & C++ #1  "
+  for(scope of ["Kinseso","Apps","Articles"])submit()
+  assert.deepEqual(calls,[])
+  scope="Google"
+  submit()
+  assert.deepEqual(calls,["https://www.google.com/search?q=%C2%A35+%26+C%2B%2B+%231"])
+  exact=true
+  mode="Images"
+  submit()
+  assert.equal(calls[1],"https://www.google.com/search?q=%22%C2%A35+%26+C%2B%2B+%231%22&tbm=isch")
+ }finally{
+  if(previous===undefined)delete global.window
+  else global.window=previous
+ }
+})
 test("Vehicle edits invalidate the quote and review for that policy type",()=>{
  const {changeDetails,changeCost}=load("app/Insurance.tsx",{})
  const info={"CarQuote:review":"yes","CarQuote:fee":"30","VanQuote:fee":"20",CarAProvider:"demo"}

@@ -9,7 +9,7 @@ const destinations=[
  ["TrustCloud","/trust/app/dashboard",ShieldCheck],["Marketplace","/marketplace",ShoppingBag],
  ["Academy","/academy",BookOpen],["Map","/map",MapPin],["Blog","/blog",Compass],["All apps","/#all-apps",LayoutGrid]
 ] as const
-const blank=()=>({term:"",mode:"Web",exact:false,scope:"All",entries:[""],index:0})
+const blank=()=>({term:"",mode:"Web",exact:false,scope:"Google",entries:[""],index:0})
 const modes:Record<string,string>={Web:"",Images:"isch",Videos:"vid",News:"nws"}
 const key="kinseso.browser.bookmarks.v1"
 function destination(value:string){
@@ -29,6 +29,7 @@ export default function SearchDesk(){
  const tab=tabs[active],{term,exact,scope,mode,entries,index}=tab
  const [saved,save]=useState<string[]>([]),[notice,tell]=useState("")
  const input=useRef<HTMLInputElement>(null)
+ const results=useRef<HTMLHeadingElement>(null)
  const strip=useRef<HTMLDivElement>(null)
  const library=useRef<HTMLDetailsElement>(null)
  useEffect(()=>{
@@ -79,10 +80,19 @@ export default function SearchDesk(){
  }
  const q=value.toLowerCase()
  const google="https://www.google.com/search?"+new URLSearchParams({q:query,...(modes[mode]?{tbm:modes[mode]}:{})})
- function open(){
-  if(!value||!address)return
+ const web=scope==="Google"
+ function submit(){
+  if(!value||address===false)return
   visit(value)
-  window.open(address.href,"_blank","noopener,noreferrer")
+  if(address){
+   window.open(address.href,"_blank","noopener,noreferrer")
+  }else if(web){
+   // Same-tab navigation also works in mobile browsers that block pop-ups.
+   window.location.assign(google)
+  }else{
+   results.current?.focus({preventScroll:true})
+   results.current?.scrollIntoView({block:"center"})
+  }
  }
  const matches=[...groups.flatMap(([topic,,items])=>items.map(([title,url])=>({title,url,topic,body:""}))),...articles.map(a=>({title:a.title,url:"/blog/"+a.slug,topic:a.topic,body:a.body.join(" ")}))]
  .filter(x=>{
@@ -114,33 +124,35 @@ export default function SearchDesk(){
     {closed&&<><button onClick={()=>add(closed)} disabled={tabs.length>=12}><RotateCcw size={14} aria-hidden/>Reopen closed tab</button>
      <button onClick={()=>keepClosed(null)}>Forget closed tab</button></>}
    </div>}
-   <form className={styles.toolbar} onSubmit={e=>{e.preventDefault();if(address)open();else visit(value)}}>
+   <form role="search" className={styles.toolbar} onSubmit={e=>{e.preventDefault();submit()}}>
     <div className={styles.nav}>
      <button type="button" aria-label="Back" title="Back" disabled={!index} onClick={()=>move(index-1)}><ArrowLeft size={19}/></button>
      <button type="button" aria-label="Forward" title="Forward" disabled={index===entries.length-1} onClick={()=>move(index+1)}><ArrowRight size={19}/></button>
      <button type="button" aria-label="Home" title="Home" onClick={()=>visit("")}><Home size={18}/></button>
     </div>
     <label className={styles.box}><Search size={19} aria-hidden/>
-     <input type="search" ref={input} aria-label="Search or enter a web address" autoComplete="off" spellCheck={false} maxLength={250}
-       placeholder="Search Kinseso or enter a website" value={term} onChange={e=>{update({term:e.target.value});tell("")}}/>
+     <input type="search" ref={input} enterKeyHint={address?"go":"search"} aria-label="Search or enter a web address" aria-describedby="search-hint" autoComplete="off" spellCheck={false} maxLength={250}
+       placeholder={web?"Search Google or type a URL":"Search Kinseso or type a URL"} value={term} onChange={e=>{update({term:e.target.value});tell("")}}/>
     </label>
     <button type="button" aria-label="Bookmark" title={saved.includes(value)?"Remove bookmark":"Save bookmark"} aria-pressed={saved.includes(value)}
        disabled={!q||address===false} onClick={()=>bookmark(value)}><Star size={19} fill={saved.includes(value)?"currentColor":"none"}/></button>
     <button className={styles.submit} disabled={!q||address===false}>{address?"Open site ↗":"Search"}</button>
    </form>
    {address===false?<p role="alert">Use a valid HTTPS website without login details.</p>:address?
-    <p>Opens <strong>{address.hostname}</strong> in a separate browser tab.</p>:
-    <div className={styles.filters}>
-     {["All","Apps","Articles"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>update({scope:s})}>{s}</button>)}
-     <button aria-pressed={exact} onClick={()=>update({exact:!exact})}>Exact phrase</button>
+    <p>Opens <strong>{address.hostname}</strong> in a new tab. <a href={address.href} rel="noreferrer" onClick={()=>visit(value)}>Open here instead</a></p>:
+    <div className={styles.filters} role="group" aria-label="Search in">
+     {["Google","Kinseso","Apps","Articles"].map(s=><button key={s} aria-pressed={scope===s} onClick={()=>update({scope:s})}>{s}</button>)}
+     <button className={styles.exact} aria-label="Exact phrase" aria-pressed={exact} onClick={()=>update({exact:!exact})}>Exact<span className={styles.phrase}> phrase</span></button>
     </div>}
    <div className={styles.info}>
-    <span>{address===null?"Enter searches Kinseso. Web links open in a separate tab.":""}</span>
+    <span id="search-hint">{address===null&&(web?
+     "Search opens Google"+(mode==="Web"?"":" "+mode)+" in this tab.":
+     "Search stays on Kinseso.")}</span>
     <button onClick={()=>{update(blank());tell("");input.current?.focus()}}>Reset search</button>
    </div>
    {address===null&&<div className={styles.providers}>
     <details>
-     <summary>Search Google instead</summary>
+     <summary>Google search options</summary>
      <div className={styles.filters}>{Object.keys(modes).map(m=><button key={m} aria-pressed={m===mode} onClick={()=>update({mode:m})}>{m}</button>)}</div>
      {q?<a target="_blank" rel="noopener noreferrer" onClick={()=>visit(value)} href={google}>Open Google {mode} ↗</a>:<p>Enter a search above to use Google.</p>}
     </details>
@@ -149,7 +161,9 @@ export default function SearchDesk(){
      <a href={"https://duckduckgo.com/?"+new URLSearchParams({q:query})} target="_blank" rel="noopener noreferrer" onClick={()=>visit(value)}>DuckDuckGo ↗</a>
     </div>}
    </div>}
-   {q&&address===null&&<p className={styles.disclosure}>An external provider gets your search only when you open its link.</p>}
+   {q&&address===null&&<p className={styles.disclosure}>{web?
+    "Google receives your search when you submit it. Choose Kinseso to search this site only.":
+    "Only opening a provider link sends your search to that provider."}</p>}
    <details className={styles.library} ref={library}>
     <summary>Bookmarks ({saved.length}) and history</summary>
     <p>Bookmarks are visible to everyone using this browser profile. Avoid saving private links. Reload to forget all search tabs, including the last closed tab.</p>
@@ -168,8 +182,8 @@ export default function SearchDesk(){
    <span role="status">{notice}</span>
   </section>
   {address===null&&<>
-   <h2 aria-live="polite">{q?matches.length+" Kinseso results":"Quick links"}</h2>
-   {q&&!matches.length&&<p>No local matches. Try a different term, open a web search above or <button onClick={()=>visit("")}>clear search</button>.</p>}
+   {(!q||!web||matches.length>0)&&<h2 ref={results} tabIndex={-1} aria-live="polite">{!q?"Quick links":web?"Kinseso suggestions":matches.length+" Kinseso results"}</h2>}
+   {q&&!web&&!matches.length&&<p>No matches here. Try another term or <button onClick={()=>{visit("");input.current?.focus()}}>clear search</button>.</p>}
    {!q?<div className={styles.links}>{destinations.map(([name,url,Icon])=>
     <a key={url} href={url}><span><Icon size={22} aria-hidden/></span>{name}</a>)}</div>:
     <div className={styles.results}>{matches.map(m=><article key={m.url}><small>{m.topic}</small><h2><a href={m.url}>{m.title} <ArrowUpRight size={16} aria-hidden/></a></h2>{m.body.slice(0,130)}</article>)}</div>}

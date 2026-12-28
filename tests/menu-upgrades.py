@@ -147,6 +147,7 @@ try:
         assert "Park 2" in download("Download itinerary")
         check()
         go("/browser")
+        button("Kinseso").click()
         main.get_by_role("searchbox").fill("renewal")
         main.get_by_role("searchbox").press("Enter")
         button("Apps").click()
