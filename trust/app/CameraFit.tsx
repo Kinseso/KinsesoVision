@@ -49,6 +49,7 @@ export default function CameraFit({pause}:{pause:()=>void}){
    </div>
    <ul>{current.checks.map(text=><li key={text}><CheckCircle2 size={19} aria-hidden/>{text}</li>)}</ul>
   </div>
+  <p><a href="/trust/connect" target="_blank" rel="noreferrer"><strong>Connect a device · phone, card, Wi-Fi or NFC ↗</strong></a></p>
   <p><strong>For cloud protection</strong> · The uploading device needs internet, a signed-in account, recording access, available storage and permission to use the footage. Check the Vault receipt and playback before relying on a backup.</p>
   <div className={css.future}><strong>Kinseso cameras · Planned</strong><p>We are exploring dashcams and body cameras that connect directly to TrustCloud. We will list recommended models here after supplier checks and physical testing. No Kinseso camera is available to order yet.</p></div>
  </section>

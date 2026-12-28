@@ -16,6 +16,7 @@ const equipment=[
 export function Cameras(){
  return <div className={styles.equipment}>
   <small>CAMERA GUIDE</small>
+  <a className={styles.verify} href="/trust/connect">Connect a device · phone, card, Wi-Fi or NFC</a>
   <a className={styles.verify} href="/trust/demo#camera-fit">Will my camera work? Check requirements</a>
   <h2>What can each camera see?</h2>
   <div className={styles.equipmentGrid}>{equipment.map(([title,alt,detail],i)=>

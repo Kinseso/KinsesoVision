@@ -21,6 +21,7 @@ import {
   BrainCircuit,
 } from "lucide-react";
 import Desk from "./desk";
+import Connect from "./Connect";
 import {Cameras,Stories} from "./CameraStories";
 export const features = [
   {
@@ -412,7 +413,7 @@ export default function Site({ path }: { path: string }) {
   return (
     <>
 
-      {path === "demo" ? <Stories/> : path === "app" ? (
+      {path === "connect" ? <Connect/> : path === "demo" ? <Stories/> : path === "app" ? (
         <Hub />
       ) : path === "creators" ? (
         <SocialEntry />

@@ -1,5 +1,6 @@
 const origin="https://www.kinsesogroups.co.uk"
 const pages={
+  "/trust/connect":["Connect a phone or camera | Kinseso TrustCloud","Set up a phone camera or webcam, import an original from a card and learn which Wi-Fi cameras can supply video to Kinseso TrustCloud."],
   "/trust":["TrustCloud camera backup | Kinseso Vision","Explore the TrustCloud pilot for dashcams and other cameras. See how verified clips can be recovered after a device is lost."],
   "/trust/securestream":["SecureStream recording and camera setup | TrustCloud","Learn about recording with a browser camera, importing clips from a memory card and checking that a backup has finished."],
   "/trust/evidence-vault":["Evidence Vault and recording recovery | TrustCloud","Learn how to replay a verified clip, keep a separate copy and check file integrity with the TrustCloud pilot."],

@@ -19,7 +19,7 @@ test("only reviewed public pages are listed for search engines",()=>{
  const pages=read("lib/public-pages")
  const articles=read("articles")
  const sitemap=read("sitemap",{},{"./articles":articles,"./lib/public-pages":pages}).default()
- const paths=["/","/blog","/fashion","/founder","/map","/releases","/trust","/trust/about","/trust/demo",
+ const paths=["/","/blog","/fashion","/founder","/map","/releases","/trust","/trust/about","/trust/connect","/trust/demo",
   "/trust/evidence-vault","/trust/faq","/trust/ksee","/trust/pricing","/trust/privacy","/trust/securestream"]
  const guides=["/blog/compare-cover","/blog/first-clip","/blog/first-order","/blog/recording-check"]
  const origin="https://www.kinsesogroups.co.uk"

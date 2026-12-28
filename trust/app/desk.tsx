@@ -341,6 +341,7 @@ function MemberView({ page: p }: { page: string }) {
               )}
               {p === "devices" && (
                 <>
+                  <a className="link" href="/trust/connect" target="_blank" rel="noreferrer">Connect a device · phone, Wi-Fi, card or NFC (new tab)</a>
                   <form
                     className="panel"
                     onSubmit={(e) => {

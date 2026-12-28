@@ -46,7 +46,8 @@ try:
             guide.get_by_text(label,exact=True).wait_for()
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(width,goal)
         assert guide.locator("h3 + p").evaluate("el=>getComputedStyle(el).color")=="rgb(231, 240, 247)"
-        assert guide.get_by_role("link").evaluate("el=>getComputedStyle(el).color")=="rgb(139, 255, 228)"
+        assert guide.get_by_role("link",name="Check files below",exact=True).evaluate("el=>getComputedStyle(el).color")=="rgb(139, 255, 228)"
+        assert guide.get_by_role("link",name="Connect a device",exact=False).get_attribute("href")=="/trust/connect"
         assert not guide.locator('a[href^="http"]').count()
         guide.get_by_role("link",name="Check files below").click()
         print(width,"PASS all four compatibility paths and file handoff")

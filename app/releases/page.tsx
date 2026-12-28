@@ -7,6 +7,11 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Connect a device</h2>
+   <p><a className="underline text-teal-200" href="/trust/connect">Choose a phone camera, video file or Wi-Fi setup</a>. Open setup from a QR code or a prepared NFC tag. Compatible browsers can write a blank tag or check its public link.</p>
+   <p>Tag and QR links only open setup. Back up readable recordings through the Vault. Direct Wi-Fi controls for external dashcams remain under evaluation.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Use the Kinseso camera workspace</h2>
    <p><a className="underline text-teal-200" href="/trust/demo#camera">Open a phone or webcam input</a> with permission, save a still or make a short local recording. Sound is optional. Save the original and its SHA-256 fingerprint before clearing the workspace.</p>
    <p>Sign into the Vault to record and queue an original directly. Backup still requires your separate permission. You can compare a downloaded copy against the original in file review. Direct wireless controls for external dashcams remain under investigation.</p>
