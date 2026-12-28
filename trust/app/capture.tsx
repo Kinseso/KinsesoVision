@@ -1,4 +1,6 @@
 "use client";
+import CameraPreview from "./CameraPreview"
+import {cameraRequest,resolutions} from "../lib/camera-adapters"
 import Pending from "./Pending"
 import MediaGuide from "../../app/MediaGuide"
 import Trip from "./Trip";
@@ -22,6 +24,7 @@ export default function Capture({
   device: string;
   owner: string;
 }) {
+  const [preview,previewing]=useState(false), [height,prefer]=useState(720)
   const [folderMode, folderActive] = useState(false);
   const video = useRef<HTMLVideoElement>(null),
     stop = useRef<(lost?: boolean) => void>(() => {}),
@@ -332,14 +335,7 @@ export default function Capture({
       const ctx = canvas.getContext("2d")!;
       const stream = demo
         ? canvas.captureStream(15)
-        : await navigator.mediaDevices.getUserMedia({
-            video: {
-              ...(input ? { deviceId: { exact: input } } : {}),
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-            audio: false,
-          });
+        : await navigator.mediaDevices.getUserMedia(cameraRequest(input,height));
       const v = video.current;
       if (!v) {
         for (const t of stream.getTracks()) t.stop();
@@ -488,6 +484,7 @@ export default function Capture({
   return (
     <section className="panel">
       <h3>SecureStream</h3><MediaGuide name="record"/>
+      <a className="link" href="/trust/demo#camera-fit" target="_blank" rel="noreferrer">Will my camera work? (new tab)</a>
       <Trip advanced={advanced}/>
       <p>
         Audio off • Four-second clips • Keep this page open and the device
@@ -496,7 +493,8 @@ export default function Capture({
         this page stays open. After reloading, choose Retry uploads to pair again.
         Export important clips before clearing space.
       </p>
-      {!on && (
+      {preview&&<CameraPreview height={height} input={input} close={()=>previewing(false)}/>}
+      {!on && !preview && (
         <>
           <button type="button" onClick={discover}>
             Find connected cameras
@@ -513,6 +511,13 @@ export default function Capture({
               </select>
             </label>
           )}
+          <label>Preferred video height
+            <select value={height} onChange={e=>prefer(Number(e.target.value))}>
+              {resolutions.map(h=><option value={h} key={h}>{h}p</option>)}
+            </select>
+          </label>
+          <p>Use only with permission. The camera may choose a different resolution. Microphone off.</p>
+          <button type="button" onClick={()=>previewing(true)}>Preview without recording</button>
           <p>
             Use webcam mode on a compatible USB dashcam, an HDMI capture adapter
             or a virtual camera. Discovery briefly requests video permission. It
@@ -520,7 +525,7 @@ export default function Capture({
           </p>
         </>
       )}
-      {!on && (
+      {!on && !preview && (
         <details>
           <summary>Connect a network dashcam</summary>
           <p>
@@ -557,7 +562,7 @@ export default function Capture({
             Stop and disconnect
           </button>
         ) : (
-          ready &&
+          !preview && ready &&
           !pending && !unsaved.length && (
             <>
               <button type="button" onClick={() => start(true)}>

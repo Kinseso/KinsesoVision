@@ -270,7 +270,7 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
  .kv-top a[href="/register"]{padding-inline:6px}
 }
 @media print{.kv-use-note{display:none}}
-#all-apps{scroll-margin-top:92px}
+#all-apps{scroll-margin-top:0}
 @media(min-width:1021px) and (max-width:1150px){
  .kv-top{padding-inline:2%;gap:8px}
  .kv-top .kv-logo span{display:none}
@@ -281,7 +281,7 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
  .kv-top>details:not(.kv-launch) summary{max-width:clamp(76px,calc(100vw - 266px),144px);padding-inline:6px}
  .kv-top>.kv-launch[open]::before{content:"";position:absolute;pointer-events:none;inset:100% 0 auto;height:100dvh;background:#020815a8}
 }
-.kv-welcome{scroll-margin-top:110px;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);align-items:center;gap:26px 40px;padding:clamp(16px,3vw,38px);border:1px solid #285068;background:linear-gradient(115deg,#0a2237,#0e1b30);border-radius:26px;margin-block:30px}
+.kv-welcome{position:relative;z-index:4;scroll-margin-top:0;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);align-items:center;gap:26px 40px;padding:clamp(16px,3vw,38px);border:1px solid #285068;background:linear-gradient(115deg,#0a2237,#0e1b30);border-radius:26px;margin-block:30px}
 .kv-welcome h2{font-size:clamp(28px,3.8vw,48px);margin-block:12px;line-height:1.06;font-weight:700;letter-spacing:-.035em}
 .kv-welcome>div:first-child p{color:#c0d3e6;font-size:17px;line-height:1.5}
 .kv-welcome nav{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:14px}

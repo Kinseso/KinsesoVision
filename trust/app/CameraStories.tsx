@@ -2,6 +2,8 @@
 import {useRef,useState} from "react"
 import {ArrowUpRight,ChevronRight,CirclePlay,CloudCheck,Download,Video} from "lucide-react"
 import styles from "./CameraStories.module.css"
+import CameraReview from "./CameraReview"
+import CameraFit from "./CameraFit"
 import PracticeCase from "./PracticeCase"
 
 const equipment=[
@@ -13,6 +15,7 @@ const equipment=[
 export function Cameras(){
  return <div className={styles.equipment}>
   <small>CAMERA GUIDE</small>
+  <a className={styles.verify} href="/trust/demo#camera-fit">Will my camera work? Check requirements</a>
   <h2>What can each camera see?</h2>
   <div className={styles.equipmentGrid}>{equipment.map(([title,alt,detail],i)=>
    <article key={title}>
@@ -100,6 +103,8 @@ export function Stories(){
    <p className={styles.disclosure}>Fictional footage made for this pilot. The replay uses a local test server and a virtual camera. Physical devices and field conditions still need testing.</p>
   </div>
   <div className={styles.below}>
+   <CameraFit pause={()=>video.current?.pause()}/>
+   <CameraReview onOpen={()=>video.current?.pause()}/>
    <PracticeCase onOpen={()=>video.current?.pause()}/>
    <div className={styles.process}>
     <div>

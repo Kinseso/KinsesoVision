@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from "react"
 import {CloudUpload,FolderSync,FileVideo2,ShieldCheck} from "lucide-react"
 import {backUp,BackupError,UnsupportedVideo,scan,scanPeriod,maxDepth,type Directory,type Picker,type Source} from "../lib/file-backup"
+import CameraReview from "./CameraReview"
 import DesktopBackup from "./DesktopBackup"
 import {extensions} from "../lib/video-files"
 import s from "./FileBackup.module.css"
@@ -137,12 +138,17 @@ export default function FileBackup({owner,used,capacity,refresh}:{
       <p>Stop recording and switch off the camera before removing the card. Connect a card reader to your computer or phone. On iPhone, choose Browse and look in Locations, or export a clip from the recorder app to Files.</p>
       <p>Supported containers include MP4, MOV, AVI, M4V, WebM, MKV, TS, MTS and M2TS. Playback depends on your browser. For larger files, keep the original and export a short sample separately.</p>
     </details>
+    <a href="/trust/demo#camera-fit" target="_blank" rel="noreferrer">Check camera requirements (new tab)</a>
+    <CameraReview insideVault busy={running||!!pending.length} queue={capacity>0?files=>{
+      setSource("Memory card");setPending(files);consent(false);report([]);problem("");summarise("")
+      notify("Files queued locally. Confirm the source and grant permission below, then start the backup.")
+    }:undefined}/>
     {capacity>0?<><label className={s.agree}><input type="checkbox" checked={agree} disabled={running} onChange={e=>consent(e.target.checked)}/>
       <span>I have permission to back up these sample videos, including any audio, to my private Vault.</span></label>
     <div className={s.paths}>
       <div>
         <h3><FileVideo2 size={20} aria-hidden/> Choose recordings</h3>
-        <label>Source<select value={source} disabled={running} onChange={e=>setSource(e.target.value as Source)}>
+        <label>Source<select aria-label="Source" value={source} disabled={running} onChange={e=>setSource(e.target.value as Source)}>
           {sources.map(x=><option key={x}>{x}</option>)}</select></label>
         <input hidden ref={selector} type="file" aria-label="Choose video files" multiple disabled={running}
           accept={"video/*,"+extensions.map(x=>"."+x).join(",")} onChange={e=>{
@@ -153,6 +159,7 @@ export default function FileBackup({owner,used,capacity,refresh}:{
           }}/>
         <button type="button" className={s.outline} disabled={running} onClick={()=>selector.current?.click()}>Choose videos</button>
         {pending.length>0&&<><small>{pending.length} selected · {mb(pending.reduce((a,f)=>a+f.size,0))}</small>
+          <button type="button" disabled={running} className={s.outline} onClick={()=>{setPending([]);consent(false);notify("");problem("");summarise("")}}>Clear selection</button>
           <button type="button" disabled={running||!agree} onClick={()=>void start(false)}>Back up selected videos</button></>}
       </div>
       <div>

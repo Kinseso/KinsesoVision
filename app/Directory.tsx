@@ -98,7 +98,7 @@ export const aliases:Record<string,string>={
  "/analytics":"CSV spreadsheet revenue dashboard reports charts retail healthcare operations",
  "/report":"reports cases export print PDF",
  "/trust/app/dashboard":"device dashboard camera security",
- "/trust/demo":"TrustCloud dashcam dash cam body camera break-in simulation security CCTV footage replay vault video demo training case practice",
+ "/trust/demo":"TrustCloud dashcam dash cam body camera camera files compatibility compatible requirements will my camera work w6 w6n w6s gpluspr break-in simulation security CCTV footage replay vault video demo training case practice",
  "/trust/app/arrival-id":"arrival checklist identity",
  "/trust/app/gateway":"partner referrals",
  "/trust/creators?view=saved":"bookmarks favourites",

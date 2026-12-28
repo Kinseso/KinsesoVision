@@ -7,6 +7,12 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Check dashcam clips before backup</h2>
+   <p><a className="underline text-teal-200" href="/trust/demo#camera-fit">Check your camera requirements</a> for file backup, live video or control.</p>
+   <p><a className="underline text-teal-200" href="/trust/demo#camera-check">Review camera files</a> on this device. Check up to four files, compare fingerprints, label views and mark times on playable clips. Save a silent excerpt from a compatible Motion JPEG AVI. Keep the original recordings. The review does not control a camera or upload footage.</p>
+   <p>To back up selected files, sign in to the <a className="underline text-teal-200" href="/trust/app/evidence#import">Vault</a>. Confirm the source, grant permission and wait for verification. Use SecureStream to preview a system camera and save a still. Direct GPLUSPR control remains unavailable.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Find tools and search the web</h2>
    <p>Open <a className="underline text-teal-200" href="/browser">Browser</a> from the header. Search Kinseso, choose a web search provider or reopen your last closed search tab. Bookmarks stay in this browser profile.</p>
    <p><a className="underline text-teal-200" href="/#welcome">Watch the 48-second tour</a> or jump to any of six chapters. The camera incident is simulated. Only uploaded clips can be recovered from the cloud.</p>

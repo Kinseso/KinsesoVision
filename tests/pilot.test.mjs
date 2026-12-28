@@ -95,11 +95,16 @@ test("readiness, anonymous denial, origin and privileged boundaries", async () =
   assert.equal((await call("settings")).alerts, false);
   await call("settings", { delete: true });
 });
-test("contact validation and rate limit", async () => {
+test("contact validation and rate limit", async (t) => {
+  // The endpoint counts attempts in fixed UTC minute windows.
+  let instant = Math.floor(Date.now()/60000)*60000+15000;
+  t.mock.method(Date, "now", () => instant);
   await call("contact", {}, "a", 400);
   for (let i = 0; i < 3; i++)
     await call("contact", { email: "x@example.org", message: "test" });
   await call("contact", {}, "a", 429);
+  instant += 60000;
+  await call("contact", {}, "a", 400);
 });
 test("synthetic identity isolation, consent, checklist and withdrawal", async () => {
   await call("arrival-id/profile", { name: "Demo" }, "a", 200, "PUT");

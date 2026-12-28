@@ -30,7 +30,21 @@ def check_file_backup(url,owner,other,post,get):
   video=avi.read_bytes()
   assert 4000000<len(video)<8000000
   fingerprint=hashlib.sha256(video).hexdigest()
-  card.locator('input[type=file]').set_input_files(str(avi))
+  # Exercise the local review and the explicit transition to the normal Vault selection.
+  review=card.locator("#camera-check")
+  review.locator(":scope > summary").click()
+  review.get_by_label("Review camera exports").set_input_files(str(avi))
+  review.get_by_text(fingerprint,exact=True).wait_for()
+  review.get_by_label("Video frame").wait_for()
+  assert not records()
+  consent.check()
+  review.get_by_role("button",name="Queue checked files for backup").click()
+  assert not consent.is_checked()
+  assert card.get_by_role("combobox",name="Source",exact=True).input_value()=="Memory card"
+  review.locator(":scope > summary").click()
+  card.get_by_role("combobox",name="Source",exact=True).select_option(label="Memory card")
+  print("PASS local AVI review, queue without upload, fresh consent required")
+
   assert choose.is_disabled() and not records()
   consent.check()
   for width in [320,390,1366]:

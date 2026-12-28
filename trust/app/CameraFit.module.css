@@ -1,0 +1,22 @@
+.fit{scroll-margin-top:78px;background:#f7fafc;color:#102f49;border-radius:22px;margin:32px 0 18px;padding:clamp(16px,3vw,34px);font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+.fit small{font-size:12px;font-weight:700;letter-spacing:.12em;color:#006755}
+.fit h2{font-size:clamp(26px,4vw,42px);letter-spacing:-.03em;line-height:1.08;font-weight:700;margin:9px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0 16px}
+.fit .grid button{min-height:54px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 7px;line-height:1.22;border:1px solid #acbfcc;color:#15364f;background:white;font-size:16px;border-radius:12px;font-weight:600;white-space:normal;cursor:pointer}
+.fit .grid button[aria-pressed=true]{background:#006457;color:white;border-color:#006457}
+.fit .grid button:hover{box-shadow:0 0 0 2px #4eb3a4}
+.fit :is(a,button):focus-visible{outline:3px solid #1782cc;outline-offset:3px}
+.result{display:grid;grid-template-columns: .95fr 1.25fr;gap:22px;padding:clamp(15px,2.5vw,28px);border-radius:15px;background:#102f49;color:#eef7fe;margin-bottom:21px}
+.result h3{font-size:23px;font-weight:bold;line-height:1.24;margin:10px 0}
+.result b,.fit .result a,.result li svg{color:#80efd4}
+.fit .result a{display:inline-flex;min-height:44px;margin-top:8px;align-items:center;text-decoration:underline;gap:6px;font-weight:bold}
+.result ul{display:grid;gap:16px;padding:0;margin:0;align-content:center}
+.result li{display:flex;align-items:flex-start;gap:10px}
+.result li svg{flex:none;margin-top:3px}
+.future{background:#dcf3ed;border-radius:12px;margin-top:18px;color:#0c4841;padding:16px}
+.future p{margin-top:4px}
+@media(max-width:870px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.result{grid-template-columns:1fr;gap:12px}.fit .grid button{font-size:15px}}
+@media(max-width:460px){.fit .grid button{flex-direction:column}.result h3{font-size:21px}.fit{font-size:15px}}
+.fit .result>div>p{color:#e7f0f7}
+.fit .result>div>a[href]{color:#8bffe4}
+.fit .future p{color:#164c49}

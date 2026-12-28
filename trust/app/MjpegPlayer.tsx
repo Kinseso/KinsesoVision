@@ -5,10 +5,11 @@ import styles from "./ReviewPlayer.module.css"
 
 export type Controls=Pick<HTMLVideoElement,"currentTime"|"duration"|"pause"|"play"|"scrollIntoView">
 type Props={
-  src:string|Blob;ref?:Ref<Controls>;label:string;autoPlay?:boolean;initialMS?:number
+  adjustable?:boolean;src:string|Blob;ref?:Ref<Controls>;label:string;autoPlay?:boolean;initialMS?:number
   onReady?:(duration:number)=>void;onEnded?:()=>void;onError?:()=>void
 }
-export default function MjpegPlayer({src,ref,label,autoPlay=false,initialMS=0,onReady,onEnded,onError}:Props){
+export default function MjpegPlayer({adjustable=false,src,ref,label,autoPlay=false,initialMS=0,onReady,onEnded,onError}:Props){
+  const [speed,adjust]=useState(1)
   const box=useRef<HTMLDivElement>(null)
   const [index,loaded]=useState<(FrameIndex&{video:Blob})>()
   const [active,setActive]=useState(false)
@@ -57,14 +58,14 @@ export default function MjpegPlayer({src,ref,label,autoPlay=false,initialMS=0,on
     const start=performance.now()
     const first=frame
     function tick(now:number){
-      const next=first+Math.max(0,Math.floor((now-start)/1000/step))
+      const next=first+Math.max(0,Math.floor((now-start)*speed/1000/step))
       if(next>=count){select(count-1);setActive(false);events.current.onEnded?.();return}
       select(next)
       id=requestAnimationFrame(tick)
     }
     id=requestAnimationFrame(tick)
     return ()=>cancelAnimationFrame(id)
-  },[active,index,count,step,failed])
+  },[active,index,count,step,failed,speed])
   function jump(i:number){setActive(false);select(Math.min(count-1,Math.max(0,i)))}
   function start(){if(frame===count-1)select(0);setActive(true)}
   useImperativeHandle(ref,()=>({
@@ -79,6 +80,9 @@ export default function MjpegPlayer({src,ref,label,autoPlay=false,initialMS=0,on
     {!image?<p role="status">Loading AVI preview…</p>:<>
       <img src={image} alt={label+" preview"} onError={error}/>
       <p>Silent preview · Frame {frame+1} of {count} · {(step*frame).toFixed(2)} s</p>
+      {adjustable&&<label style={{color:"#e7f5ff"}}>Playback speed <select style={{color:"#10283e",background:"white"}} value={speed} onChange={e=>adjust(Number(e.target.value))}>
+        {[0.25,0.5,1,1.5,2].map(n=><option key={n} value={n}>{n}×</option>)}
+      </select></label>}
       <input aria-label="Video frame" type="range" min={0} max={count-1} value={frame} onChange={e=>jump(Number(e.target.value))}/>
       <div>
         <button type="button" onClick={()=>active?setActive(false):start()}>{active?"Pause preview":"Play preview"}</button>
