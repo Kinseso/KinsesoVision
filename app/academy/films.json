@@ -2,51 +2,99 @@
  "welcome": [
   [
    "Welcome to Kinseso",
-   "Explore • Learn • Create",
-   "Welcome to Kinseso. Start with one thing you want to do today.",
-   "Bienvenue sur Kinseso. Commence par choisir une activité pour aujourd’hui."
+   "00.000",
+   "[Music] A simulated camera goes offline.",
+   "[Musique] Une caméra simulée se déconnecte."
   ],
   [
-   "Find your tools",
-   "Search   →   Star   →   Return",
-   "Search the menu for a service. Tap the star to keep a shortcut in this tab.",
-   "Cherche un service dans le menu. Utilise l’étoile pour garder un raccourci dans cet onglet."
+   "The saved clip",
+   "04.080",
+   "In TrustCloud, review recordings and check saved backups.",
+   "Dans TrustCloud, consulte les vidéos et vérifie les sauvegardes."
   ],
   [
-   "Kinseso Academy",
-   "Computing • AI • Data",
-   "At Kinseso Academy, try a short lesson in English or French, then test yourself.",
-   "À Kinseso Academy, essaie une leçon en anglais ou en français, puis fais le quiz."
+   "Permission",
+   "08.300",
+   "Only record with permission.",
+   "Demande la permission avant de filmer."
   ],
   [
-   "Business Analysis",
-   "Past results   →   Estimate",
-   "Explore sample sales in Business Analysis. See how a forecast compares with past results.",
-   "Explore des ventes fictives dans Business Analysis. Compare les prévisions aux résultats passés."
+   "Welcome",
+   "10.550",
+   "Welcome to Kinseso.",
+   "Bienvenue sur Kinseso."
+  ],
+  [
+   "Starting point",
+   "12.440",
+   "Start with one thing you want to do today.",
+   "Que veux-tu faire aujourd’hui ?"
+  ],
+  [
+   "All apps",
+   "15.260",
+   "Search the menu for a service.",
+   "Cherche un service dans le menu."
+  ],
+  [
+   "Shortcuts",
+   "17.380",
+   "Tap the star to keep a shortcut in this tab.",
+   "Touche l’étoile pour garder un raccourci dans cet onglet."
+  ],
+  [
+   "Academy",
+   "20.920",
+   "At Kinseso Academy, try a short lesson in English or French,",
+   "À Kinseso Academy, essaie une leçon en anglais ou en français,"
+  ],
+  [
+   "Check your answer",
+   "25.280",
+   "then test yourself.",
+   "puis fais le quiz."
+  ],
+  [
+   "Forecast",
+   "27.130",
+   "Explore sample sales in Business Analysis.",
+   "Explore les ventes fictives de Business Analysis."
+  ],
+  [
+   "Results",
+   "30.420",
+   "See how a forecast compares with past results.",
+   "Compare une prévision aux résultats passés."
   ],
   [
    "Creative Pilot",
-   "Storyboard   →   Preview",
-   "Plan a story in Creative Pilot. Preview the scenes before exporting your work.",
-   "Prépare une histoire dans Creative Pilot. Vérifie les scènes avant l’exportation."
+   "34.020",
+   "Plan a story in Creative Pilot.",
+   "Prépare une histoire dans Creative Pilot."
+  ],
+  [
+   "Preview",
+   "36.600",
+   "Preview the scenes before exporting your work.",
+   "Vérifie les scènes avant d’exporter ton travail."
   ],
   [
    "Social Hub",
-   "Connect • Share",
-   "Use Social Hub to connect with people. Check what you share and who can see it.",
-   "Utilise Social Hub pour rencontrer des gens. Vérifie ce que tu partages et avec qui."
+   "39.740",
+   "Use Social Hub to connect with people.",
+   "Utilise Social Hub pour faire connaissance."
   ],
   [
-   "TrustCloud",
-   "Recording • Evidence Vault",
-   "In Trust Cloud, review recordings and check saved backups. Only record with permission.",
-   "Dans TrustCloud, consulte les enregistrements et vérifie tes sauvegardes. Demande la permission avant de filmer."
+   "Share carefully",
+   "42.540",
+   "Check what you share and who can see it.",
+   "Vérifie ce que tu partages et avec qui."
   ],
   [
-   "Your first step",
-   "Search for Academy",
-   "Some tools are still in testing. For a first step, search for Academy and try the computer lesson.",
-   "Certains outils sont encore en test. Pour commencer, cherche Academy et essaie le cours d’informatique."
+   "Recovery demo",
+   "45.320",
+   "[Music fades] Try the recovery demo.",
+   "[La musique s’estompe] Essaie la démo de récupération."
   ]
  ],
  "computer": [

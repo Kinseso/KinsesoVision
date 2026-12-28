@@ -57,10 +57,18 @@ async def run():
      if path in paths and await page.title()!=out["tab"]:errors.add("unstable tab title")
      out['title']=state.get('title')
      out['other']=[x for x in state["links"] if x not in paths+extra]
+     if not await page.locator('header.kv-top > a.kv-browser-link[href="/browser"]').is_visible():errors.add('missing browser link')
      menu=page.locator('.kv-launch')
      await menu.locator('summary').click()
      links=await menu.locator('.kv-grid a').evaluate_all("nodes=>nodes.map(n=>n.getAttribute('href'))")
      if sorted(links)!=sorted(paths):errors.add('unexpected menu links')
+     if await menu.locator('.kv-grid a .kv-kind').count()!=len(paths):errors.add('missing service types')
+     if path in paths:
+      item=menu.locator(f'.kv-grid a[href="{path}"]')
+      hint=await item.locator('.kv-hint').inner_text()
+      kind=await item.locator('.kv-kind').inner_text()
+      note=await page.locator('.kv-use-note').inner_text()
+      if not hint or not kind or hint not in note or kind not in note:errors.add("service notice mismatch")
      if await menu.evaluate("e=>e.querySelector(':scope > div').scrollWidth>innerWidth+1"):errors.add(str(w)+' menu overflow')
      await page.keyboard.press('Escape')
      if await menu.get_attribute('open')!=None:errors.add('escape')

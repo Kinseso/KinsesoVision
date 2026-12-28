@@ -7,6 +7,12 @@ export default function Releases(){
   <p className="text-teal-200">KINSESO VISION · {version}</p>
   <h1 className="text-4xl font-bold">What’s new</h1>
   <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
+   <h2 className="text-2xl font-bold">Find tools and search the web</h2>
+   <p>Open <a className="underline text-teal-200" href="/browser">Browser</a> from the header. Search Kinseso, choose a web search provider or reopen your last closed search tab. Bookmarks stay in this browser profile.</p>
+   <p><a className="underline text-teal-200" href="/#welcome">Watch the 48-second tour</a> or jump to any of six chapters. The camera incident is simulated. Only uploaded clips can be recovered from the cloud.</p>
+   <p>Open All apps or press Ctrl+/ (Command+/ on Mac) and filter services by type. Check the description before using a pilot or simulation.</p>
+  </article>
+  <article className="rounded-2xl border border-teal-700 bg-slate-900 p-6 space-y-4">
    <h2 className="text-2xl font-bold">Back up several camera folders together</h2>
    <p>In <a href="/trust/app/evidence#import" className="underline text-teal-200">Back up recordings</a>, choose <strong>Include subfolders</strong> to watch front, left and right views from one sample folder. Videos can share a filename. Each saved copy is checked against the source bytes.</p>
    <p>Use desktop Chrome or Edge and keep the card connected and the tab awake. TrustCloud checks up to four levels and 1,000 entries, with a 16 MB limit per file. Review skipped items and keep the originals. The default covers the selected folder only.</p>

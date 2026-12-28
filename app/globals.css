@@ -236,3 +236,68 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
 .suite .kv-order-filter label{display:grid;gap:.4rem;margin:0;min-width:0}
 .suite .kv-order-filter .bar{grid-column:1/-1;margin:0;color:#99f6e4;justify-content:space-between}
 .suite .bar span[role=status]:empty{display:none}
+
+/* Keep the browser reachable when the desktop navigation collapses. */
+.kv-browser-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 10px;border-radius:9px;font-weight:600;color:#96f5e5}
+.kv-browser-link:hover,.kv-reset:hover{background:#15324a}
+.kv-use-note{padding:9px 14px;color:#c2dce8;line-height:1.45;text-align:center;background:#0b1e33;font-size:14px}
+.kv-use-note strong,.kv-use-note a,.kv-reset{color:#8ceadc}
+.kv-use-note a,.kv-reset{text-decoration:underline;text-underline-offset:3px;margin-left:6px}
+.kv-top{flex-wrap:wrap}
+.kv-top>nav{gap:16px}
+.kv-dir .kv-reset,.kv-dir .kv-service button{min-height:44px}
+.kv-entry{display:grid;gap:3px;min-width:0;font-weight:600;color:#ecf7ff;line-height:1.32}
+.kv-hint{font-size:13px;line-height:1.38;color:#abc3d9;font-weight:400}
+.kv-grid .kv-service a{gap:8px;padding-block:13px}
+.kv-grid .kv-service a:hover .kv-entry{color:#80f0e3}
+.kv-kind{flex:none;font-weight:600;font-size:11.5px;color:#83e6d6}
+.kv-kind[data-kind=Guide],.kv-kind[data-kind=Account]{color:#a8ccfa}
+.kv-kind[data-kind=Pilot],.kv-kind[data-kind=Preview],.kv-kind[data-kind=Simulation]{color:#ffd694}
+.kv-launch>div{overscroll-behavior:contain}
+.kv-launch .kv-dir{padding-top:16px;padding-bottom:95px}
+@media(max-width:540px){
+ .kv-top{padding:6px 10px;gap:6px;min-height:56px}
+ .kv-top .kv-logo span{display:none}
+ .kv-browser-link{padding-inline:2px;gap:4px}
+ .kv-top a[href="/register"]{padding-inline:9px}
+ .kv-grid .kv-service a{flex-wrap:wrap;align-items:center}
+ .kv-entry{flex:1 1 126px}
+ .kv-use-note{font-size:13px}
+}
+@media(max-width:370px){
+ .kv-launch>summary>svg,.kv-browser-link>svg{display:none}
+ .kv-top{gap:4px;padding-inline:7px}
+ .kv-top a[href="/register"]{padding-inline:6px}
+}
+@media print{.kv-use-note{display:none}}
+#all-apps{scroll-margin-top:92px}
+@media(min-width:1021px) and (max-width:1150px){
+ .kv-top{padding-inline:2%;gap:8px}
+ .kv-top .kv-logo span{display:none}
+ .kv-top>nav{gap:12px}
+}
+@media(max-width:540px){
+ .kv-top>details:not(.kv-launch){margin-left:auto}
+ .kv-top>details:not(.kv-launch) summary{max-width:clamp(76px,calc(100vw - 266px),144px);padding-inline:6px}
+ .kv-top>.kv-launch[open]::before{content:"";position:absolute;pointer-events:none;inset:100% 0 auto;height:100dvh;background:#020815a8}
+}
+.kv-welcome{scroll-margin-top:110px;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);align-items:center;gap:26px 40px;padding:clamp(16px,3vw,38px);border:1px solid #285068;background:linear-gradient(115deg,#0a2237,#0e1b30);border-radius:26px;margin-block:30px}
+.kv-welcome h2{font-size:clamp(28px,3.8vw,48px);margin-block:12px;line-height:1.06;font-weight:700;letter-spacing:-.035em}
+.kv-welcome>div:first-child p{color:#c0d3e6;font-size:17px;line-height:1.5}
+.kv-welcome nav{display:flex;gap:8px 20px;flex-wrap:wrap;font-size:14px}
+.kv-welcome nav a{color:#b9e3fa;text-decoration:underline;text-underline-offset:4px;min-height:34px}
+.kv-welcome .kv-try{display:inline-flex;padding:13px 18px;margin:22px 0;background:#6be7d2;border-radius:13px;color:#032b3a;font-weight:700}
+.kv-welcome .kv-try:hover{background:#bbfff4}
+.kv-welcome .kv-about{grid-column:1/-1;border-top:1px solid #2e445b;padding-top:16px}
+.kv-welcome .kv-chapters{display:flex;gap:6px;flex-wrap:wrap}
+.kv-welcome .kv-chapters button{display:flex;align-items:center;gap:7px;text-decoration:none;color:#def0ff;font-size:14px;padding:6px 10px;border-radius:12px;background:#0d283e;border:1px solid #36536e}
+.kv-chapters span{color:#92dbff;font-variant-numeric:tabular-nums}
+.kv-welcome .kv-chapters button:is([aria-current],:hover){border-color:#6be7d2;background:#0c424c}
+@media(max-width:820px){
+ .kv-welcome{grid-template-columns:minmax(0,1fr);gap:15px}
+ .kv-welcome>div:first-child{display:contents}
+ .kv-welcome>div:first-child>*{margin-block:0}
+ .kv-welcome>div:first-child :is(nav,.kv-try){order:1}
+ .kv-welcome .kv-about{order:2}
+ .kv-welcome .kv-try{justify-content:center}
+}

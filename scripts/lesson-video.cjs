@@ -8,6 +8,8 @@ const ff=(...args)=>execFileSync("ffmpeg",["-v","error","-y","-nostdin",...args]
 const text=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;")
 const clock=n=>new Date(Math.round(n*1000/30)).toISOString().slice(11,23)
 async function build(id){
+ // The welcome tour is a separately mastered motion film, not a slide lesson.
+ if(id==="welcome")return
  const list=films[id],base="public/learn/"+id
  const files=[],sounds=[]
  let frames=0,en="WEBVTT\n\n",fr=en
@@ -15,7 +17,7 @@ async function build(id){
  const accent=pro?"#ffce79":"#72f1d3"
  for(const [i,[title,note,line,translation]] of list.entries()){
   const name=id+i,file=tmp+"/"+name+".png",original=path.join(slides,name+".png")
-  if(["computer","median","machine","welcome"].includes(id))fs.copyFileSync(original,file)
+  if(["computer","median","machine"].includes(id))fs.copyFileSync(original,file)
   else{
    const words=line.split(" "),lines=[""]
    for(const w of words){if(lines.at(-1).length+w.length>53)lines.push("");lines[lines.length-1]+=" "+w}

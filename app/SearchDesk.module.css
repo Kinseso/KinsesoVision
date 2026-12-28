@@ -1,11 +1,94 @@
-.desk {overflow-wrap:anywhere}
-.desk summary {cursor:pointer;padding:10px 0;color:#8ceee6}
-.tabs,.toolbar {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-.tabs button {max-width:min(180px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.desk .toolbar input {border-radius:26px;padding-inline:20px;flex:1 1 260px}
-.desk :focus-visible {outline:3px solid #ffd27a;outline-offset:2px}
-@media(max-width:650px){
- .desk article {padding:12px}
- .desk .toolbar input {order:-1;flex-basis:100%}
- .desk .toolbar button,.desk .tabs button {padding-inline:9px}
+.desk.desk{overflow-wrap:anywhere;max-width:1130px;background:radial-gradient(ellipse at 50% 0,#12314b88,transparent 60%);padding:clamp(16px,4vw,44px) clamp(12px,3.8vw,46px) 120px}
+.desk :is(button,a,summary):focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+.desk button,.desk summary,.head,.brand,.nav,.tabActions,.filters,.rail,.toolbar,.tabs,.info,.undo,.providers,.alternate,.history,.saved{display:flex;align-items:center;gap:8px}
+.desk button{justify-content:center;font-size:14px;padding:8px 11px;min-height:42px;border-color:#39516a;background:#10243b}
+.desk svg{flex:none}
+.head,.rail,.info,.providers,.saved{justify-content:space-between}
+.brand{gap:13px}
+.brand>span,.links a span{display:grid;place-items:center;width:46px;height:46px;color:#6af2dc;border-radius:15px;border:1px solid #437782;background:linear-gradient(135deg,#204e64,#0c303b)}
+.head h1{font-size:clamp(22px,3.3vw,34px);line-height:1.2}
+.head{margin:2px 0 22px}
+.head button{white-space:nowrap}
+.panel{border-radius:22px;background:linear-gradient(127deg,#132a43,#0a182d 80%);border:1px solid #2c4c65;padding:clamp(12px,2.2vw,26px);box-shadow:0 18px 66px #0003}
+.tabs{position:relative;min-width:0;overflow-x:auto;flex:1;scrollbar-width:thin;padding:3px}
+.tabs button{flex:none;max-width:min(14rem,96%);font-weight:500}
+.tabs button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tabActions{flex:none}
+.tabActions button,.nav button{background:transparent;border:1px solid transparent}
+.nav{gap:0}
+.nav button{padding:6px;min-width:38px}
+.undo,.history,.filters,.providers,.alternate{flex-wrap:wrap}
+.undo{justify-content:flex-end;font-size:13px}
+.undo button,.info button{min-height:36px;background:transparent;color:#9ddedc;font-size:13px;border:0;padding:4px;text-decoration:underline;text-underline-offset:4px}
+.toolbar{padding-block:14px 18px}
+.toolbar label.box{display:flex;align-items:center;gap:10px;flex:1;min-width:0;margin:0;min-height:50px;border:1px solid #698297;border-radius:14px;color:#83dbdc;background:#060f20;padding:0 14px}
+.toolbar .box input{min-width:0;flex:1;padding:0;color:white;font-size:16px;border:0;border-radius:0;outline:none;background:transparent}
+.box input::placeholder{color:#a9bfd0}
+.toolbar label.box:focus-within{border-color:#8df7eb;box-shadow:0 0 0 3px #58e4d539}
+.toolbar .submit{background:#65efda;color:#022725;padding:10px 20px;border-color:#65efda}
+.toolbar .submit:disabled{opacity:1;background:#244459;color:#c5d7df;border-color:#365b70}
+.filters{gap:6px}
+.filters button{border-radius:22px;min-height:38px;font-size:13px;padding:7px 13px}
+.filters button[aria-pressed=true]{background:#194745;color:#8af6e7;border-color:#529c95}
+.info{font-size:14px;color:#b2ccda;padding-block:5px 10px}
+.info button{flex:none}
+.providers,.library{border-top:1px solid #30465e}
+.providers{gap:0 14px}
+.providers .filters{margin-bottom:12px}
+.alternate{gap:12px}
+.alternate a,.providers details>a{display:inline-flex;align-items:center;min-height:40px;font-size:14px}
+.desk summary{list-style:none;cursor:pointer;min-height:48px;color:#d7ecfa;font-size:15px;font-weight:600}
+.desk summary::-webkit-details-marker{display:none}
+.desk summary:before{content:"";width:8px;height:8px;border:solid #8ce3d9;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 6px 0 3px}
+.desk details[open] summary:before{transform:rotate(45deg)}
+.desk .disclosure{font-size:13px;margin:0 0 12px}
+.library{padding-top:3px}
+.library p{font-size:14px}
+.saved{margin-bottom:10px}
+.saved button:first-child{text-align:left}
+.library button{overflow-wrap:anywhere;word-break:break-word}
+.desk>h2{margin:26px 0 12px;font-size:19px;letter-spacing:-.02em}
+.links,.results{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.links a{display:grid;gap:10px;justify-items:center;text-align:center;font-weight:600;color:#e9f3ff;text-decoration:none;border-radius:16px;background:#0c1d33;border:1px solid #274056;padding:18px 4px}
+.links a:nth-child(3n+2) span{color:#b4caff;background:#1d3557;border-color:#364c83}
+.links a:nth-child(3n) span{color:#cdbfff;background:#2e2954;border-color:#54487b}
+.links a:hover{background:#17344b;border-color:#6cdace}
+.results{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.results article{margin:0;font-size:14px}
+.results h2{font-size:17px;margin:5px 0}
+.results svg{display:inline}
+@media(max-width:780px){
+ .links{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .toolbar{flex-wrap:wrap;gap:6px;padding:12px 0}
+ .toolbar label.box{order:-1;flex-basis:100%}
+ .toolbar .nav{margin-right:auto}
+ .toolbar .submit{padding:8px 16px}
+}
+@media(max-width:540px){
+ .head{margin:5px 1px 16px}
+ .head button{font-size:13px;padding-inline:9px}
+ .brand{gap:8px}
+ .brand>span{width:36px;height:36px;border-radius:11px}
+ .brand svg{width:22px}
+ .filters{gap:4px}
+ .filters button{padding:6px 10px}
+ .info{font-size:13px}
+ .toolbar .box input{font-size:16px}
+ .toolbar label.box{padding-inline:10px}
+ .nav button{min-width:36px}
+ .tabActions{gap:1px}
+ .tabActions button{padding-inline:7px}
+ .links{gap:7px}
+ .links a{font-size:13px}
+ .panel{border-radius:16px}
+ .rail{gap:3px}
+ .alternate{margin:-4px 0 6px 24px}
+}
+@media(max-width:360px){
+ .brand>span,.head button svg,.tabActions span,.toolbar .box svg{display:none}
+ .tabs button{padding-inline:8px}
+ .tabActions button{min-width:38px}
+ .toolbar .submit{padding-inline:10px}
+ .toolbar .nav button{min-width:33px;padding:4px}
+ .filters button{padding-inline:8px}
 }

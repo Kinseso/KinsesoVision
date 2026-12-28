@@ -5,6 +5,16 @@ import films from "./films.json"
 
 export default function Film({id,f=false}:{id:keyof typeof films;f?:boolean}){
  const base="/learn/"+id
+ const [chapter,select]=useState(0)
+ const [unavailable,failed]=useState(false)
+ const stops=[0,5,7,9,11,13]
+ const time=(i:number)=>Number(films.welcome[i][1])
+ function jump(i:number){
+  const v=video.current
+  if(!v)return
+  v.currentTime=time(i)
+  v.play().catch(err=>{if(err.name!=="AbortError")failed(true)})
+ }
  const video=useRef<HTMLVideoElement>(null)
  const [progress,set]=useState(0),[error,warn]=useState(false)
  useEffect(()=>{
@@ -43,10 +53,17 @@ export default function Film({id,f=false}:{id:keyof typeof films;f?:boolean}){
   }
  },[id,f])
  return <div className="min-w-0 space-y-3">
-  <video ref={video} key={base+f} aria-label={films[id][0][0]} className="w-full aspect-video rounded-2xl bg-slate-950" controls playsInline preload="none" poster={base+".webp"} src={base+".mp4"}>
+  <video ref={video}
+   onTimeUpdate={id==="welcome"?e=>select(stops.filter(i=>time(i)<=e.currentTarget.currentTime).at(-1)??0):undefined}
+   onPlaying={()=>failed(false)} onError={()=>failed(true)} key={base+f} aria-label={films[id][0][0]} className="w-full aspect-video rounded-2xl bg-slate-950" controls playsInline preload="none" poster={base+".webp"} src={base+".mp4"}>
    <track kind="captions" src={base+".en.vtt"} srcLang="en" label="English" default={!f}/>
    <track kind="subtitles" src={base+".fr.vtt"} srcLang="fr" label="Français" default={f}/>
   </video>
+  {unavailable&&<p role="status">Playback paused or unavailable. Try the video controls, <a className="underline" href={base+".mp4"}>open the film</a> or read the transcript below.</p>}
+  {id==="welcome"&&<div className="kv-chapters" role="group" aria-label="Jump to a chapter">
+   {stops.map(i=><button type="button" key={i} aria-current={chapter===i?"step":undefined}
+    onClick={()=>jump(i)}><span>0:{Math.floor(time(i)).toString().padStart(2,"0")}</span> {i?films.welcome[i][0]:"TrustCloud"}</button>)}
+  </div>}
   {id!=="welcome"&&<p className="text-teal-200">{f?"Visionné":"Watched"} · {progress}% {progress>=80?(f?"✓ Présent":"✓ Attended"):""} {error&&(f?"Non enregistré":"Unsaved")}</p>}
   <p className="text-sm text-slate-300">{f?"Voix de synthèse en anglais · Sous-titres français":"Synthetic English narration · English and French captions"}</p>
   <details><summary className="underline cursor-pointer py-2">{f?"Lire la transcription":"Read transcript"}</summary>

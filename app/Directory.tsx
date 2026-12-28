@@ -17,6 +17,80 @@ export const groups = [
   ["About Kinseso",Info,[
     ["About","/trust/about"],["Privacy","/trust/privacy"],["Roadmap","/roadmap"],["What’s new","/releases"],["Presentation","/deck"],["Contact","/trust/contact"],["FAQ","/trust/faq"],["Terms","/trust/terms"],["Cookies","/trust/cookies"],["SecureStream overview","/trust/securestream"],["KSEE overview","/trust/ksee"],["Vault overview","/trust/evidence-vault"]]]
 ] as const;
+
+type ServicePath=typeof groups[number][2][number][1]
+type Use="Pilot"|"Simulation"|"Tool"|"Guide"|"Account"|"Preview"
+// Public descriptions only. These labels never grant access or change entitlements.
+export const serviceInfo:Record<ServicePath,readonly [Use,string]>={
+ "/trust/app/dashboard":["Pilot","Sign in to check your recording workspace."],
+ "/trust/demo":["Guide","Try recovery with a fictional incident."],
+ "/trust/app/devices":["Pilot","Manage test devices and check their status."],
+ "/trust/app/live":["Pilot","Record with permission. Keep your original files."],
+ "/trust/app/evidence":["Pilot","Verify uploaded copies and keep the originals."],
+ "/trust/app/incidents":["Pilot","Group test recordings and review the timeline."],
+ "/trust/app/arrival-id":["Simulation","Try a fictional arrival and review consent. No official ID checks."],
+ "/arrival-partners":["Preview","Explore the partner workflow with sample data."],
+ "/trust/app/gateway":["Simulation","Practise referrals. No partner receives a request."],
+ "/trust/app/settings":["Account","Manage your preferences and notification permissions."],
+ "/trust/creators":["Pilot","Explore the feed and use sample posts."],
+ "/studio/local":["Tool","Edit sample media on this device."],
+ "/trust/creators?view=friends":["Pilot","Manage connections and test messages."],
+ "/trust/creators?view=design":["Pilot","Try creative tools with media you have rights to."],
+ "/trust/creators?view=live":["Pilot","Test calls with someone who has agreed to participate."],
+ "/profile":["Account","Review account details and profile visibility."],
+ "/trust/creators?view=saved":["Account","Return to posts you saved."],
+ "/blog":["Guide","Read articles and watch product walkthroughs."],
+ "/dating":["Pilot","Use sample profiles. Keep contact details private."],
+ "/match":["Pilot","Explore sample profiles and connection options."],
+ "/crypto":["Simulation","Practise with test balances. No real trades."],
+ "/kinseso-token":["Preview","Explore the proposed token. No token is for sale."],
+ "/payments":["Simulation","Check test billing. Live checkout is disabled."],
+ "/trust/creators?view=earnings":["Simulation","Review test credits. No cash payouts."],
+ "/trust/creators?view=advertise":["Simulation","Try a campaign without buying ads."],
+ "/orders":["Simulation","Track test orders. No goods will be dispatched."],
+ "/trust/pricing":["Guide","Check pilot capacity before uploading."],
+ "/pricing":["Preview","Compare proposed subscriptions. Checkout is closed."],
+ "/health":["Pilot","Use fictional care requests only. No medical advice."],
+ "/food":["Tool","Plan a sample meal and budget."],
+ "/beauty":["Tool","Plan a sample consultation and estimate costs."],
+ "/salon":["Tool","Compare services without making a booking."],
+ "/fashion":["Tool","Build a sample outfit and compare costs."],
+ "/browser":["Tool","Search Kinseso or choose an external search provider."],
+ "/map":["Tool","Plan a route using public landmarks."],
+ "/marketplace":["Simulation","Create a sample basket without placing a live order."],
+ "/insurance":["Tool","Compare your own estimates. No advice or cover is provided."],
+ "/logistics":["Simulation","Rehearse a delivery. No courier will be booked."],
+ "/ai":["Pilot","Review sample motion flags. Check every result yourself."],
+ "/academy":["Tool","Practise lessons and quizzes for self-study."],
+ "/business-analysis":["Tool","Try forecasts with sample business figures."],
+ "/analytics":["Tool","Review a sample CSV without personal data."],
+ "/stats":["Account","Review activity on your own account."],
+ "/report":["Pilot","Check sample case details before exporting."],
+ "/trust/about":["Guide","Learn about Kinseso and its founder."],
+ "/trust/privacy":["Guide","Check how Kinseso handles personal data."],
+ "/roadmap":["Tool","Organise milestones and track progress."],
+ "/releases":["Guide","See recent changes and known limits."],
+ "/deck":["Guide","Explore product and service demonstrations."],
+ "/trust/contact":["Pilot","Use a sample enquiry. The form does not send email."],
+ "/trust/faq":["Guide","Find answers to common product questions."],
+ "/trust/terms":["Guide","Review permitted use and recording responsibilities."],
+ "/trust/cookies":["Guide","Review cookies and local storage before clearing data."],
+ "/trust/securestream":["Guide","Explore recording and device options."],
+ "/trust/ksee":["Guide","Learn how to review motion suggestions."],
+ "/trust/evidence-vault":["Guide","Learn how to check and preserve recordings."]
+}
+const uses=[...new Set(Object.values(serviceInfo).map(([use])=>use))]
+function ContextNote(){
+ const path=servicePath(usePathname(),useSearchParams().get("view"))
+ const item=entries.find(e=>e.url===path)
+ if(!item)return <>Use sample content only. Trading and orders are simulated. No insurance cover.</>
+ const [use,detail]=serviceInfo[item.url]
+ return <><strong>{use}</strong> · {detail}</>
+}
+export function ServiceNotice(){
+ return <aside className="kv-use-note">Beta · <Suspense fallback="Use sample content only."><ContextNote/></Suspense> <a href="/releases">What’s new</a></aside>
+}
+
 export const aliases:Record<string,string>={
  "/studio/local":"video editor captions thumbnails storyboard PNG WebM",
  "/academy":"Kinseso academy computer studies artificial intelligence AI data analytics lessons learning school english french programming quizzes",
@@ -44,7 +118,7 @@ export const aliases:Record<string,string>={
  "/trust/creators?view=advertise":"campaigns ads advertising",
  "/logistics":"pickup collection delivery planner courier shop groceries shopping call track parcel tracking number quote reference",
  "/insurance":"motor car home business van claims quotes reference renewal excess landlord travel fleet",
- "/browser":"google news images videos search articles",
+ "/browser":"kinseso browser google bing duckduckgo news images videos search articles tabs bookmarks internet web",
  "/trust/creators":"community feed social posts wall social networking",
  "/trust/creators?view=friends":"messages chat inbox community chat friend messages",
  "/trust/app/evidence":"cloud recordings footage vault automatic backup memory card microSD SD USB phone dash cam files import",
@@ -109,6 +183,7 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
  const {data,status}=useSession()
  const user=(data?.user as {id?:string})?.id
  const key=status==="loading"||status==="authenticated"&&!user?"":"kv.pins.1."+(user||"guest")
+ const [use,filterUse]=useState<string|null>(null)
  const [category,choose]=useState<string | null>(null)
  const [saved,update]=useState<{key:string;paths:string[];temporary:boolean}>({key:"",paths:[],temporary:false})
  const pins=saved.key===key?saved.paths:[]
@@ -130,25 +205,29 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
   window.dispatchEvent(new CustomEvent("kv:pins",{detail:{key,paths,temporary}}))
  }
  const shown=groups.map(([name,icon,items])=>({name,icon,items:items.filter(([label,path])=>
-   (!category||category===name)&&matchesSearch([name,label,path,aliases[path]].join(" "),q))})).filter(g=>g.items.length)
+   (!use||serviceInfo[path][0]===use)&&(!category||category===name)&&matchesSearch([name,label,path,aliases[path],serviceInfo[path][1]].join(" "),q))})).filter(g=>g.items.length)
  const count=shown.reduce((n,g)=>n+g.items.length,0)
  return <section className="kv-dir">
  {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
  {welcome??<h1>Explore Kinseso</h1>}
- <p>Use sample content only. Trading and marketplace orders are simulated. See Payments for card availability. Insurance tools cannot issue cover.</p><div className="kv-actions">
- <a href="/trust/demo">Watch TrustCloud videos <ArrowUpRight size={18}/></a><a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
- {!compact&&!q&&!category&&intro}
+ <p>Use sample content only. Trading and orders are simulated. Live checkout is closed. Insurance tools cannot issue cover.</p><div className="kv-actions">
+ <a href="/#welcome">Watch the tour <ArrowUpRight size={18}/></a><a href="/trust/demo">Watch TrustCloud videos <ArrowUpRight size={18}/></a><a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
+ {!compact&&!q&&!category&&!use&&intro}
  {!!pins.length&&<div className="kv-pinned">
   <div><strong>Shortcuts · {pins.length}/6</strong> <button onClick={()=>save([])}>Clear shortcuts</button></div>
   <nav aria-label="Pinned services">{pins.map(path=><a key={path} href={path}>{entries.find(x=>x.url===path)?.label}</a>)}</nav>
  </div>}
- <div className="kv-find"><Search aria-hidden="true" size={19}/><input type="search" maxLength={150} placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
+ <div className="kv-find" id={compact?undefined:"all-apps"}><Search aria-hidden="true" size={19}/><input type="search" maxLength={150} placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
   if(e.key==="Enter"&&!e.nativeEvent.isComposing&&shown.length===1&&shown[0].items.length===1)location.assign(shown[0].items[0][1])
  }}/>{q&&<button type="button" onClick={e=>{e.currentTarget.parentElement?.querySelector("input")?.focus();search("")}}>Clear</button>}</div>
  <div className="kv-filter">
   <select aria-label="Service category" value={category||""} onChange={e=>choose(e.target.value)}>
    <option value="">All categories</option>{groups.map(([name])=><option key={name}>{name}</option>)}
   </select>
+  <select aria-label="Service type" value={use||""} onChange={e=>filterUse(e.target.value)}>
+   <option value="">All service types</option>{uses.map(kind=><option key={kind} value={kind}>{kind}</option>)}
+  </select>
+  {(use||category)&&<button type="button" className="kv-reset" onClick={()=>{filterUse("");choose("")}}>Reset filters</button>}
   <small aria-live="polite">{saved.key===key&&saved.temporary?"Shortcuts are available on this page only.":pins.length===6?"Six shortcuts saved. Unpin one to add another.":"Star up to six services for this tab."}</small>
  </div>
  <div className="flex items-center justify-between flex-wrap"><small role="status">{count} {count===1?"service":"services"}</small>
@@ -157,13 +236,15 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
   if(dropdown)dropdown.open=false
   window.dispatchEvent(new Event("kinseso:open-chat"))
  }}>Chat with Kinseso</button></div><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20}/>{name}</h2>
- {items.map(([title,path])=><div key={path} className="kv-service"><a aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path}>{title}<ArrowUpRight size={15}/></a>
+ {items.map(([title,path])=><div key={path} className="kv-service"><a aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path} aria-label={title} aria-description={serviceInfo[path].join(". ")}>
+    <span className="kv-entry"><span>{title}</span><span className="kv-hint">{serviceInfo[path][1]}</span></span>
+    <span className="kv-kind" data-kind={serviceInfo[path][0]}>{serviceInfo[path][0]}</span></a>
   <button type="button" aria-label={"Pin "+title} aria-pressed={pins.includes(path)}
    disabled={!key||saved.key!==key||pins.length===6&&!pins.includes(path)}
    onClick={()=>save(pins.includes(path)?pins.filter(p=>p!==path):[...pins,path])}>
    <Star aria-hidden="true" size={18} fill={pins.includes(path)?"currentColor":"none"}/>
   </button></div>)}</section>)}</div>
- {!shown.length&&<p>No services match. <button onClick={()=>{search("");choose("")}}>Clear search</button></p>}
+ {!shown.length&&<p>No services match. <button onClick={()=>{search("");choose("");filterUse("")}}>Clear search</button></p>}
  </section>
 }
 export function returnTarget(path:string){
@@ -182,6 +263,18 @@ export function Launcher(){
  },[])
  useEffect(()=>{
  function close(e:Event){
+ if(e instanceof KeyboardEvent && (e.ctrlKey||e.metaKey)&&e.key==="/"&&!e.repeat){
+  const launcher=document.querySelector<HTMLDetailsElement>("details.kv-launch")
+  if(launcher && !document.querySelector('dialog[open],[aria-modal="true"]')){
+   e.preventDefault()
+   document.querySelectorAll<HTMLDetailsElement>("header.kv-top > details[open]").forEach(d=>{if(d!==launcher)d.open=false})
+   launcher.open=true
+   const field=launcher.querySelector<HTMLInputElement>('input[type="search"]')
+   field?.focus()
+   field?.select()
+  }
+  return
+ }
  if(e instanceof KeyboardEvent && e.key!=="Escape")return
  document.querySelectorAll<HTMLDetailsElement>("header details[open],details.kv-launch[open]").forEach(d=>{
  if(e instanceof KeyboardEvent || !d.contains(e.target as Node)){
@@ -194,5 +287,7 @@ export function Launcher(){
  document.addEventListener("pointerdown",close)
  return ()=>{document.removeEventListener("keydown",close);document.removeEventListener("pointerdown",close)}
  },[])
- return <><Suspense fallback={null}><ServiceTitle/></Suspense><details className="kv-launch"><summary><LayoutGrid size={18}/> All apps</summary><div><Directory compact/></div></details></>
+ return <><Suspense fallback={null}><ServiceTitle/></Suspense><details className="kv-launch" onBlur={e=>{
+  if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
+ }}><summary title="All apps (Ctrl+/ or Command+/)" aria-keyshortcuts="Control+/ Meta+/"><LayoutGrid size={18}/> All apps</summary><div><Directory compact/></div></details></>
 }

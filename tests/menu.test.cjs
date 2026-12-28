@@ -70,3 +70,12 @@ test("Menu video cards have distinct local films, preview images and readable st
   }
  }
 })
+test("All apps has one clear service description per destination and marks restricted journeys",()=>{
+ const {serviceInfo}=directory
+ assert.deepEqual(Object.keys(serviceInfo).sort(),require("../scripts/public-menu.json").slice().sort())
+ assert.equal(new Set(paths.map(p=>serviceInfo[p][1])).size,paths.length)
+ for(const p of paths)assert.ok(serviceInfo[p][1].length>20,p)
+ for(const p of ["/trust/app/arrival-id","/trust/app/gateway","/payments","/crypto","/marketplace","/orders","/logistics","/trust/creators?view=earnings","/trust/creators?view=advertise"])assert.equal(serviceInfo[p][0],"Simulation",p)
+ assert.equal(serviceInfo["/pricing"][0],"Preview")
+ assert.equal(serviceInfo["/browser"][0],"Tool")
+})

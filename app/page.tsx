@@ -6,13 +6,16 @@ import {HomeArt} from "./VisionMotion"
 import {Directory} from "./Directory"
 import Film from "./academy/Film"
 export default function Home(){return <Directory welcome={<Welcome/>} art={<HomeArt/>} intro={<>
- <DemoLink/>
- <section className="rounded-3xl p-5 mb-6 bg-slate-900 border border-slate-700 grid md:grid-cols-2 gap-6 items-center">
-  <div className="space-y-3">
-   <small>WATCH · 56 SECONDS</small>
-   <h2 className="text-3xl font-bold">Welcome to Kinseso</h2>
-   <p>Take a short tour of learning, business tools, creative projects, Social Hub and TrustCloud.</p>
-   <div className="flex flex-wrap gap-4 text-teal-200 underline"><a href="/academy">Kinseso Academy</a><a href="/business-analysis">Business Analysis</a><a href="/trust/about">About Kinseso</a><a href="/trust/privacy">Privacy notice</a><a href="/trust/contact">Contact</a><a href="/founder">Meet the founder</a><a href="/founder#pilot">Try and review TrustCloud</a><a href="/trust/about#press">In the media</a></div>
+ <section id="welcome" aria-labelledby="tour-heading" className="kv-welcome">
+  <div>
+   <small>PRODUCT TOUR · 48 SECONDS</small>
+   <h2 id="tour-heading">Welcome to Kinseso</h2>
+   <p>A camera goes offline. Which clips can you still play? Watch a simulated incident in TrustCloud, then try a lesson, a sales forecast or a creative project.</p>
+   <a className="kv-try" href="/trust/demo">Try the recovery demo <span aria-hidden>→</span></a>
+   <nav aria-label="Explore the tour"><a href="/browser">Browser</a><a href="/academy">Kinseso Academy</a><a href="/business-analysis">Business Analysis</a><a href="/studio/local">Creative Pilot</a><a href="/trust/creators">Social Hub</a></nav>
   </div>
   <Film id="welcome"/>
- </section></>}/> }
+  <nav className="kv-about" aria-label="Company and pilot"><a href="/trust/about">About Kinseso</a><a href="/trust/privacy">Privacy notice</a><a href="/trust/contact">Contact</a><a href="/founder">Meet the founder</a><a href="/founder#pilot">Try and review TrustCloud</a><a href="/trust/about#press">In the media</a></nav>
+ </section>
+ <DemoLink/>
+ </>}/> }

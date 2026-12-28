@@ -1,4 +1,4 @@
-"""Exercises the production plan comparison with synthetic inputs and no server writes."""
+"""Exercise plan comparison. Local runs need a disposable qa cluster on port 55437. Hosted mode is GET only."""
 import os, secrets, subprocess, sys, time
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
@@ -7,9 +7,14 @@ live = "--live" in sys.argv
 origin = "https://www.kinsesogroups.co.uk" if live else "http://localhost:3467"
 server = None
 if not live:
+    if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
+        raise SystemExit("Local plan comparison needs a disposable qa PostgreSQL cluster on port 55437")
     env = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], NEXTAUTH_URL=origin,
                NEXTAUTH_SECRET=secrets.token_hex(36), VERCEL_ENV="development",
-               DATABASE_URL="postgresql://localhost:55437/unused")
+               DATABASE_URL="postgresql://qa@127.0.0.1:55437/qa_"+secrets.token_hex(12))
+    # The pricing page deliberately withholds offers if BusinessConfig cannot be read.
+    for args in [("push","--skip-generate"),("execute","--schema","prisma/schema.prisma","--file","scripts/configuration.sql")]:
+        subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL)
     server = subprocess.Popen(["node_modules/.bin/next","start","-H","127.0.0.1","-p","3467"],
                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
@@ -63,7 +68,7 @@ try:
         assert cards.count()==3
         for i,(name,price) in enumerate([("Personal","4.99"),("Professional","9.99"),("Business","24.99")]):
             body=cards.nth(i).inner_text()
-            assert name in body and "£"+price in body and "14-day trial" in body
+            assert name in body and "£"+price in body and "14 days free for eligible new subscribers." in body and "Renews automatically each month." in body
         def matches(*names):
             found=main.locator('section[data-match="true"] h2').all_inner_texts()
             assert found==list(names),found
