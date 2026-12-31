@@ -45,7 +45,7 @@
       "postcss": "8.5.35"
     },
     "@vercel/queue": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25"
     }
   }
 }

@@ -1,0 +1,14 @@
+.bot{border:1px solid #395870;background:#0b2236;border-radius:14px;color:#d4e8f4;margin:12px 0;min-width:0;text-align:left;line-height:1.45;overflow-wrap:anywhere;font-size:15px}
+.bot summary{cursor:pointer;min-height:45px;padding:12px 15px;color:#99f4e6;font-weight:650;list-style:none;display:flex;align-items:center;gap:4px}
+.bot summary::-webkit-details-marker{display:none}
+.bot summary::after{content:"+";font-size:19px;line-height:1;margin-left:auto}
+.bot[open] summary::after{content:"−"}
+.bot summary svg{display:inline;vertical-align:-3px;margin:0 6px}
+.bot .row,.bot .options{display:flex;gap:7px;margin:0 12px 10px}
+.bot .options{flex-wrap:wrap}
+.bot.bot .options button,.bot.bot .row button{border-radius:10px;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 11px;font-size:14px;background:#12334d;color:#e0f4ff;border:1px solid #3b627f;cursor:pointer;width:auto}
+.bot.bot .row button,.bot.bot .options button:hover{background:#84efda;color:#092131}
+.bot.bot .row button:disabled{opacity:.6;cursor:default}
+.bot.bot .row input{min-width:0;flex:1;border-radius:10px;font-size:16px;padding:10px 12px;background:#f0f7fa;color:#092131}
+.bot [role=status]{padding:0 14px 13px;color:#c8deee;font-size:14px}
+.bot :focus-visible{outline:3px solid #f5c169;outline-offset:2px}

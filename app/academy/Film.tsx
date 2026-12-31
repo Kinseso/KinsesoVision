@@ -1,6 +1,7 @@
 "use client"
 import {useRef,useState,useEffect} from "react"
 import {read,percent,register,addTime} from "./attendance"
+import VideoAssistant from "../video/VideoAssistant"
 import films from "./films.json"
 
 export default function Film({id,f=false}:{id:keyof typeof films;f?:boolean}){
@@ -59,6 +60,7 @@ export default function Film({id,f=false}:{id:keyof typeof films;f?:boolean}){
    <track kind="captions" src={base+".en.vtt"} srcLang="en" label="English" default={!f}/>
    <track kind="subtitles" src={base+".fr.vtt"} srcLang="fr" label="Français" default={f}/>
   </video>
+  <VideoAssistant key={"controls"+base+f} player={video} label={id==="welcome"?"tour":"lesson"}/>
   {unavailable&&<p role="status">Playback paused or unavailable. Try the video controls, <a className="underline" href={base+".mp4"}>open the film</a> or read the transcript below.</p>}
   {id==="welcome"&&<div className="kv-chapters" role="group" aria-label="Jump to a chapter">
    {stops.map(i=><button type="button" key={i} aria-current={chapter===i?"step":undefined}
