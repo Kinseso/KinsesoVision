@@ -42,7 +42,7 @@ body {
 .kv-launch>div{position:absolute;top:100%;left:0;right:0;background:#061327;max-height:76dvh;overflow:auto;box-shadow:0 18px 50px #0007}
 .kv-dir{max-width:1260px;margin:auto;padding:32px 4%;color:#eef7ff}
 .kv-intro{background:linear-gradient(115deg,#0c2847,#104850);border-radius:20px;padding:clamp(20px,4vw,48px);justify-content:space-between;flex-wrap:wrap;margin-bottom:24px}
-.kv-intro h1{font-size:clamp(28px,4vw,44px);font-weight:700;letter-spacing:-1px;overflow-wrap:anywhere;margin:8px 0}
+.kv-intro :is(h1,h2){font-size:clamp(28px,3vw,36px);font-weight:700;letter-spacing:-1px;overflow-wrap:anywhere;margin:8px 0}
 .kv-intro p{color:#cae4ea;max-width:55ch}
 .kv-intro a{background:#79ebe0;color:#042b36;padding:12px 18px;border-radius:12px;font-weight:700}
 .kv-dir .kv-find,.kv-grid section{background:#0c192c;border:1px solid #23354c;padding:14px 18px;border-radius:15px}

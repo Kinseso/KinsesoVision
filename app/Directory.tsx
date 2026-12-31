@@ -208,8 +208,9 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
    (!use||serviceInfo[path][0]===use)&&(!category||category===name)&&matchesSearch([name,label,path,aliases[path],serviceInfo[path][1]].join(" "),q))})).filter(g=>g.items.length)
  const count=shown.reduce((n,g)=>n+g.items.length,0)
  return <section className="kv-dir">
- {!compact&&<div className="kv-intro"><div><small>KINSESO VISION　/　PUBLIC BETA</small>
- {welcome??<h1>Explore Kinseso</h1>}
+ {!compact&&welcome}
+ {!compact&&<div className="kv-intro"><div>
+ {welcome?<h2>Explore the pilot</h2>:<h1>Explore Kinseso</h1>}
  <p>Use sample content only. Trading and orders are simulated. Live checkout is closed. Insurance tools cannot issue cover.</p><div className="kv-actions">
  <a href="/#welcome">Watch the tour <ArrowUpRight size={18}/></a><a href="/trust/demo">Watch TrustCloud videos <ArrowUpRight size={18}/></a><a href="/studio/local">AI Creative Pilot <ArrowUpRight size={18}/></a><a href="/test-centre">Test every menu <ArrowUpRight size={18}/></a><a href="/trust/app/dashboard">Open TrustCloud <ArrowUpRight size={18}/></a></div></div>{art}</div>}
  {!compact&&!q&&!category&&!use&&intro}

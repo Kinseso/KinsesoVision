@@ -1,12 +1,11 @@
 import {DemoLink} from "../trust/app/CameraStories"
 import {publicPage} from "@/app/lib/public-pages"
 export const metadata=publicPage("/")
-import Welcome from "./Welcome"
 import {HomeArt} from "./VisionMotion"
 import {Directory} from "./Directory"
 import FounderWelcome from "./FounderWelcome"
 import Film from "./academy/Film"
-export default function Home(){return <Directory welcome={<Welcome/>} art={<HomeArt/>} intro={<>
+export default function Home(){return <Directory welcome={<FounderWelcome/>} art={<HomeArt/>} intro={<>
  <section id="welcome" aria-labelledby="tour-heading" className="kv-welcome">
   <div>
    <small>PRODUCT TOUR · 48 SECONDS</small>
@@ -18,6 +17,5 @@ export default function Home(){return <Directory welcome={<Welcome/>} art={<Home
   <Film id="welcome"/>
   <nav className="kv-about" aria-label="Company and pilot"><a href="/trust/about">About Kinseso</a><a href="/trust/privacy">Privacy notice</a><a href="/trust/contact">Contact</a><a href="#founder-welcome">Watch the founder’s welcome</a><a href="/founder">Meet the founder</a><a href="/founder#pilot">Try and review TrustCloud</a><a href="/trust/about#press">In the media</a></nav>
  </section>
- <FounderWelcome/>
  <DemoLink/>
  </>}/> }

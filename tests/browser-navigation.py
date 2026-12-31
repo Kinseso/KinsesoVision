@@ -43,6 +43,29 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),page.url
             assert not errors,errors
         assert page.goto(origin+"/",wait_until="networkidle").status==200
+        founder=page.locator("#founder-welcome video")
+        assert founder.count()==1
+        assert founder.evaluate("""v=>{
+            const box=v.getBoundingClientRect()
+            return v.paused && !v.autoplay && v.playsInline &&
+              box.top>=document.querySelector("header.kv-top").getBoundingClientRect().bottom &&
+              box.bottom<=innerHeight && box.width>240
+        }""")
+        page.get_by_role("button",name="Play welcome video",exact=True).click()
+        page.wait_for_function("""()=>{
+            const v=document.querySelector('#founder-welcome video')
+            return v.controls && !v.paused && !v.muted && v.currentTime>0 && v.duration===18 && v.videoWidth===1280
+        }""")
+        founder.evaluate("v=>{v.pause();v.textTracks[0].mode='showing'}")
+        page.wait_for_function("document.querySelector('#founder-welcome video').textTracks[0].cues?.length===6")
+        search=page.locator("#all-apps input[type=search]")
+        search.fill("storyboard")
+        page.locator("#welcome").wait_for(state="detached")
+        assert founder.is_visible() and founder.evaluate("v=>v.currentTime>0")
+        search.fill("")
+        page.locator("#welcome").wait_for()
+        check()
+        print(width,"founder welcome visible on arrival, playback and search persistence passed")
         page.get_by_role("link",name="Watch the tour",exact=True).click()
         page.wait_for_url(origin+"/#welcome")
         tour=page.locator("#welcome")

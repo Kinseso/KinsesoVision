@@ -28,7 +28,10 @@ function captions(name){
 test("personal welcome and original product tour can both play",()=>{
  const html=fs.readFileSync("app/page.tsx","utf8")
  assert.match(html,/<Film id="welcome"/)
- assert.match(html,/<FounderWelcome\s*\/>/)
+ assert.match(html,/<Directory welcome=\{<FounderWelcome\s*\/>\}/)
+ const directory=fs.readFileSync("app/Directory.tsx","utf8")
+ const position=directory.indexOf("{!compact&&welcome}")
+ assert.ok(position>=0&&position<directory.indexOf('className="kv-intro"'),"welcome precedes the main shortcuts and filtered tour")
  for(const name of ["welcome","founder"]){
   const prefix="public/learn/"+name
   const file=fs.readFileSync(prefix+".mp4")
