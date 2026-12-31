@@ -63,11 +63,23 @@ try:
         assert page.locator('#kv-film-title').inner_text()==title
         assert page.locator(".kv-cinema video").count()==1
         assert page.locator('.kv-cinema li').count()==3
-        print(name,"playback and text passed")
+        narration=page.locator(".kv-cinema input[type=checkbox]")
+        assert not narration.is_checked()
+        narration.check()
+        page.wait_for_function("""id=>{
+          const v=document.querySelector('.kv-cinema video')
+          return v && v.src.endsWith('/narrated/tours/'+id+'.mp4')&&v.currentTime>0&&v.videoWidth===800&&Math.abs(v.duration-12)<.1&&!v.muted
+        }""",arg=name)
+        narration.uncheck()
+        page.wait_for_function("""id=>{
+          const v=document.querySelector('.kv-cinema video')
+          return v && v.src.endsWith('/tours/'+id+'.mp4')&&!v.src.includes('/narrated/')&&v.muted
+        }""",arg=name)
+        print(name,"original and narrated playback and text passed")
     page.keyboard.press("Escape")
     page.locator('.kv-cinema').wait_for(state='detached')
     page.wait_for_function("document.activeElement?.classList.contains('kv-film')")
-    assert len(set(media))==12
+    assert len(set(media))==24
     page.set_viewport_size({"width":320,"height":640})
     for path,topic in [('/health','care'),('/fashion','fashion'),('/trust/app/live','vault'),('/trust/creators','social'),('/map','travel')]:
         visit(path)
@@ -94,7 +106,7 @@ try:
     }""")
     assert not retry.count() and page.locator('.kv-cinema li').first.is_visible()
     page.get_by_role("button",name="Next guide").click()
-    assert not page.locator('.kv-cinema details').evaluate("el=>el.open")
+    assert not page.locator('.kv-cinema details:has(ol)').evaluate("el=>el.open")
     page.keyboard.press("Escape")
     print("Interrupted guide, readable steps, same-video retry and guide change passed")
     visit('/login')

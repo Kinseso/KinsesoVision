@@ -1,4 +1,6 @@
 "use client"
+import {useNarration} from "./video/Narration"
+import VideoAssistant from "./video/VideoAssistant"
 import {useEffect,useRef,useState} from "react"
 import {createPortal} from "react-dom"
 import {Play,X,ChevronLeft,ChevronRight} from "lucide-react"
@@ -27,6 +29,7 @@ function Player({start,close}:{start:number;close:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null)
  const video=useRef<HTMLVideoElement>(null)
  const [id,title,colour,...steps]=films[index]
+ const {source,narrated,choice}=useNarration("/tours/"+id,false,false)
  useEffect(()=>{
   const el=dialog.current!
   el.showModal()
@@ -35,11 +38,12 @@ function Player({start,close}:{start:number;close:()=>void}){
  useEffect(()=>{
   const el=video.current
   if(!el)return
+  fail(false)
   void el.play().catch(()=>{/* Native controls allow manual playback. */})
   const pause=()=>{if(document.hidden)el.pause()}
   document.addEventListener("visibilitychange",pause)
   return ()=>{el.pause();document.removeEventListener("visibilitychange",pause)}
- },[id])
+ },[source])
  function retry(){
   const el=video.current
   if(!el)return
@@ -57,8 +61,11 @@ function Player({start,close}:{start:number;close:()=>void}){
   <header><div><small>VIDEO GUIDES · {index+1} / {films.length}</small>
    <h2 id="kv-film-title" aria-live="polite">{title}</h2></div>
    <button type="button" onClick={close} aria-label="Close video guide"><X/></button></header>
-  <video key={id} ref={video} src={"/tours/"+id+".mp4"} aria-label={title+" · silent video guide"}
-   controls playsInline muted onError={()=>fail(true)} width="800" height="450"/>
+  <video key={source} ref={video} src={source+".mp4"} aria-label={title+(narrated?" · narrated video guide":" · silent video guide")}
+   controls playsInline muted={!narrated} onError={()=>fail(true)} width="800" height="450">
+   {narrated&&<track label="English" srcLang="en" kind="captions" src={source+".en.vtt"}/>}
+  </video>
+  {choice}
   {failed&&<div className="flex flex-wrap items-center gap-3 my-3">
    <p role="alert">Video unavailable. You can still read the steps below.</p>
    <button type="button" className="px-4" onClick={retry}>Retry video</button>
@@ -70,6 +77,7 @@ function Player({start,close}:{start:number;close:()=>void}){
    </select>
    <button type="button" aria-label="Next guide" onClick={()=>change(index+1)}><ChevronRight size={18}/></button>
   </nav>
+  <VideoAssistant key={"controls"+source} player={video} label="guide"/>
   <details key={"steps-"+id} ref={node=>{if(node&&failed)node.open=true}}><summary>Read the steps</summary>
    <ol>{steps.map(([,name,line])=><li key={name}><strong>{name}.</strong> {line}</li>)}</ol>
   </details>

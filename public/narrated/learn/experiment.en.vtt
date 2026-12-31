@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.600
+A retailer wants to replace its checkout page. More signups alone cannot tell you whether the new design helped.
+
+00:00:07.600 --> 00:00:15.667
+Randomly assign visitors to one design. Keep returning visitors in the same group and count each person once.
+
+00:00:15.667 --> 00:00:25.100
+Eighty of a thousand control visitors convert. A hundred of a thousand convert on the new page. Compare eight percent with ten percent.
+
+00:00:25.100 --> 00:00:33.633
+The absolute gain is two percentage points. Divide two by the original eight for a relative lift of twenty five percent.
+
+00:00:33.633 --> 00:00:42.467
+For independent visitors, add each rate times its complement divided by its sample size. The square root gives the standard error.
+
+00:00:42.467 --> 00:00:52.300
+Take the difference, plus or minus one point nine six standard errors. This approximate interval includes zero. The result is inconclusive.
+
+00:00:52.300 --> 00:01:02.667
+Set the sample size and stopping rule before testing. Check refunds and page speed too. In the lab, increase conversions and inspect the interval.

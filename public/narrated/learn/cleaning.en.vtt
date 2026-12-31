@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:10.467
+Rows represent observations. Columns describe them. Check for missing values, inconsistent units and repeated records before doing arithmetic.
+
+00:00:10.467 --> 00:00:19.700
+Sales are four, blank and eight. The two known sales average six. If we put zero in the blank, the average falls to four.
+
+00:00:19.700 --> 00:00:27.767
+Make a table of three fictional orders. Copy one order twice. Which identifier would help find the duplicate?
+
+00:00:27.767 --> 00:00:31.800
+What does a blank in the sales column mean?
+
+00:00:31.800 --> 00:00:37.333
+Zero is a measured value. Check the source before replacing missing data.

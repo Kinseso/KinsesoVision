@@ -1,0 +1,234 @@
+{
+ "/guides/create": [
+  "Choose your own picture and headline.",
+  "Export an image or a five second clip.",
+  "Check your caption and publishing rights."
+ ],
+ "/guides/record": [
+  "Choose a test scene or an authorised camera.",
+  "Stay on this page and keep the screen on.",
+  "Verify the upload before you disconnect."
+ ],
+ "/guides/shop": [
+  "Search by seller or browse a category.",
+  "Add an item and check the quantity.",
+  "Open Orders to see your practice purchase."
+ ],
+ "/learn/algorithm": [
+  "An algorithm is a list of steps in order. A loop repeats a step. A condition tells us what to do next.",
+  "Start at 1. Repeat “add 2” three times. Trace the values on paper to get 1 → 3 → 5 → 7.",
+  "Begin with zero. Add four three times, then subtract one. Write down each value.",
+  "Begin with two, then add three twice. Where do you finish?",
+  "First 2 + 3 = 5, then 5 + 3 = 8. Count the repetitions, not the starting value."
+ ],
+ "/learn/cleaning": [
+  "Rows represent observations. Columns describe them. Check for missing values, inconsistent units and repeated records before doing arithmetic.",
+  "Sales are four, blank and eight. The two known sales average six. If we put zero in the blank, the average falls to four.",
+  "Make a table of three fictional orders. Copy one order twice. Which identifier would help find the duplicate?",
+  "What does a blank in the sales column mean?",
+  "Zero is a measured value. Check the source before replacing missing data."
+ ],
+ "/learn/computer": [
+  "Imagine drawing a cat on a computer. What happens when you move the mouse?",
+  "The mouse sends information about your movement. We call that input.",
+  "The processor follows instructions to turn the movement into a line.",
+  "The screen shows the line. That is output. Working memory holds the drawing while you edit.",
+  "Save your drawing to a drive. The file stays there even when the power goes off.",
+  "Think about your mobile phone. Which takes input, the microphone or the speaker? Pause and decide.",
+  "The microphone takes in sound. The speaker plays sound back. Try the quiz below."
+ ],
+ "/learn/conversion": [
+  "A conversion rate shows the fraction of visits that led to a chosen action. Divide actions by visits and multiply by 100. Count at most one action per visit.",
+  "The first club signs up twelve people in sixty visits. The second signs up fifteen in a hundred. The first converts twenty percent. The second converts fifteen percent.",
+  "In the lab, compare 8 sign-ups from 40 visits with 12 from 80. Decide which club has the higher rate and which gained more people.",
+  "What percentage is 9 sign-ups from 30 visits?",
+  "Nine divided by thirty is 0.3. Multiply by 100 to get 30%."
+ ],
+ "/learn/errors": [
+  "Subtract an actual result from a prediction and take the absolute value. Average these distances to get the mean absolute error, or MAE.",
+  "We expect twelve and eighteen orders. We get ten and twenty two. Our errors are two and four, so the average error is three orders.",
+  "In the lab, change a prediction from 12 to 8. Why does the error stay the same? Try matching both actual values.",
+  "What is the MAE for absolute errors of 1 and 5?",
+  "Add the two distances and divide by two. Signs cannot cancel each other."
+ ],
+ "/learn/experiment": [
+  "A retailer wants to replace its checkout page. More signups alone cannot tell you whether the new design helped.",
+  "Randomly assign visitors to one design. Keep returning visitors in the same group and count each person once.",
+  "Eighty of a thousand control visitors convert. A hundred of a thousand convert on the new page. Compare eight percent with ten percent.",
+  "The absolute gain is two percentage points. Divide two by the original eight for a relative lift of twenty five percent.",
+  "For independent visitors, add each rate times its complement divided by its sample size. The square root gives the standard error.",
+  "Take the difference, plus or minus one point nine six standard errors. This approximate interval includes zero. The result is inconclusive.",
+  "Set the sample size and stopping rule before testing. Check refunds and page speed too. In the lab, increase conversions and inspect the interval."
+ ],
+ "/learn/fairness": [
+  "A model can memorise examples. Test it on fresh examples that represent the situations where it will be used. Check results for different groups.",
+  "A camera spots nine out of ten red bikes and just two out of ten blue ones. An overall score hides the gap.",
+  "Draw two ten-square bars. Shade the correct answers for each colour. Plan a test with new photos under similar lighting.",
+  "Which test tells us more about performance on new bikes?",
+  "New examples reveal errors that memorisation can hide. Investigate lighting and sample balance before drawing conclusions."
+ ],
+ "/learn/forecast": [
+  "Use bars to compare categories and a line for change over time. A trend model fits past observations and estimates what might happen next.",
+  "Weekly orders rise from ten to twelve to fourteen. The pattern suggests sixteen. A holiday could change the result.",
+  "Draw a line through the orders. Mark the next point with a dotted line. Try the Business Analysis sample and compare its model errors.",
+  "What does the value 16 represent?",
+  "A forecast depends on assumptions. Compare it with actual results when they arrive."
+ ],
+ "/learn/joins": [
+  "Your sales dashboard doubles revenue after a join. How can you trace the error without losing valid sales?",
+  "Start by naming the grain of each table. Orders has one row per order. Items has one row per product line.",
+  "Order A is worth eighty pounds and has three lines. Order B is worth forty pounds and has just one.",
+  "Join on order number and sum the order totals. You get two hundred and eighty pounds. The true total is one hundred and twenty.",
+  "Removing duplicate amounts looks tempting. But two different orders can have the same price. That shortcut loses money.",
+  "Group item rows by order number before joining. Then use a left join from orders so that orders without lines remain visible.",
+  "Count the rows and the orders. Check the total against your source. Now try two orders with the same price."
+ ],
+ "/learn/machine": [
+  "Can a computer guess a fruit from its weight? Let us train a small classifier.",
+  "Our grape weighs five grams. Our melon weighs nine hundred grams.",
+  "Weight is the feature we measure. Fruit type is the label we want to predict.",
+  "A new fruit weighs four hundred grams. Which training weight is closer?",
+  "Look at the two differences on screen. The smaller gap belongs to the grape, so the model chooses the grape.",
+  "A grape that heavy sounds unlikely. With only two examples, our model can get it wrong.",
+  "In the lab, change the melon to six hundred grams. What happens to the prediction, and why?"
+ ],
+ "/learn/median": [
+  "Three friends read two pages, three pages and twenty-five pages. What is a typical reading session?",
+  "Add the pages. Two plus three plus twenty five makes thirty pages.",
+  "Divide by three readers. The mean is ten pages. But two readers read much less.",
+  "Put the numbers in order. The middle value is three. That is the median.",
+  "What if the last reader read fifty five pages instead? Pause and work out both answers.",
+  "The new mean is twenty. The median stays at three. One large value moved the mean.",
+  "The median describes the middle reader. To find the total, multiply the mean by the number of readers."
+ ],
+ "/learn/phishing": [
+  "Phishing messages try to rush you into sharing a secret. Keep passwords and login codes private. Check a request using a trusted route.",
+  "A message promises free game coins for a login code. Close it and open the official game app yourself.",
+  "On paper invent a message with two warning signs. Never use real names or codes. Show a trusted adult how you would check it.",
+  "A stranger asks for a login code. What should you do?",
+  "Even a convincing message can be fake. Never share a login code."
+ ],
+ "/learn/precision": [
+  "A spam filter makes two kinds of mistakes. Precision measures how many flagged messages are junk. Recall measures how much of the junk it caught.",
+  "We flag ten messages. Eight are junk. We miss four more. Precision is eight out of ten. Recall is eight out of twelve.",
+  "Set missed spam to zero and keep the other values fixed. Which percentage changes? Think about why a human review might help.",
+  "Which measure tells us how much junk mail we found?",
+  "Recall divides correctly flagged spam by all actual spam, including missed messages."
+ ],
+ "/learn/threshold": [
+  "A fraud model produces a score. Your team needs a rule for deciding which orders deserve manual review.",
+  "An unnecessary review costs three pounds. Missing a fraudulent order costs forty. These are illustrative costs.",
+  "Test both thresholds with the same thousand labelled orders. Use fresh data that the model has never seen during training.",
+  "At the lower threshold, we have sixty false alarms and two missed cases. This costs us two hundred and sixty pounds in total.",
+  "At the higher threshold, ten false alarms and eight missed cases cost three hundred and fifty pounds. Fewer alerts can cost more.",
+  "The lower threshold adds fifty false alarms to prevent six misses. At twenty five pounds per miss, the two policies break even.",
+  "Check review capacity and error rates across groups. Validate your chosen rule on a fresh time period. Then change the cost assumptions in the lab."
+ ],
+ "/learn/verification": [
+  "A chatbot can give a convincing answer and still get the facts wrong. Explain your task, your audience and the format. Check the facts yourself.",
+  "Try a paper prompt asking for three facts about the Moon for a ten-year-old. If the answer says the Moon makes its own light, check a science textbook. Moonlight is reflected sunlight.",
+  "Write a prompt for a two-line science poster. Underline the parts you would verify. Leave out personal details.",
+  "How should you check a surprising claim?",
+  "Confident language is no guarantee of accuracy. Check the original source and date."
+ ],
+ "/learn/welcome": [
+  "[Music] In this demo, a camera goes offline.",
+  "In TrustCloud, review recordings and check saved backups.",
+  "Get permission before recording.",
+  "Welcome to Kinseso.",
+  "Choose one thing to do today.",
+  "Search the menu for a service.",
+  "Tap the star to keep a shortcut in this tab.",
+  "At Kinseso Academy, try a short lesson in English or French,",
+  "then test yourself.",
+  "Explore sample sales in Business Analysis.",
+  "See how a forecast compares with past results.",
+  "Plan your story in Creative Pilot.",
+  "Preview the scenes before exporting your work.",
+  "Connect with others in Social Hub.",
+  "Check what you share and who can see it.",
+  "[Music fades] Try the recovery demo."
+ ],
+ "/tours/analytics": [
+  "Choose a sample file to explore sales.",
+  "Compare totals across the different groups.",
+  "Download the results as a spreadsheet."
+ ],
+ "/tours/arrival": [
+  "Use a fictional name for this exercise.",
+  "Review the recipient and consent period.",
+  "This practice referral gives no travel approval."
+ ],
+ "/tours/care": [
+  "Use sample details to plan care.",
+  "Include visits and overnight stays.",
+  "Compare the quotes for the full period."
+ ],
+ "/tours/cover": [
+  "Compare quotes for the same cover.",
+  "Include fees and check each excess.",
+  "This planner cannot issue insurance."
+ ],
+ "/tours/explore": [
+  "Search the menu for a service.",
+  "Tap the star beside your favourite.",
+  "Find your shortcuts at the top."
+ ],
+ "/tours/fashion": [
+  "Pick the sample outfit for your city look.",
+  "Try a new colour and adjust the fit.",
+  "Save your design as an S V G."
+ ],
+ "/tours/pilot": [
+  "Start with an idea for a short film.",
+  "Add captions and check the timing.",
+  "Preview each scene before you export."
+ ],
+ "/tours/practice": [
+  "Start with a simulated portfolio.",
+  "Change the sample prices to compare outcomes.",
+  "Review your history. No real money changes hands."
+ ],
+ "/tours/shop": [
+  "Find a service by category or seller.",
+  "Check the options and quantities in your basket.",
+  "These orders are for practice only."
+ ],
+ "/tours/social": [
+  "Explore the feed to find creators.",
+  "Only share work you have permission to use.",
+  "Choose who can see what you share."
+ ],
+ "/tours/travel": [
+  "Choose a landmark as your starting point.",
+  "Move each stop into the right order.",
+  "Check the route before opening Google Maps."
+ ],
+ "/tours/vault": [
+  "Film a test scene with permission.",
+  "Keep the recording tab open.",
+  "Check the saved video before you disconnect."
+ ],
+ "/trustcloud/cabin": [
+  "In this simulation, someone approaches the passenger window.",
+  "Glass breaks. A glove covers the lens and the signal stops."
+ ],
+ "/trustcloud/case": [
+  "This cabin clip is still pending.",
+  "We try again. This time, the server verifies the video.",
+  "A new case opens.",
+  "Watch the passenger window. The glass breaks, a hand covers the lens, and the simulated camera disconnects.",
+  "The reviewer flags the case and adds notes.",
+  "The operator downloads the case and video, then saves the file fingerprint.",
+  "The offline check confirms that the fingerprints match."
+ ],
+ "/trustcloud/vault": [
+  "A virtual camera plays a simulated break-in.",
+  "The test server verifies the first clip.",
+  "Now we stop and review the saved clips.",
+  "The saved copy plays from the first segment.",
+  "The scene is still visible after the camera stops.",
+  "Three checks pass. Another account is denied access.",
+  "Pending clips can be lost. Hardware testing remains."
+ ]
+}

@@ -148,9 +148,16 @@ test("Call setup requires sign-in and matching origin and defaults to STUN",asyn
  assert.equal((await request("https://wrong.invalid")).status,403)
  assert.equal((await (await request("https://test.invalid")).json()).iceServers[0].urls,"stun:stun.cloudflare.com:3478")
 })
+function menuFilm(){
+ return load("app/MenuFilm.tsx",{
+  "./tours.json":require("../app/tours.json"),
+  "./video/Narration":load("app/video/Narration.tsx",{"./narration.json":require("../app/video/narration.json")}),
+  "./video/VideoAssistant":load("app/video/VideoAssistant.tsx",{"./commands":load("app/video/commands.ts",{}),"./VideoAssistant.module.css":{}})
+ }).default
+}
 test("Motion starts paused, defers video and provides relevant section links",()=>{
  let path="/"
- const {HomeArt,SectionArt}=load("app/VisionMotion.tsx",{"./MenuFilm":load("app/MenuFilm.tsx",{"./tours.json":require("../app/tours.json")}).default,"next/navigation":{usePathname:()=>path}})
+ const {HomeArt,SectionArt}=load("app/VisionMotion.tsx",{"./MenuFilm":menuFilm(),"next/navigation":{usePathname:()=>path}})
  const render=Component=>renderToStaticMarkup(React.createElement(Component))
  const html=render(HomeArt)
  assert.match(html,/class="kv-watermark" aria-hidden="true" data-moving="false"/)
@@ -168,7 +175,7 @@ test("Motion starts paused, defers video and provides relevant section links",()
 })
 test("Account forms remain free of full-screen artwork",()=>{
  for(const route of ["/login","/register","/access"]){
- const {SectionArt}=load("app/VisionMotion.tsx",{"./MenuFilm":load("app/MenuFilm.tsx",{"./tours.json":require("../app/tours.json")}).default,"next/navigation":{usePathname:()=>route}})
+ const {SectionArt}=load("app/VisionMotion.tsx",{"./MenuFilm":menuFilm(),"next/navigation":{usePathname:()=>route}})
  assert.doesNotMatch(renderToStaticMarkup(React.createElement(SectionArt)),/kv-watermark/)
  }
 })

@@ -1,4 +1,6 @@
 "use client"
+import {useNarration} from "../../app/video/Narration"
+import VideoAssistant from "../../app/video/VideoAssistant"
 import {useRef,useState} from "react"
 import {ArrowUpRight,ChevronRight,CirclePlay,CloudCheck,Download,Video} from "lucide-react"
 import styles from "./CameraStories.module.css"
@@ -58,7 +60,8 @@ export function Stories(){
  const [index,choose]=useState(0)
  const [step,next]=useState(0)
  const video=useRef<HTMLVideoElement>(null)
- const film=films[index],source="/trustcloud/"+film.id
+ const film=films[index],base="/trustcloud/"+film.id
+ const {source,narrated,choice}=useNarration(base,false,true,video)
  function select(i:number){
   if(i===index)return
   video.current?.pause()
@@ -80,14 +83,16 @@ export function Stories(){
    </div>
    <div className={styles.screen}>
     <div className={styles.reel}>
-     <video ref={video} key={source} poster={source+".webp"} controls playsInline preload="none" aria-label={film.title}>
+     <video ref={video} key={source} poster={base+".webp"} controls playsInline preload="none" aria-label={film.title}>
       <source src={source+".mp4"} type="video/mp4"/>
-      {index===0&&<source src={source+".webm"} type="video/webm"/>}
-      <track label="English" srcLang="en" kind="captions" src={source+".vtt"}/>
+      {index===0&&!narrated&&<source src={base+".webm"} type="video/webm"/>}
+      <track label="English" srcLang="en" kind="captions" src={source+(narrated?".en.vtt":".vtt")}/>
      </video>
-     <div className={styles.meta}><span><Video size={17} aria-hidden="true"/> Silent video · English captions</span>
-      <a href={source+".mp4"} download><Download size={16}/> Save MP4</a>
+     <div className={styles.meta}><span><Video size={17} aria-hidden="true"/> {narrated?"Narrated demo":"Silent video"} · English captions</span>
+      <a href={base+".mp4"} download><Download size={16}/> Save original MP4</a>
      </div>
+     {choice}
+     <VideoAssistant key={"controls"+source} player={video} label="demo"/>
     </div>
     <div className={styles.story} aria-live="polite">
      <small>{film.cue}</small>

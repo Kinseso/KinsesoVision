@@ -32,17 +32,24 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.on("pageerror",lambda e:errors.append(str(e)[:100]))
         def playback(name,language="en"):
-            video=page.locator('video[src="/learn/'+name+'.mp4"]')
+            video=page.locator('video[src$="/learn/'+name+'.mp4"]')
             video.wait_for()
+            if video.get_attribute("src").startswith("/narrated/"):
+                switch=page.get_by_role("checkbox",name="Kingsley",exact=False).first
+                assert switch.is_checked()
+                switch.uncheck()
+                page.locator('video[src="/learn/'+name+'.mp4"]').wait_for()
+                switch.check()
+                page.locator('video[src="/narrated/learn/'+name+'.mp4"]').wait_for()
             assert video.evaluate("v=>v.preload==='none'&&!v.autoplay&&v.paused")
             video.evaluate("async v=>{v.muted=true;await v.play()}")
             page.wait_for_function("""([id,lang])=>{
-                const v=document.querySelector('video[src="/learn/'+id+'.mp4"]')
+                const v=document.querySelector('video[src$="/learn/'+id+'.mp4"]')
                 return v.currentTime>0 && v.videoWidth===1280 && v.duration>25 &&
                   Array.from(v.textTracks).some(t=>t.language===lang && t.mode==='showing' && t.cues?.length>=5 && Math.abs(t.cues[t.cues.length-1].endTime-v.duration)<.12)
               }""",arg=[name,language])
             video.evaluate("v=>{v.pause();v.currentTime=v.duration-2}")
-            page.wait_for_function("""id=>document.querySelector('video[src="/learn/'+id+'.mp4"]').readyState>=2""",arg=name)
+            page.wait_for_function("""id=>document.querySelector('video[src$="/learn/'+id+'.mp4"]').readyState>=2""",arg=name)
             fit()
         assert page.goto(origin+"/",wait_until="networkidle").ok
         assert page.get_by_role("link",name="In the media",exact=True).get_attribute("href")=="/trust/about#press"

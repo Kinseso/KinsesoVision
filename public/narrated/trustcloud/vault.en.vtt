@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+A virtual camera plays a simulated break-in.
+
+00:00:04.000 --> 00:00:08.000
+The test server verifies the first clip.
+
+00:00:08.000 --> 00:00:11.000
+Now we stop and review the saved clips.
+
+00:00:11.000 --> 00:00:15.000
+The saved copy plays from the first segment.
+
+00:00:15.000 --> 00:00:19.000
+The scene is still visible after the camera stops.
+
+00:00:19.000 --> 00:00:22.600
+Three checks pass. Another account is denied access.
+
+00:00:22.600 --> 00:00:26.000
+Pending clips can be lost. Hardware testing remains.
