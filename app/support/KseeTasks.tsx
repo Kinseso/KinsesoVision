@@ -1,14 +1,21 @@
 "use client"
 import {useSession} from "next-auth/react"
 import {useRef,useState,useEffect} from "react"
+import KseeWorkspace from "./KseeWorkspace"
 import {assistantIntent,type AssistantTask,type AssistantSnapshot} from "../../trust/lib/assistant"
 
 const path="/api/v1/assistant"
 const mb=(bytes:number)=>new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(bytes/1000000)+" MB"
 
 export default function KseeTasks(){
+ const {data}=useSession()
+ const user=data?.user as {id?:string;staffVerified?:boolean}|undefined
+ return <KseeMemberTasks key={user?.id&&!user.staffVerified?user.id:"guest"} />
+}
+function KseeMemberTasks(){
  const {data,status}=useSession()
  const user=data?.user as {id?:string;staffVerified?:boolean}|undefined
+ const [workspace,openWorkspace]=useState(false)
  const [snapshot,show]=useState<AssistantSnapshot>(),[draft,edit]=useState(""),[note,say]=useState(""),[busy,lock]=useState(false)
  const inFlight=useRef(false),nonce=useRef<{title:string,token:string}|undefined>(undefined)
  async function request(suffix="",body?:object){
@@ -62,6 +69,8 @@ export default function KseeTasks(){
  if(status==="loading")return <p role="status">Checking your account…</p>
  if(!user?.id||user.staffVerified)return <div className="kh-log"><p>KSEE tasks work only in your signed-in personal member area. <a href="/login">Sign in</a> or switch to Member from your account menu.</p></div>
  return <>
+  <div className="kh-tools"><button type="button" aria-pressed={!workspace} onClick={()=>openWorkspace(false)}>TrustCloud tasks</button><button type="button" aria-pressed={workspace} onClick={()=>openWorkspace(true)}>Private workspace</button></div>
+  {workspace?<KseeWorkspace/>:<>
   <div className="kh-log" aria-live="polite" aria-label="KSEE task status">
    <p>KSEE can check your TrustCloud and prepare an incident review. It reads your account only. It asks before creating a case. It does not trade, purchase, publish, share evidence or send messages.</p>
    {snapshot&&<>
@@ -81,5 +90,6 @@ export default function KseeTasks(){
    <textarea rows={2} value={draft} maxLength={160} disabled={busy} aria-label="KSEE task request" placeholder="Check my TrustCloud" onChange={e=>edit(e.target.value)}/>
    <button disabled={busy||!draft.trim()}>{busy?"Working…":"Ask KSEE"}</button>
   </form>
+  </>}
  </>
 }

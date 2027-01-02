@@ -2193,3 +2193,38 @@ test("KSEE plans are private, require explicit confirmation and replay one incid
  await confirm(late.id,cancelActor,409)
  assert.equal((await call("incidents",undefined,cancelActor)).length,0)
 })
+
+test("KSEE workspace saves explicit notes and reminders privately; invalid and foreign actions fail",async(t)=>{
+ const actor="workspace-a",other="workspace-b",origin={origin:"https://pilot.test"}
+ const path="assistant/workspace"
+ const save=(body,user=actor,status=200,headers=origin)=>call(path+"/save",body,user,status,"POST",headers)
+ const act=(verb,id,user=actor,status=200)=>call(path+"/"+verb,{id},user,status,"POST",origin)
+ const note={token:crypto.randomUUID(),kind:"note",title:"Prefer brief summaries"}
+ await call(path,undefined,"",401)
+ await save(note,actor,403,{})
+ await save({...note,owner:other},actor,400)
+ await save({...note,title:"password: example"},actor,400)
+ await save({...note,due:Date.now()+60000},actor,400)
+ const created=await save(note)
+ assert.equal(created.id,note.token)
+ assert.deepEqual(created,await save(note))
+ await save({...note,title:"Different text"},actor,409)
+ assert.equal((await call(path,undefined,other)).items.length,0)
+ await act("forget",created.id,other,404)
+ await act("complete",created.id,actor,400)
+ const reminder={token:crypto.randomUUID(),kind:"reminder",title:"Review sample plan",due:Date.now()+60000}
+ await save({...reminder,due:Date.now()-60000},actor,400)
+ const scheduled=await save(reminder)
+ assert.equal(scheduled.status,"open")
+ await act("complete",scheduled.id,other,404)
+ const done=await act("complete",scheduled.id)
+ assert.equal(done.status,"done")
+ assert.deepEqual(done,await act("complete",scheduled.id))
+ assert.equal((await call(path,undefined,actor)).items.length,2)
+ const later=Date.now()+60000
+ t.mock.method(Date,"now",()=>later)
+ assert.deepEqual(await act("forget",created.id),{deleted:true})
+ assert.equal((await call(path,undefined,actor)).items[0].id,scheduled.id)
+ assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='assistant_workspace' AND id=?").get(actor,created.id).n,0)
+ assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='audit' AND body LIKE ?").get(actor,"%Prefer brief summaries%").n,0)
+})
