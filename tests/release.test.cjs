@@ -117,6 +117,22 @@ test("release audit includes exactly the public menu",()=>{
  new Function("exports","require",compiled.outputText)(directory,key=>key==="./GlobalDisplay"?globalDisplay:key==="./lib/display-preferences"?display:require(key))
  const expected=directory.groups.flatMap(([, ,items])=>items.map(([,path])=>path))
  assert.deepEqual(require("../scripts/public-menu.json"),expected)
+ // CLI loader uses the actual static directory without requiring React components.
+ const {directoryItems}=require("../scripts/directory-audit-loader.cjs")
+ assert.equal(expected.length,56)
+ assert.deepEqual(directoryItems().map(item=>item.path),expected)
+ assert.ok(directoryItems().every(item=>item.group&&item.title))
+ const manifestOnly=require("node:child_process").execFileSync(process.execPath,["scripts/audit-menu.cjs","--manifest-only"],{encoding:"utf8"})
+ assert.deepEqual(JSON.parse(manifestOnly),directoryItems())
+ for(const bad of [
+  'export const groups=[["X",Icon,[["a","/api/v1/private"]]]] as const',
+  'export const groups=[["X",Icon,[["a","//elsewhere.invalid"]]]] as const',
+  'export const groups=[["X",Icon,[["a","/x"],["b","/x"]]]] as const',
+  'export const groups=[["X",Icon,[["a",dynamicPath]]]] as const',
+  'export const groups=[["X",Icon,[["a","/api"]]]] as const',
+  'export const groups=[["X",Icon,[["a","/%61pi/v1/private"]]]] as const',
+  'export const groups=[["X",Icon,[["a","/health?secret=sample"]]]] as const'
+ ])assert.throws(()=>directoryItems(bad),/Invalid static directory/)
 })
 test("staff enrolment and admin pages deny framing and suppress referrers",()=>{
  for(const path of ["/staff-setup","/admin","/admin/settings","/login/staff","/trust/app/settings"]){

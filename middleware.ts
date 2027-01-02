@@ -35,7 +35,7 @@ export function middleware(req:NextRequest){
    !!host&&!previewDB&&!["127.0.0.1","localhost"].includes(host)&&!!process.env.NEXTAUTH_SECRET
  const api=path.startsWith("/api/")
  const recordings=path==="/recording-check" || path==="/trust/app/incidents"
- const account=recordings || /^\/(login|register|access|staff-setup|admin|trust\/app\/settings)(\/|$)/.test(path)
+ const account=recordings || /^\/(login|register|access|staff-setup|admin|health\/care-operations|trust\/app\/settings)(\/|$)/.test(path)
  const sensitive=api||account||/^\/(dashboard|devices|dating|match|social|chat|cloud|creator|community|feed|vault|finance|crypto|terminal|pricing|analytics|academy|business-analysis|recording-check|health|insurance|arrival-partners|report|stats|ai|settings|matchmaking|account|profile|orders|payments|support|studio|trust\/(app|creators))(\/|$)/.test(path)
  const webhook=path==="/api/billing/webhook"||path==="/api/v1/webhooks/billing"
  const site=req.headers.get("sec-fetch-site")

@@ -1,11 +1,6 @@
-const {readFileSync}=require("node:fs")
-const ts=require("typescript")
-const directory={}
-new Function("exports","require",ts.transpileModule(readFileSync("app/Directory.tsx","utf8"),{
- compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
-}).outputText)(directory,require)
+const {directoryItems}=require("./directory-audit-loader.cjs")
 const origin="https://www.kinsesogroups.co.uk"
-const paths=directory.groups.flatMap(([group,,items])=>items.map(([title,path])=>({group,title,path})))
+const paths=directoryItems()
 async function check(item){
  const started=Date.now()
  let url=new URL(item.path,origin)
@@ -23,9 +18,15 @@ async function check(item){
  }
  throw Error("Redirect loop")
 }
-;(async()=>{
+async function audit(){
  for(let i=0;i<paths.length;i+=2){
   const batch=await Promise.all(paths.slice(i,i+2).map(item=>check(item).catch(()=>({...item,ok:false,status:"unreachable"}))))
   for(const result of batch){console.log(JSON.stringify(result));if(!result.ok)process.exitCode=1}
  }
-})()
+}
+if(require.main===module){
+ if(process.argv.length===3&&process.argv[2]==="--manifest-only")console.log(JSON.stringify(paths))
+ else if(process.argv.length!==2){console.error("Usage: node scripts/audit-menu.cjs [--manifest-only]");process.exitCode=2}
+ else audit().catch(error=>{console.error("Menu audit failed:",error.message);process.exitCode=1})
+}
+module.exports={audit}

@@ -9,6 +9,8 @@ async function route(req:Request){
    if(!process.env.STRIPE_TEST_WEBHOOK_SECRET || !req.headers.get("stripe-signature"))return fail("Webhook unavailable",403)
    try{return await preview(req)}catch{return fail("Receipt unavailable",503)}
  }
+ // The specific care route performs its own stricter personal-member gate.
+ if(/^\/api\/v1\/care-operations(?:\/|$)/.test(new URL(req.url).pathname))return fail("Care rehearsal endpoint unavailable",404)
  const session=await getServerSession(authOptions)
  const id=(session?.user as {id?:string})?.id
  if(!id)return fail("Sign in required",401)

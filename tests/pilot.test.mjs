@@ -2292,3 +2292,51 @@ test("private life checklist has fixed optional tasks, no identity fields or ref
  await call("gateway/checklist///extra",undefined,owner,404)
  assert.deepEqual(await call("gateway/tasks",undefined,owner),[])
 })
+
+test("fictional care rehearsal isolates members, revisions, deletion and retention", async t => {
+ const path="care-operations",a="care-example-a",b="care-example-b"
+ const checks=["ready","follow-up","not-reviewed","ready","not-reviewed","follow-up"]
+ const input={accepted:true,shift:"evening",checks,baseRev:null}
+ assert.equal(await call(path,undefined,a),null)
+ assert.equal(await call(path,undefined,b),null)
+ await call(path,input,"",401,"PUT")
+ await call(path,{...input,organisationId:"another"},a,400,"PUT")
+ await call(path,{...input,resident:"sensitive data"},a,400,"PUT")
+ const first=await call(path,input,a,200,"PUT")
+ assert.deepEqual(first.checks,checks)
+ assert.equal(first.shift,"evening")
+ assert.equal(first.expiresAt-first.savedAt,30*86400000)
+ assert.equal(await call(path,undefined,b),null)
+ await call(path,input,a,409,"PUT")
+ await call(path+"?revision="+first.revision,undefined,b,409,"DELETE")
+ const changed=await call(path,{...input,baseRev:first.revision,shift:"night"},a,200,"PUT")
+ assert.equal(changed.shift,"night")
+ assert.ok(changed.revision>first.revision)
+ await call(path+"?revision="+first.revision,undefined,a,409,"DELETE")
+ assert.deepEqual(await call(path+"?revision="+changed.revision,undefined,a,200,"DELETE"),{deleted:true})
+ assert.equal(await call(path,undefined,a),null)
+ const saved=await call(path,input,b,200,"PUT")
+ t.mock.method(Date,"now",()=>saved.expiresAt+1)
+ assert.equal(await call(path,undefined,b),null)
+ assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='care_rehearsal'").get(b).n,0)
+})
+
+test("Home visit and residential fictional rehearsal records are independently retained, private and clearable",async()=>{
+ const a="care-two-modes-a",b="care-two-modes-b",path="care-operations",home=path+"?mode=home-visit"
+ const input={accepted:true,shift:"night",checks:["ready","follow-up","ready","ready","ready","follow-up"],baseRev:null}
+ const residential=await call(path,input,a,200,"PUT")
+ const domiciliary=await call(home,undefined,a)
+ assert.equal(domiciliary,null)
+ const saved=await call(home,{...input,shift:"day"},a,200,"PUT")
+ assert.equal((await call(path,undefined,a)).shift,"night")
+ assert.equal((await call(home,undefined,a)).shift,"day")
+ assert.equal(await call(path,undefined,b),null)
+ assert.equal(await call(home,undefined,b),null)
+ await call(home+"&mode=residential",undefined,a,400)
+ await call(home+"&location=private",undefined,a,400)
+ await call(home,{...input,person:"not allowed"},a,400,"PUT")
+ await call(home+"&revision="+saved.revision,undefined,b,409,"DELETE")
+ assert.deepEqual(await call(home+"&revision="+saved.revision,undefined,a,200,"DELETE"),{deleted:true})
+ assert.equal(await call(home,undefined,a),null)
+ assert.equal((await call(path,undefined,a)).revision,residential.revision)
+})
