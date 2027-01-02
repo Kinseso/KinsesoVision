@@ -1,4 +1,4 @@
-name: KSEE reminders mandatory release browser rehearsal
+name: Restored #11 mandatory release browser rehearsal
 on:
   push:
     branches: [release-tools/ksee-background-reminders-gates]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 5a21ad04bbfd0602217fbf7791ba07ab4dc29849
+          ref: 29f162615cd2ada438a8416139779c7230e093d4
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
