@@ -15,7 +15,7 @@ export default function CareOperations(){
   <section className="rounded-xl border border-amber-300/60 p-4">
    <h2>Important boundaries</h2>
    <p>This is not a care record, clinical system, medication tool, resident monitoring, emergency channel, staff rota or formal safety check. Never enter or share real resident, staff or employer information. Use your organisation’s approved procedures and systems for all actual work.</p>
-   <p>Only your personal member account can read or change its saved fictional rehearsal. No employer, team or care manager receives it. Platform staff or administrator status does not confer care-provider permissions.</p>
+   <p>Only your personal member account can read or change its saved fictional rehearsal. No employer, team or care manager receives it. A saved rehearsal expires after 30 days and is cleared on your next visit; you can clear it immediately. Platform staff or administrator status does not confer care-provider permissions.</p>
   </section>
   {status==="loading"?<p role="status">Checking account…</p>:status!=="authenticated"||!user?.id?<p><a href="/login">Sign in to practise privately</a>.</p>:user.staffVerified||user.adminVerified||user.chiefVerified?<p role="alert">Switch to your personal Member profile to practise. Administrative roles do not grant access.</p>:<Rehearsal key={user.id} owner={user.id}/>}
   <p><a href="/health">Return to the Health Hub</a> · <a href="/trust/privacy">Pilot privacy notice</a></p>
@@ -93,7 +93,7 @@ function Rehearsal({owner}:{owner:string}){
     <p role="status">{count.ready} ready in this scenario · {count.followUp} follow-up · {count.notReviewed} not reviewed</p>
     {count.followUp>0&&<ul>{tasks.filter((_,i)=>board.checks[i]==="follow-up").map(t=><li key={t.id}>{t.label}</li>)}</ul>}
     <p>Summary of your fictional choices only. It does not certify a shift, staffing level or safety outcome. There is no shared manager view.</p>
-    {saved&&<p>Last saved {new Date(saved.savedAt).toLocaleString()} {dirty?"· Unsaved changes":""}</p>}
+    {saved&&<p>Last saved {new Date(saved.savedAt).toLocaleString()} · Expires {new Date(saved.expiresAt).toLocaleDateString()} {dirty?"· Unsaved changes":""}</p>}
     <div className="bar">
      <button type="button" className="primary" disabled={!accepted||busy} onClick={()=>void save()}>Save fictional rehearsal</button>
      <button type="button" disabled={busy||!saved} onClick={()=>void clear()}>Clear saved rehearsal</button>
