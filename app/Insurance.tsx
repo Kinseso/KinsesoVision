@@ -1,6 +1,8 @@
 "use client"
 import {useState} from "react"
 import {reference} from "../trust/lib/references"
+import InternationalComparison from "./InsuranceInternational"
+import {emptyQuote,type InternationalQuote} from "./lib/international-cover"
 const covers={
  Car:["Annual mileage and use","Named drivers","Courtesy car and windscreen limits"],
  Van:["Business use and deliveries","Tools left overnight","Replacement van"],
@@ -75,14 +77,15 @@ function Reminder({date}:{date:string}){
 }
 export default function Insurance(){
  const [kind,pick]=useState<Cover>("Car"),[info,set]=useState<Record<string,string>>({}),[step,go]=useState("Compare")
+ const [international,setInternational]=useState<Record<string,InternationalQuote[]>>({})
  return <main className="suite">
- <small>UK INSURANCE　/　PLANNING TOOL</small><h1>Compare your cover</h1>
+ <small>{step==="International comparison"?"INTERNATIONAL INSURANCE / PLANNING TOOL":"UK INSURANCE　/　PLANNING TOOL"}</small><h1>Compare your cover</h1>
  <p>Use figures from quotes you already have. Kinseso does not recommend, arrange or sell policies here. Entries are temporary. Leave out personal, medical and payment details.</p>
- <p>Each completed quote gets a Kinseso planning reference. Editing the price creates a new reference. Print or download your figures before leaving. Your insurer may use a different reference.</p>
- <div className="bar">{["Compare","Renewal","Claim preparation",...(["Car","Van","Fleet"].includes(kind)?["Change vehicle"]:[])].map(x=><button key={x} aria-pressed={step===x} onClick={()=>go(x)}>{x}</button>)}</div>
- <p className="print-cover">{kind} · {step}</p><label>Cover type<select value={kind} onChange={e=>{pick(e.target.value as Cover);go("Compare")}}>{Object.keys(covers).map(x=><option key={x}>{x}</option>)}</select></label>
+ {step==="International comparison"?<p>International entries use temporary labels A, B and C, not insurer or policy references. Print or download your figures before leaving.</p>:<p>Each completed quote gets a Kinseso planning reference. Editing the price creates a new reference. Print or download your figures before leaving. Your insurer may use a different reference.</p>}
+ <div className="bar">{["Compare","International comparison","Renewal","Claim preparation",...(["Car","Van","Fleet"].includes(kind)?["Change vehicle"]:[])].map(x=><button key={x} aria-pressed={step===x} onClick={()=>go(x)}>{x}</button>)}</div>
+ <p className="print-cover">{kind} · {step}</p><label>Cover type<select value={kind} onChange={e=>{pick(e.target.value as Cover);if(step!=="International comparison")go("Compare")}}>{Object.keys(covers).map(x=><option key={x}>{x}</option>)}</select></label>
  <article><h2>{kind} cover questions</h2>{covers[kind].map(x=><p key={x}>{x} — what does the policy include or exclude?</p>)}</article>
- {step==="Change vehicle"?<Vehicle kind={kind} info={info} set={set}/>:step==="Compare"?<><p>Enter either the full annual price or the initial payment, number of remaining instalments and amount of each. Include any extra fees once. Excess is shown separately.</p>
+ {step==="International comparison"?<InternationalComparison kind={kind} quotes={international[kind]||[emptyQuote(),emptyQuote(),emptyQuote()]} update={quotes=>setInternational({...international,[kind]:quotes})}/>:step==="Change vehicle"?<Vehicle kind={kind} info={info} set={set}/>:step==="Compare"?<><p>Enter either the full annual price or the initial payment, number of remaining instalments and amount of each. Include any extra fees once. Excess is shown separately.</p>
  <div className="cards">{["A","B","C"].map(letter=>{
  const key=kind+letter
  const val=(n:string)=>info[key+n]||""
@@ -114,7 +117,7 @@ export default function Insurance(){
  </article>
  })}</div><Summary info={info} kind={kind}/></>:step==="Renewal"?<article><h2>Before renewal</h2><p>Check the renewal date, automatic renewal setting and cancellation charges in your documents. Compare equivalent cover, excesses and the total payable. Confirm the replacement start date before ending existing cover.</p><label>Renewal date<input type="date" value={info[kind+"date"]||""} onChange={e=>set({...info,[kind+"date"]:e.target.value})}/></label><Reminder date={info[kind+"date"]||""}/></article>:
  <article><h2>Prepare for a claim</h2><div className="bar"><a href="/report" target="_blank" rel="noopener">Review incident reports ↗</a><a href="/trust/app/evidence" target="_blank" rel="noopener">Find a saved clip ↗</a></div><p>Use the claims contact in your policy documents. Check the reporting deadline and ask which evidence to provide. Keep the original files and a record of conversations. This page cannot submit a claim.</p><a href="/trust/app/incidents">Review test incidents</a> · <a href="/trust/app/evidence">Open test evidence vault</a></article>}
- <div className="bar"><button onClick={()=>window.print()}>Print this section</button><button onClick={()=>{if(confirm("Clear all quote and renewal entries?"))set({})}}>Clear all entries</button>
+ <div className="bar"><button onClick={()=>window.print()}>Print this section</button><button onClick={()=>{if(confirm("Clear all quote and renewal entries?")){set({});setInternational({})}}}>Clear all entries</button>
  <a href="https://www.fca.org.uk/consumers/fca-firm-checker" target="_blank" rel="noreferrer">Check a firm with the FCA ↗</a><a href="/blog/compare-cover">How to compare quotes</a></div></main>
 }
 

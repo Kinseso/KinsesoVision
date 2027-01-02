@@ -46,7 +46,7 @@ jobs:
         run: npm run build
       - name: Dependency audit
         run: npm audit --audit-level=high
-      - name: Verify KSEE, emergency and care responsive UI and disposable-account execution
+      - name: Verify responsive feature UI and disposable-account execution
         shell: bash
         run: |
           set -euo pipefail
@@ -58,6 +58,8 @@ jobs:
           TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/care-marketplace-browser.py
           TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/care-operations-browser.py
           python tests/care-browser.py
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/business-wallet-preview-browser.py
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/insurance-international-browser.py
           python tests/emergency-assist-browser.py
           python tests/global-browser.py
           python tests/menu-audit.py
