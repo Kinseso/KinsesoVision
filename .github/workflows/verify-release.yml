@@ -61,6 +61,14 @@ jobs:
           TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/business-wallet-preview-browser.py
           TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/insurance-international-browser.py
           python tests/emergency-assist-browser.py
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+          chromium=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes CHROMIUM_EXECUTABLE="$chromium" python tests/evidence-provenance-browser.py
           python tests/global-browser.py
           python tests/menu-audit.py
           python tests/menu-audit.py --compact
