@@ -1,0 +1,36 @@
+name: Camera capability and independent transport test
+on:
+  push:
+    branches: [release-tools/camera-capability-qa]
+    paths: [.github/workflows/camera-capability-qa.yml]
+permissions:
+  contents: read
+jobs:
+  independent-transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c68da542e51dd900a2297974800343f2b8a8913c
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Install local browser and media inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/camera-qa"
+          source "$RUNNER_TEMP/camera-qa/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          browser="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$browser"
+          if ! test -x /usr/bin/chromium; then sudo ln -s "$browser" /usr/bin/chromium; fi
+          python tests/connect.py
+          python tests/camera-desk.py
+          python tests/camera-bridge.py
