@@ -16,6 +16,7 @@ function KseeMemberTasks(){
  const {data,status}=useSession()
  const user=data?.user as {id?:string;staffVerified?:boolean}|undefined
  const [workspace,openWorkspace]=useState(false)
+ const [modelEnabled,enableModel]=useState(false)
  const [snapshot,show]=useState<AssistantSnapshot>(),[draft,edit]=useState(""),[note,say]=useState(""),[busy,lock]=useState(false)
  const inFlight=useRef(false),nonce=useRef<{title:string,token:string}|undefined>(undefined)
  async function request(suffix="",body?:object){
@@ -44,7 +45,13 @@ function KseeMemberTasks(){
    say(error instanceof Error&&error.name!=="TimeoutError"?error.message:"Connection interrupted. Refresh before retrying.")
   }finally{lock(false);inFlight.current=false}
  }
- useEffect(()=>{if(user?.id&&!user.staffVerified)void run(check)},[user?.id,user?.staffVerified])
+ useEffect(()=>{
+  if(!user?.id||user.staffVerified)return
+  void run(check)
+  let cancelled=false
+  request("/interpret").then(value=>{if(!cancelled)enableModel(value?.enabled===true)}).catch(()=>{})
+  return ()=>{cancelled=true}
+ },[user?.id,user?.staffVerified])
  function ask(){
   const intent=assistantIntent(draft)
   if(!intent){say("Try “Check my TrustCloud” or “Create incident: [brief title]”. No private identifiers or codes.");return}
@@ -56,6 +63,16 @@ function KseeMemberTasks(){
    nonce.current=plan
    const task=await request("/plan",{tool:"incident-create",title:intent.title,token:plan.token}) as AssistantTask
    merge(task);edit("");nonce.current=undefined;say("Plan saved. Review it before confirming.")
+  })
+ }
+ function interpretRequest(){
+  if(!modelEnabled||!draft.trim())return
+  if(!window.confirm("Send only this short request to OpenAI to suggest a supported KSEE command? Do not include personal or sensitive details. Nothing will execute automatically."))return
+  void run(async()=>{
+   const proposal=await request("/interpret",{text:draft.trim(),consent:true}) as {command?:unknown;source?:string}
+   if(typeof proposal.command==="string"&&assistantIntent(proposal.command)){
+    edit(proposal.command);say("Suggested command. Review the text and select Ask KSEE to proceed. Nothing has been performed.")
+   }else say(proposal.source==="limit"?"Today's optional AI allowance has been used. You can still use local commands.":"No supported command suggested. Use local commands or ask human support.")
   })
  }
  function decide(task:AssistantTask,action:"confirm"|"cancel"){
@@ -84,7 +101,8 @@ function KseeMemberTasks(){
    </>}
   </div>
   <div className="kh-tools"><button disabled={busy} onClick={()=>void run(check)}>Check my TrustCloud</button><button disabled={busy} onClick={()=>edit("Create incident: ")}>Prepare incident</button></div>
-  <small>Tasks are private account records. No external AI model, knowledge of other accounts or background work is used in this beta.</small>
+  <small>Tasks are private account records. Local commands do not use an external model. Optional AI interpretation, when enabled, sends only the reviewed short request to OpenAI and cannot execute actions.</small>
+  {modelEnabled&&<div className="kh-tools"><button type="button" disabled={busy||!draft.trim()} onClick={interpretRequest}>Interpret with AI</button></div>}
   {note&&<div role="status">{note}</div>}
   <form onSubmit={e=>{e.preventDefault();ask()}}>
    <textarea rows={2} value={draft} maxLength={160} disabled={busy} aria-label="KSEE task request" placeholder="Check my TrustCloud" onChange={e=>edit(e.target.value)}/>
