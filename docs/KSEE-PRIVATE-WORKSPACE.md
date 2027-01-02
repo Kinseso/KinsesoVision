@@ -14,3 +14,7 @@ The current storage adapter serializes SQLite metadata changes within a PostgreS
 - Native/mobile/desktop: current responsive PWA may install in browsers. Native packages, OS permissions, secure keychains, background delivery, offline retry and physical device compatibility require separate builds and independent acceptance tests. Camera hardware quote can proceed independently of the software assistant.
   
 Do not mark these integrations or a complete AI agent as live until an owner-isolated synthetic-account test proves each action, including guest/staff rejection, replay, refusal, timeout and revocation.
+
+## Verification record
+
+Local checks against exact source succeeded: nine validation/projection assertions using Node 24 TypeScript stripping, and 109 in-memory SQLite statements/assertions for same-account writes, cross-account deletion refusal, audit minimization, quotas and removal. Full Next.js build and real responsive synthetic-account browser acceptance remain CI gates. This draft is targeted at main solely to run branch CI; do not merge it before PR #3 is accepted/released and the final #4-only diff and tests are reconciled.
