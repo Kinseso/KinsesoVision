@@ -11,11 +11,12 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-    run: |
-      set -euo pipefail
-      repo=Kinseso/KinsesoVision
-      expected=9077116dc6864772d9ef73776cbd0c4679ca2945
-      tag=rollback/pre-evidence-9077116-20270102
-      test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$expected"
-      gh api --method POST repos/$repo/git/refs -f ref=refs/tags/$tag -f sha=$expected >/dev/null
-      test "$(gh api repos/$repo/git/ref/tags/$tag --jq .object.sha)" = "$expected"
+    steps:
+      - run: |
+          set -euo pipefail
+          repo=Kinseso/KinsesoVision
+          expected=9077116dc6864772d9ef73776cbd0c4679ca2945
+          tag=rollback/pre-evidence-9077116-20270102
+          test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$expected"
+          gh api --method POST repos/$repo/git/refs -f ref=refs/tags/$tag -f sha=$expected >/dev/null
+          test "$(gh api repos/$repo/git/ref/tags/$tag --jq .object.sha)" = "$expected"
