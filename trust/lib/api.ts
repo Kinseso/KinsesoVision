@@ -21,6 +21,7 @@ export const clipBytes=partBytes
 type Env = {
   push?: Pick<ReturnType<typeof import("../background.ts").background>,"action"|"watch"|"event">;
   tick?: import("../background.ts").Tick;
+  reminders?: Pick<ReturnType<typeof import("../reminders.ts").reminderSystem>,"state"|"connect"|"disconnect"|"schedule"|"unschedule"|"forget">;
   seal?: (receipt:import("./case-receipt.ts").Receipt)=>string;
   limits?:ReturnType<typeof allowance>;
   pilot?:boolean;
@@ -264,7 +265,7 @@ export async function handle(r: Request, e: Env) {
       JSON.stringify(data).length > 12000
     )
       fail(400, "Invalid request");
-    if(e.maintenance&&!get&&!del&&!["account","settings","evidence","watch","maintenance","shares"].includes(k)
+    if(e.maintenance&&!get&&!del&&!["account","settings","evidence","watch","maintenance","shares"].includes(k)&&!(k==="assistant"&&id==="workspace"&&["disconnect-notification","cancel-notification"].includes(a))
       &&!(k==="devices"&&["stop","revoke","interruption"].includes(a)))fail(503,"Maintenance in progress. Please retry later.")
     if(k==="push"&&!a&&e.push)return json(e.push.action(t,m,data,id))
     if(k==="creative"){
@@ -1356,8 +1357,26 @@ export async function handle(r: Request, e: Env) {
       // Explicit, private workspace entries. These are never interpreted as commands.
       if(id==="workspace"){
         const kind="assistant_workspace"
-        if(get&&!a)return json({items:(await list(kind)).map(row=>workspaceView(row as WorkspaceItem)),checked:now})
+        if(get&&!a)return json({items:(await list(kind)).map(row=>workspaceView(row as WorkspaceItem)),checked:now,notifications:e.reminders?.state(t)})
         if(r.headers.get("origin")!==url.origin)fail(403,"Workspace action requires same-origin confirmation")
+        if(post&&["connect-notification","disconnect-notification","schedule-notification","cancel-notification"].includes(a)){
+          if(!e.reminders)fail(503,"Background reminders unavailable")
+          const digest=z.string().regex(/^[a-f0-9]{64}$/)
+          if(a==="connect-notification"){
+            const input=z.object({consent:z.literal(true),subscription:z.object({endpoint:z.string().max(2048),keys:z.object({auth:z.string().max(100),p256dh:z.string().max(100)}).strict()}).strict()}).strict().parse(data)
+            return json(e.reminders!.connect(t,input.subscription))
+          }
+          if(a==="disconnect-notification"){
+            const input=z.object({device:z.union([digest,z.literal("all")])}).strict().parse(data)
+            return json(e.reminders!.disconnect(t,input.device))
+          }
+          if(a==="schedule-notification"){
+            const input=z.object({id:uuid,device:digest,consent:z.literal(true)}).strict().parse(data)
+            return json(e.reminders!.schedule(t,input.id,input.device))
+          }
+          const input=z.object({id:uuid}).strict().parse(data)
+          return json(e.reminders!.unschedule(t,input.id))
+        }
         if(post&&a==="save"){
           const input=z.object({token:uuid,kind:z.enum(["note","reminder"]),title:z.string().refine(validWorkspaceTitle),due:z.number().optional()}).strict().parse(data)
           const prior=await read(kind,input.token)
@@ -1379,14 +1398,17 @@ export async function handle(r: Request, e: Env) {
           const input=z.object({id:uuid}).strict().parse(data), item=await need(kind,input.id)
           if(a==="complete"){
             if(item.kind!=="reminder")fail(400,"Only reminders can be completed")
-            if(item.status==="done")return json(workspaceView(item as WorkspaceItem))
-            return json(workspaceView(await edit(kind,item,{status:"done"}) as WorkspaceItem))
+            if(item.status==="done"){e.reminders?.forget(t,input.id);return json(workspaceView(item as WorkspaceItem))}
+            const completed=await edit(kind,item,{status:"done"})
+            e.reminders?.forget(t,input.id)
+            return json(workspaceView(completed as WorkspaceItem))
           }
           const [removed,logged]=await e.DB.batch([
             q("DELETE FROM records WHERE tenant=? AND kind=? AND id=? AND revision=?",t,kind,input.id,item.rev),
             q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=1",t,uid(),JSON.stringify({action:"assistant.workspace.forget",resource:input.id,requestId}),now)
           ])
           if(removed.meta.changes!==1||logged.meta.changes!==1)fail(409,"Item changed. Refresh before continuing.")
+          e.reminders?.forget(t,input.id)
           return json({deleted:true})
         }
         fail(404,"Unknown workspace action")
