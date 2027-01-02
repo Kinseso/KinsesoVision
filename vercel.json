@@ -1,7 +1,24 @@
 {
   "functions": {
     "app/api/v1/camera-check/route.ts": {
-      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "camera-check" }]
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "camera-check"
+        }
+      ]
+    },
+    "app/api/queues/ksee-reminder/route.ts": {
+      "maxDuration": 60,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "ksee-reminder",
+          "retryAfterSeconds": 30,
+          "maxDeliveries": 5,
+          "maxConcurrency": 1
+        }
+      ]
     }
   }
 }

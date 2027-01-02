@@ -12,6 +12,8 @@ import sql from "./sql"
 import {after} from "next/server"
 import {background,type Delivery,type Tick} from "./background"
 import {notify,enqueue} from "./dispatch"
+import {reminderSystem,reminderDeliveryEnabled,type ReminderWork,type ReminderInternal} from "./reminders"
+import {enqueueReminder,pushReminder} from "./reminder-dispatch"
 import {signReceipt,siteSecret} from "./signing"
 import {handle,sharedBytes,clipBytes} from "./lib/api"
 
@@ -20,8 +22,9 @@ import {handle,sharedBytes,clipBytes} from "./lib/api"
 export function prune(d:Delivery){
  return preview(new Request("https://www.kinsesogroups.co.uk/api/v1/push"),undefined,{expired:d})
 }
-export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expired?:Delivery;desktop?:Desktop}){
+export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expired?:Delivery;desktop?:Desktop;reminder?:ReminderInternal}){
  const tasks:Array<()=>Promise<void>>=[]
+ const reminderTasks:ReminderWork[]=[]
  const securityTasks:Array<()=>Promise<void>>=[]
  const secret=siteSecret()
  const {settings}=await current()
@@ -84,18 +87,26 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
    const push=secret?background(conn,secret,settings.alerts&&!settings.maintenance,
     d=>(d.type==="security"?securityTasks:tasks).push(()=>notify(secret,d)),
     process.env.VERCEL==="1"?(message,key)=>tasks.push(()=>enqueue(message,key)):undefined):undefined
+   const reminders=secret?reminderSystem(conn,secret,reminderDeliveryEnabled(process.env,secret,settings.alerts,settings.maintenance),work=>reminderTasks.push(work)):undefined
    const expired=internal?.expired
    if(expired)conn.prepare("DELETE FROM records WHERE tenant=? AND kind='browser' AND id=? AND created=?").run(expired.owner,expired.id,expired.created)
    const skip=expired||(internal?.tick&&!push?.active(internal.tick))
    const run=(request:Request)=>handle(request,{DB,BUCKET,ADMIN_ID:admin,availableBytes,
-      push,tick:internal?.tick,seal:secret?r=>signReceipt(secret,r):undefined,
+      push,reminders,tick:internal?.tick,seal:secret?r=>signReceipt(secret,r):undefined,
       maintenance:settings.maintenance,alerts:settings.alerts,storageAlert:settings.storageAlert,
       teamSeats:async owner=>resourcesEnabled()?allowance(settings,activeTier(await tx.billingAccount.findUnique({where:{userId:owner}}))).team:0,
       pilot:publicPilot,limits:plan,creativeAccess:async()=>plan.creative&&!settings.maintenance,
       LOCAL_COURIERS:process.env.LOCAL_COURIER_IDS,
       STRIPE_KEY:process.env.VERCEL_ENV!=="production"&&process.env.STRIPE_TEST_KEY?.startsWith("sk_test_")?process.env.STRIPE_TEST_KEY:undefined,
       STRIPE_SECRET:process.env.VERCEL_ENV!=="production"?process.env.STRIPE_TEST_WEBHOOK_SECRET:undefined,PRICES:process.env.VERCEL_ENV!=="production"?process.env.STRIPE_TEST_PRICES:undefined})
-   const response=skip?new Response(null,{status:204}):desktop?
+   const reminderAction=internal?.reminder
+   let reminderResponse:Response|undefined
+   if(reminderAction){
+    if(!reminders)reminderResponse=new Response(null,{status:503})
+    else if(reminderAction.kind==="tick")reminderResponse=new Response(null,{status:reminders.tick(reminderAction.tick)==="retry"?409:204})
+    else{reminders.receipt(reminderAction);reminderResponse=new Response(null,{status:204})}
+   }
+   const response=reminderResponse??(skip?new Response(null,{status:204}):desktop?
     await desktopBackup(conn,desktop,userId,secret||"",r,!settings.maintenance&&plan.recording&&plan.storageBytes>0,async()=>{
      if(!userId)return null
      const person=await tx.user.findUnique({where:{id:userId},select:{password:true}})
@@ -103,7 +114,7 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
      const [role]=await tx.$queryRaw<{mode:string;revision:number}[]>`SELECT mode,revision FROM "MemberAccess" WHERE ref=${reference(userId)}`
      if(role?.mode==="suspended"||role?.mode==="closed")return null
      return {password:person.password,revision:role?.revision??0}
-    },run):await run(r)
+    },run):await run(r))
    if(response.status>=500)throw Error("Pilot operation failed")
    conn.close();db=undefined
    const bytes=readFileSync(file)
@@ -122,6 +133,23 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
   }
   if(internal)await deliver()
   else after(deliver)
+ }
+ // Reminder publication and delivery run only after the committed metadata transaction.
+ // Queue failures leave a durable pending stage. A queue callback retries the same stage;
+ // a signed-in member can explicitly retry a pending/missed checkpoint from the workspace.
+ if(response.ok&&secret&&reminderTasks.length){
+  for(const work of reminderTasks){
+   try{
+    const result:ReminderInternal=work.type==="publish"
+     ?(await enqueueReminder(work),{kind:"queued",tick:work.tick})
+     :{kind:"delivered",tick:work.tick,device:work.device,generation:work.generation,...await pushReminder(secret,work)}
+    await preview(new Request("https://www.kinsesogroups.co.uk/api/v1/assistant/workspace"),undefined,{reminder:result})
+   }catch{
+    if(internal?.reminder?.kind==="tick"&&work.type==="publish")throw Error("Reminder checkpoint publication unavailable")
+    // Do not retry unknown push delivery. The committed claim is visible as attempted.
+    console.warn("KSEE reminder background operation not confirmed")
+   }
+  }
  }
  return response
 }
