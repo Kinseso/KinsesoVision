@@ -1,5 +1,5 @@
 """Exercise the responsive global KSEE task entry point with isolated synthetic API fixtures."""
-import os, secrets, subprocess, time, uuid
+import os, secrets, shutil, subprocess, time, uuid
 from playwright.sync_api import sync_playwright
 
 origin = "http://127.0.0.1:3497"
@@ -11,7 +11,8 @@ server = subprocess.Popen(["node_modules/.bin/next","start","-H","127.0.0.1","-p
 try:
     time.sleep(3)
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path="/usr/bin/chromium")
+        executable=os.getenv("CHROMIUM_EXECUTABLE") or shutil.which("chromium")
+        browser=pw.chromium.launch(**({"executable_path":executable} if executable else {}))
         for width in (320,390,1366):
             context=browser.new_context(viewport={"width":width,"height":840},service_workers="block",has_touch=width<400)
             page=context.new_page()
@@ -50,6 +51,7 @@ try:
                 route.abort()
             context.route("**/*",gate)
             assert page.goto(origin+"/").ok
+            page.get_by_text("Fixture",exact=True).first.wait_for()
             page.get_by_role("button",name="Chat with customer support").click()
             panel=page.get_by_role("dialog",name="Kinseso support")
             panel.get_by_role("button",name="KSEE tasks",exact=True).click()
