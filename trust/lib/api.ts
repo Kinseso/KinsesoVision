@@ -14,6 +14,7 @@ import { z } from "zod";
 import {validTitle,taskView} from "./assistant.ts"
 import {dueIsValid,validWorkspaceTitle,workspaceView,type WorkspaceItem} from "./assistant-workspace.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
+import {parseCareRequest,careView} from "./care-operations.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=partBytes
@@ -257,6 +258,28 @@ export async function handle(r: Request, e: Env) {
     if(e.maintenance&&!get&&!del&&!["account","settings","evidence","watch","maintenance","shares"].includes(k)
       &&!(k==="devices"&&["stop","revoke","interruption"].includes(a)))fail(503,"Maintenance in progress. Please retry later.")
     if(k==="push"&&!a&&e.push)return json(e.push.action(t,m,data,id))
+    if(k==="care-operations"){
+      if(id||a||sub)fail(404,"Rehearsal unavailable")
+      if(e.ADMIN_ID===t)fail(403,"Switch to your personal member session")
+      const kind="care_rehearsal",recordId="board"
+      const prior=await read(kind,recordId)
+      if(get)return json(prior?careView(prior):null)
+      if(del){
+        const revision=url.searchParams.get("revision")
+        if(!revision||!/^\d{1,12}$/.test(revision)||!prior||Number(revision)!==prior.rev)fail(409,"Refresh the rehearsal before clearing")
+        const deleted=await q("DELETE FROM records WHERE tenant=? AND kind=? AND id=? AND revision=?",t,kind,recordId,prior.rev).run()
+        if(!deleted.meta.changes)fail(409,"Refresh the rehearsal before clearing")
+        return json({deleted:true})
+      }
+      if(m!=="PUT")fail(405,"Unsupported method")
+      const parsed=parseCareRequest(data)
+      if(!parsed)fail(400,"Use the fictional rehearsal choices only")
+      if(parsed.baseRev!==(prior?.rev??null))fail(409,"Refresh the rehearsal before saving")
+      const {baseRev,...board}=parsed
+      if(prior)await edit(kind,prior,{...board,savedAt:now})
+      else await add(kind,{...board,savedAt:now},recordId)
+      return json(careView(await read(kind,recordId)))
+    }
     if(k==="creative"){
       if(id || !e.creativeAccess)fail(404,"Creative pilot unavailable")
       if(get)return json({draft:await read("creative_drafts","brief"),canSave:await e.creativeAccess!()})
