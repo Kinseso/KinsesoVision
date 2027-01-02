@@ -3,6 +3,7 @@ import {includesClip} from "../lib/case-timeline";
 import {LibraryTools,LibraryRow,matchClip,emptyFilter} from "./RecordingLibrary";
 import MjpegPlayer from "./MjpegPlayer"
 import FileBackup from "./FileBackup";
+import RecoveryRehearsal from "./RecoveryRehearsal";
 import CaseBoard from "./CaseBoard";
 import CameraMonitor from "./CameraMonitor";
 import PendingUploads from "./PendingUploads";
@@ -448,6 +449,7 @@ function MemberView({ page: p }: { page: string }) {
                 <>
                   <FileBackup key={"import-"+d.account.tenant} owner={d.account.tenant}
                     capacity={d.account.workspaceBytes} used={d.account.usage} refresh={load}/>
+                  <RecoveryRehearsal/>
                   {!!expiring.length && <section className="panel" id="expiring">
                     <h3>Expiring within 24 hours</h3>
                     <p>Choose a clip to save a copy or check retention.</p>
