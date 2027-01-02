@@ -24,6 +24,9 @@ test("only reviewed public pages are listed for search engines",()=>{
  const guides=["/blog/compare-cover","/blog/first-clip","/blog/first-order","/blog/recording-check"]
  const origin="https://www.kinsesogroups.co.uk"
  assert.deepEqual(sitemap.map(item=>item.url).sort(),[...paths,...guides].sort().map(path=>origin+path))
+ assert.equal(new Set(sitemap.map(item=>item.url)).size,sitemap.length)
+ assert.ok(sitemap.every(item=>new URL(item.url).origin===origin&&!new URL(item.url).search))
+ assert.ok(sitemap.every(item=>!new URL(item.url).pathname.startsWith("/health")))
  const titles=new Set()
  for(const path of [...paths,...guides]){
   const metadata=pages.isPublicPage(path)?pages.publicPage(path):pages.articlePage(articles.articles.find(a=>"/blog/"+a.slug===path))
@@ -33,7 +36,7 @@ test("only reviewed public pages are listed for search engines",()=>{
   assert.ok(!titles.has(metadata.title),path)
   titles.add(metadata.title)
  }
- for(const path of ["/trust/app/evidence","/trust/creators","/pricing","/login","/trust/unknown","constructor"])assert.equal(pages.isPublicPage(path),false)
+ for(const path of ["/trust/app/evidence","/trust/creators","/pricing","/login","/health","/health/care-operations","/health/staff-shifts","/trust/unknown","constructor"])assert.equal(pages.isPublicPage(path),false)
 })
 test("old navigation links move directly to their replacements without carrying query strings",async()=>{
  for(const [route,destination] of [
@@ -55,4 +58,17 @@ test("the former device data API stays retired for non-page clients",()=>{
   assert.equal(response.headers.get("vary"),"Accept")
   assert.equal(response.headers.get("location"),null)
  }
+})
+
+
+test("Dashboard metadata has a stable directory title without changing alert installation metadata",async()=>{
+ const out={}
+ const source=fs.readFileSync("app/trust/[[...path]]/page.tsx","utf8")
+ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
+ new Function("exports","require",code)(out,key=>key==="next/navigation"?{}:key==="@/trust/app/site"?{}:key==="@/trust/style.css"?{}:key==="@/app/lib/public-pages"?read("lib/public-pages"):require(key))
+ const meta=await out.generateMetadata({params:Promise.resolve({path:["app","dashboard"]})})
+ assert.equal(meta.title,"Dashboard | Kinseso Vision")
+ assert.equal(meta.manifest,"/trust/alerts/manifest.webmanifest")
+ assert.equal(meta.icons.apple,"/trust/alerts/mark-180.png")
+ assert.deepEqual(meta.appleWebApp,{capable:true,title:"TrustCloud",statusBarStyle:"default"})
 })

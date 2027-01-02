@@ -14,7 +14,7 @@ jobs:
   verify:
     # Playwright 1.56 explicitly supports this runner OS.
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +46,7 @@ jobs:
         run: npm run build
       - name: Dependency audit
         run: npm audit --audit-level=high
-      - name: Verify KSEE responsive UI and real disposable-account task execution
+      - name: Verify KSEE, emergency and care responsive UI and disposable-account execution
         shell: bash
         run: |
           set -euo pipefail
@@ -55,12 +55,20 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
           python tests/ksee-browser.py
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/care-marketplace-browser.py
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/care-operations-browser.py
+          python tests/care-browser.py
+          python tests/emergency-assist-browser.py
+          python tests/global-browser.py
+          python tests/menu-audit.py
+          python tests/menu-audit.py --compact
           pg="$(pg_config --bindir)"
           tmp="$(mktemp -d)"
           "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
           "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
           trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
           TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/ksee-e2e.py
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/care-operations-e2e.py
   production:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

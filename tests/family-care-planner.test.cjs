@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {matches,weeklyHours}=require('../app/health-care/family-care-planner.ts')
+test('care setting and region are independent filters',()=>{assert.deepEqual(matches('Home visits','London',[]).map(p=>p.id),['example-c']);assert.equal(matches('Residential care','London',[]).length,0)})
+test('all selected support preferences required',()=>{assert.equal(matches('Home visits','London',['Meal preparation','Routine support']).length,0);assert.equal(matches('Home visits','Yorkshire and Humber',['Routine support','Meal preparation']).length,1)})
+test('weekly visits arithmetic and allowlist',()=>{assert.equal(weeklyHours(90,5),7.5);assert.equal(weeklyHours(-1,7),null);assert.equal(weeklyHours(60,99),null)})

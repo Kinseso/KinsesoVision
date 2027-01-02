@@ -1,7 +1,7 @@
 """Exercises public planning tools with synthetic inputs and no server writes."""
 import json, csv, os, secrets, subprocess, sys, time
 from urllib.parse import urlsplit, parse_qs
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 live = "--live" in sys.argv
 origin = "https://www.kinsesogroups.co.uk" if live else "http://localhost:3472"
@@ -16,7 +16,8 @@ if not live:
 try:
  with sync_playwright() as pw:
     proxy=os.getenv("HTTPS_PROXY") if live else None
-    browser=pw.chromium.launch(executable_path="/usr/bin/chromium",proxy={"server":proxy} if proxy else None)
+    executable=os.getenv("CHROMIUM_EXECUTABLE") or ("/usr/bin/chromium" if live else None)
+    browser=pw.chromium.launch(**({"executable_path":executable} if executable else {}),proxy={"server":proxy} if proxy else None)
     for width in (390,1366):
         page=browser.new_page(viewport=dict(width=width,height=850),service_workers="block")
         page.set_default_timeout(18000)
@@ -59,7 +60,7 @@ try:
         go("/health")
         assert button("Review care request").is_disabled()
         label("First day").fill("2035-03-01")
-        assert label("Last day included").input_value()=="2035-03-14"
+        expect(label("Last day included")).to_have_value("2035-03-14",timeout=10000)
         label("Evening").check()
         label("Companionship").check()
         label("Meals and drinks").check()

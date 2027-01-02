@@ -5,6 +5,8 @@ import {protect,restore,type Saved,type Exchange} from "./file"
 import {pounds} from "../lib/planning"
 import Costs from "./Costs"
 import Agency from "./Agency"
+import FamilyCarePlanner from "./FamilyCarePlanner"
+import StaffingDraft from "./StaffingDraft"
 import styles from "./Care.module.css"
 type Offer=Saved["quotes"][number]
 type RequestFile=Extract<Exchange,{kind:"request"}>
@@ -88,10 +90,12 @@ export default function Care(){
    <small>HEALTH · ADULT CARE</small>
    <h1>Find care for someone you love</h1>
    <p>Plan visits for Dad, arrange a break for a family carer or compare live-in support. Choose the dates and tick every task you need.</p>
-   <div className="bar"><a href="#care-plan">Plan care</a><a href="#care-files">Open a file or give a quote</a><a href="#journal">Wellbeing journal</a></div>
+   <div className="bar"><a href="#care-plan">Plan care</a><a href="#care-files">Open a file or give a quote</a><a href="#journal">Wellbeing journal</a><a href="#care-family-example">Explore fictional care options</a><a href="#care-staffing-example">Fictional staffing examples</a></div>
    <p>For planned care only. No emergency response, medical advice or booking. In a UK emergency call 999. Elsewhere use your local emergency number.</p>
   </div>
   <p>Keep names, addresses and medical records out of this planner. Your choices stay on this page until you leave. Save an encrypted private file to return later.</p>
+  <div id="care-family-example"><FamilyCarePlanner/></div>
+  <StaffingDraft/>
   <div id="care-plan"/>
   {incoming?<article>
    <h2>Agency · Prepare a quote</h2><Summary plan={incoming.plan}/>

@@ -5,6 +5,7 @@ import {isPublicPage,publicPage} from "@/app/lib/public-pages"
 export async function generateMetadata({params}:{params:Promise<{path?:string[]}>}){
  const path=(await params).path?.join("/")
  if(path==="app/dashboard")return {
+  title:"Dashboard | Kinseso Vision",
   manifest:"/trust/alerts/manifest.webmanifest",icons:{apple:"/trust/alerts/mark-180.png"},
   appleWebApp:{capable:true,title:"TrustCloud",statusBarStyle:"default"}
  }

@@ -9,7 +9,8 @@ server=subprocess.Popen(["node_modules/.bin/next","start","-H","127.0.0.1","-p",
 try:
  time.sleep(3)
  with sync_playwright() as pw:
-  browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE","/usr/bin/chromium"))
+  executable=os.getenv("CHROMIUM_EXECUTABLE")
+  browser=pw.chromium.launch(**({"executable_path":executable} if executable else {}))
   for width in (320,390,1366):
    now=int(time.time()*1000)
    dummy_endpoint="https://push.example.invalid/fictional-subscription"

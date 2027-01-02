@@ -16,7 +16,8 @@ if not live:
 try:
  with sync_playwright() as pw:
     proxy=os.getenv("HTTPS_PROXY") if live else None
-    browser=pw.chromium.launch(executable_path="/usr/bin/chromium",proxy={"server":proxy} if proxy else None)
+    executable=os.getenv("CHROMIUM_EXECUTABLE") or ("/usr/bin/chromium" if live else None)
+    browser=pw.chromium.launch(**({"executable_path":executable} if executable else {}),proxy={"server":proxy} if proxy else None)
     from xml.etree import ElementTree
     canonical="https://www.kinsesogroups.co.uk"
     for width,locale,tz in [(320,"ar-EG","Africa/Cairo"),(1366,"ja-JP","Asia/Tokyo")]:
@@ -46,7 +47,7 @@ try:
             robots=page.request.get(origin+"/robots.txt")
             assert robots.ok and "text/plain" in robots.headers["content-type"]
             assert ("Sitemap: "+canonical+"/sitemap.xml" if live else "Disallow: /") in robots.text()
-            for path in ["/admin","/login","/trust/app/settings"]:
+            for path in ["/admin","/login","/trust/app/settings","/health/care-operations"]:
                 res=page.request.get(origin+path)
                 assert "noindex" in res.headers["x-robots-tag"] and "no-store" in res.headers["cache-control"]
             print("Public links, crawler rules and protected pages passed")
@@ -54,8 +55,10 @@ try:
             xml=page.request.get(origin+"/sitemap.xml").body()
             pages=[e.text for e in ElementTree.fromstring(xml).findall(".//{*}loc")]
             assert sorted(pages)==sorted(canonical+p for p in ["/","/map","/blog","/fashion","/releases","/founder","/trust/about","/trust/privacy",
-                "/trust","/trust/demo","/trust/evidence-vault","/trust/faq","/trust/ksee","/trust/pricing","/trust/securestream",
+                "/trust","/trust/connect","/trust/demo","/trust/evidence-vault","/trust/faq","/trust/ksee","/trust/pricing","/trust/securestream",
                 "/blog/compare-cover","/blog/first-clip","/blog/first-order","/blog/recording-check"])
+            assert len(pages)==20 and len(set(pages))==20
+            assert all(not urlsplit(url).path.startswith("/health") for url in pages)
             titles=set()
             for url in pages:
                 response=page.goto(origin+urlsplit(url).path)
