@@ -1,5 +1,5 @@
 """No hardware, real recordings, writes to the service or real NFC tags."""
-import os,secrets,subprocess,sys,time
+import hashlib,os,secrets,subprocess,sys,time
 from playwright.sync_api import sync_playwright
 live="--live" in sys.argv
 host="https://www.kinsesogroups.co.uk" if live else "http://localhost:3481"
@@ -38,6 +38,40 @@ try:
     assert button(name).get_attribute("aria-pressed")=="true"
     assert d.locator('section[aria-live] a').first.get_attribute("href")==path
     fit()
+   # The Wi-Fi entry point now provides a local capability plan without discovery.
+   button("Wi-Fi camera").click()
+   check=d.get_by_role("button",name="Check camera functions",exact=True)
+   assert check.is_disabled()
+   d.get_by_label("Camera family").select_option("GPLUSPR / possible W6 family")
+   d.get_by_label("I can read original recording files",exact=False).check()
+   d.get_by_label("Manufacturer documents an RTSP feed",exact=False).check()
+   d.get_by_label("I own or have permission",exact=False).check()
+   check.click()
+   plan=d.get_by_label("Camera function check")
+   plan.get_by_text("Exact model and firmware still needed",exact=True).wait_for()
+   assert plan.get_by_text("Not available through a direct adapter",exact=False).count()
+   assert not plan.get_by_role("link",name="Open experimental bridge setup").count()
+   plan.get_by_role("button",name="Review selected originals here").click()
+   d.get_by_text("Check dashcam files on this device",exact=False).click()
+   d.get_by_label("Review camera exports").set_input_files("tests/test.webm")
+   d.get_by_text("1 local checks complete. No upload made.",exact=True).wait_for()
+   expected=hashlib.sha256(open("tests/test.webm","rb").read()).hexdigest()
+   d.get_by_text(expected,exact=True).wait_for()
+   fit()
+   d.get_by_label("Exact model label (optional)").fill("Fixture-W6")
+   assert not d.get_by_label("Review camera exports").count()
+   d.get_by_label("Firmware version (optional)").fill("v1.2")
+   d.get_by_label("Manufacturer documents ONVIF Profile T",exact=False).check()
+   d.get_by_label("My operating system exposes the camera",exact=False).check()
+   check.click()
+   plan.get_by_text("Model and firmware labels supplied",exact=True).wait_for()
+   assert plan.get_by_role("link",name="Open local camera controls").get_attribute("href")=="/trust/demo#camera"
+   assert plan.get_by_role("link",name="Open experimental bridge setup").get_attribute("href")=="/trust/app/live"
+   assert plan.get_by_text("Not available through a direct adapter",exact=False).count()
+   d.get_by_label("I own or have permission",exact=False).uncheck()
+   assert check.is_disabled() and not plan.count()
+   assert p.evaluate("calls===0 && writes.length===0")
+   fit()
    button("NFC & QR").click()
    d.get_by_text("Tag writing is unavailable",exact=False).wait_for();fit()
    assert d.get_by_role("img",name="QR code",exact=False).evaluate("async img=>{await img.decode();return img.naturalWidth}")>0
@@ -63,7 +97,7 @@ try:
    button("Check tag").click();button("Card or file").click()
    p.wait_for_function("cancel.aborted")
    assert p.url==host+"/trust/connect" and p.evaluate("calls===0") and not errors,errors
-   print(width,"PASS routes, browser capability, QR, simulated blank-tag request, exact check, rejected changed link, cancel, cleanup and zero camera or service writes")
+   print(width,"PASS routes, capability-gated local original review/hash, QR, simulated blank-tag request, exact check, rejected changed link, cancel, cleanup and zero camera or service writes")
    p.close()
   b.close()
 finally:
