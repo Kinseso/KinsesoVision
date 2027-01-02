@@ -3,7 +3,7 @@ import type {DatabaseSync} from "node:sqlite"
 import {decrypt,encrypt,pair} from "./signing.ts"
 
 export type Subscription={endpoint:string;keys:{auth:string;p256dh:string}}
-export type Signal="test"|"call"|"camera"|"delivery"
+export type Signal="test"|"call"|"camera"|"delivery"|"security"
 export type Tick={owner:string;device:string;episode:string;issued:number}
 export type Delivery={owner:string;subscription:Subscription;type:Signal;id:string;created:number}
 const digest=(s:string)=>createHash("sha256").update(s).digest("hex")
@@ -48,7 +48,7 @@ export function background(db:DatabaseSync,secret:string,enabled:boolean,deliver
    if(id&&row.id!==id)continue
    try{
     const data=decrypt(secret,"browser/"+owner,JSON.parse(row.body).box)
-    if((type==="call"&&!data.calls)||(type==="delivery"&&!data.delivery))continue
+    if((type==="call"&&!data.calls)||(type==="delivery"&&!data.delivery)||(type==="security"&&data.security!==true))continue
     deliver({owner,type,id:row.id,created:row.created,subscription:subscription(data.sub)})
     sent++
    }catch{/* Unreadable registrations expire or can be removed and replaced. */}
@@ -59,7 +59,7 @@ export function background(db:DatabaseSync,secret:string,enabled:boolean,deliver
  return {
   action(owner:string,method:string,data:any,id?:string){
    db.prepare("DELETE FROM records WHERE (kind='browser' AND created<=?) OR (kind IN ('push-rate','push-timer') AND created<=?)").run(now-period,now-300000)
-   const state=()=>({publicKey,enabled:allowed(owner),watchdog:!!schedule,devices:rows(owner).map(r=>({id:r.id,until:r.created+period,calls:JSON.parse(r.body).calls===true,delivery:JSON.parse(r.body).delivery===true}))})
+   const state=()=>({publicKey,enabled:allowed(owner),watchdog:!!schedule,devices:rows(owner).map(r=>({id:r.id,until:r.created+period,calls:JSON.parse(r.body).calls===true,delivery:JSON.parse(r.body).delivery===true,security:JSON.parse(r.body).security===true}))})
    if(method==="GET"&&!id)return state()
    if(method==="DELETE"&&id){
     if(id==="all")db.prepare("DELETE FROM records WHERE tenant=? AND kind='browser'").run(owner)
@@ -75,13 +75,13 @@ export function background(db:DatabaseSync,secret:string,enabled:boolean,deliver
    if(data.action!=="enable")return fail(400,"Select an action.")
    const sub=subscription(data.subscription),key=digest(sub.endpoint)
    if(!read(owner,"browser",key)&&rows(owner).length>=3)return fail(409,"Disconnect another device first. Up to three devices are supported.")
-   const calls=data.calls===true,delivery=data.delivery===true
+   const calls=data.calls===true,delivery=data.delivery===true,security=data.security===true
    // A shared browser only receives alerts for the last member who explicitly enabled it.
    db.prepare("DELETE FROM records WHERE kind='browser' AND id=?").run(key)
-   save(owner,"browser",key,{calls,delivery,box:encrypt(secret,"browser/"+owner,{sub,calls,delivery})})
+   save(owner,"browser",key,{calls,delivery,security,box:encrypt(secret,"browser/"+owner,{sub,calls,delivery,security})})
    return state()
   },
-  event(owner:string,type:"call"|"camera"|"delivery"){send(owner,type)},
+  event(owner:string,type:"call"|"camera"|"delivery"|"security"){send(owner,type)},
   watch(owner:string,device:string,episode:string){
    if(!schedule||!allowed(owner)||!rows(owner).length)return
    const prior=read(owner,"push-timer",device)

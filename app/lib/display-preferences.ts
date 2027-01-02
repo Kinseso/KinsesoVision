@@ -18,9 +18,17 @@ export function sanitize(value:unknown):Preferences{
 }
 export function displayLocale(p:Preferences){return p.region?p.language+"-"+p.region:p.language}
 export function formatExample(p:Preferences){
- const locale=displayLocale(p)
- return {number:new Intl.NumberFormat(locale,{style:"currency",currency:p.currency,currencyDisplay:"code"}).format(1234.56),
- date:new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date("2027-01-02T12:00:00Z"))}
+ const safe=sanitize(p), {currency}=safe
+ const date=new Date("2027-01-02T12:00:00Z")
+ const sameLanguage=(locale:string,lang:Language)=>locale.toLowerCase().split("-")[0]===lang
+ const format=(locale:string,lang:Language)=>{
+  const num=new Intl.NumberFormat(locale,{style:"currency",currency,currencyDisplay:"code"})
+  const time=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"})
+  if(!sameLanguage(num.resolvedOptions().locale,lang)||!sameLanguage(time.resolvedOptions().locale,lang))throw Error("Locale unavailable")
+  return {number:num.format(1234.56),date:time.format(date),lang}
+ }
+ try{return format(displayLocale(safe),safe.language)}
+ catch{try{return format("en-GB","en")}catch{return {number:currency+" 1,234.56",date:"2027-01-02 (UTC)",lang:"en" as const}}}
 }
 const labels:Record<string,readonly [string,string,string,string]>={
  "/trust/app/dashboard": [
@@ -374,10 +382,20 @@ const groups:Record<string,readonly [string,string,string,string]>={
  "Payments":["Betalingen","Betalningar","Paiements","Pagos"],
  "Crypto":["Crypto","Krypto","Crypto","Cripto"]
 }
-export function translated(lang:Language,english:string,path?:string){
+export function localized(lang:Language,english:string,path?:string):{text:string;lang:Language}{
  const index=(["nl","sv","fr","es"] as const).findIndex(l=>l===lang)
- return index<0?english:((path?labels[path]:groups[english])?.[index]||english)
+ const key=path||english, catalog=path?labels:groups
+ const value=index<0||!Object.hasOwn(catalog,key)?undefined:catalog[key]?.[index]
+ return value?.trim()?{text:value,lang}:{text:english,lang:"en"}
 }
-export function countryLabel(region:Region,lang:Language){
- return region?new Intl.DisplayNames([lang],{type:"region"}).of(region)||region:"Not selected / Other"
+export function translated(lang:Language,english:string,path?:string){return localized(lang,english,path).text}
+const englishRegions:Record<Region,string>={"":"Not selected / Other",GB:"United Kingdom",NG:"Nigeria",NL:"Netherlands",SE:"Sweden",CA:"Canada",AU:"Australia",US:"United States"}
+export function countryDisplay(region:Region,lang:Language):{text:string;lang:Language}{
+ if(region){
+  try{const names=new Intl.DisplayNames([lang],{type:"region",fallback:"none"}),text=names.of(region)
+   if(text&&text!==region&&names.resolvedOptions().locale.toLowerCase().split("-")[0]===lang)return {text,lang}
+  }catch{/* Older browser or unsupported locale. */}
+ }
+ return {text:englishRegions[region],lang:"en"}
 }
+export function countryLabel(region:Region,lang:Language){return countryDisplay(region,lang).text}

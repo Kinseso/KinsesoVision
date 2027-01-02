@@ -277,8 +277,8 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
  .kv-top>nav{gap:12px}
 }
 @media(max-width:540px){
- .kv-top>details:not(.kv-launch){margin-left:auto}
- .kv-top>details:not(.kv-launch) summary{max-width:clamp(76px,calc(100vw - 266px),144px);padding-inline:6px}
+ .kv-top>details:not(.kv-launch):not(.kv-display){margin-left:auto}
+ .kv-top>details:not(.kv-launch):not(.kv-display) summary{max-width:clamp(76px,calc(100vw - 266px),144px);padding-inline:6px}
  .kv-top>.kv-launch[open]::before{content:"";position:absolute;pointer-events:none;inset:100% 0 auto;height:100dvh;background:#020815a8}
 }
 .kv-welcome{position:relative;z-index:4;scroll-margin-top:0;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);align-items:center;gap:26px 40px;padding:clamp(16px,3vw,38px);border:1px solid #285068;background:linear-gradient(115deg,#0a2237,#0e1b30);border-radius:26px;margin-block:30px}
@@ -303,8 +303,10 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
 }
 
 /* Keep the display preferences inside the viewport when the sticky header wraps. */
-.kv-display summary{overflow-wrap:anywhere}
+.kv-display>summary{white-space:nowrap;min-height:44px;max-width:none;flex-shrink:0}
+.kv-display>div{overscroll-behavior:contain}
+@media(max-width:540px){.kv-display>summary{padding-inline:8px;gap:4px}.kv-display>summary>svg{display:none}}
 @media(max-width:1020px){
  .kv-display{position:static}
- .kv-display>div{left:12px;right:12px;width:auto;max-width:none}
+ .kv-display>div{left:12px;right:12px;width:auto;max-width:none;max-height:min(65dvh,calc(100dvh - 150px));min-height:44px}
 }

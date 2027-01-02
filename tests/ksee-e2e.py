@@ -117,6 +117,34 @@ try:
             assert get(owner,"incidents")==cases
             assert not errors,errors
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            panel.get_by_role("button",name="Private workspace",exact=True).click()
+            panel.get_by_text("No saved notes or reminders.",exact=True).wait_for()
+            note_title="Synthetic private note "+str(width)
+            panel.get_by_label("Private workspace title").fill(note_title)
+            with page.expect_response(lambda r:r.url==origin+"/api/v1/assistant/workspace/save",timeout=10000) as note_response:
+                panel.get_by_role("button",name="Save private item").click()
+            note_receipt=note_response.value
+            assert note_receipt.ok,("save note",note_receipt.status,note_receipt.text()[:500])
+            note_item=note_receipt.json()["data"]
+            assert note_item["title"]==note_title
+            panel.locator(".kh-task").filter(has_text=note_title).wait_for()
+            own=get(owner,"assistant/workspace")["items"]
+            assert len(own)==1 and own[0]==note_item,("persisted workspace",own,note_item)
+            assert get(other,"assistant/workspace")["items"]==[]
+            assert action(other,"workspace","forget",{"id":own[0]["id"]}).status==404
+            reminder_title="Synthetic private reminder "+str(width)
+            panel.get_by_label("Item type").select_option("reminder")
+            panel.get_by_label("Private workspace title").fill(reminder_title)
+            due=page.evaluate("""()=>{const d=new Date(Date.now()+3600000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}""")
+            panel.get_by_label("Due (local time)").fill(due)
+            panel.get_by_role("button",name="Save private item").click()
+            reminder=panel.locator(".kh-task").filter(has_text=reminder_title)
+            reminder.get_by_text("Upcoming reminder",exact=False).wait_for()
+            assert next(item for item in get(owner,"assistant/workspace")["items"] if item["title"]==reminder_title)["status"]=="open"
+            reminder.get_by_role("button",name="Mark complete").click()
+            reminder.get_by_text("Reminder completed",exact=False).wait_for()
+
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             panel.get_by_role("button",name="Assistant",exact=True).click()
             panel.get_by_text("I’m the Kinseso automated guide.",exact=False).wait_for()
             owner.close()
@@ -124,6 +152,17 @@ try:
             next_page,next_panel,new_errors=panel_for(reopened,name)
             next_panel.locator(".kh-task").filter(has_text=title).get_by_text("Completed · incident created for review",exact=False).wait_for()
             assert get(reopened,"assistant")["review"]==1 and not new_errors,new_errors
+            next_panel.get_by_role("button",name="Private workspace",exact=True).click()
+            next_panel.get_by_text(note_title,exact=True).wait_for()
+            next_page.once("dialog",lambda dialog:dialog.accept())
+            next_panel.locator(".kh-task").filter(has_text=reminder_title).get_by_text("Reminder completed",exact=False).wait_for()
+            next_panel.locator(".kh-task").filter(has_text=note_title).get_by_role("button",name="Remove item").click()
+            next_panel.get_by_text(note_title,exact=True).wait_for(state="detached")
+            next_page.once("dialog",lambda dialog:dialog.accept())
+            next_panel.locator(".kh-task").filter(has_text=reminder_title).get_by_role("button",name="Remove item").click()
+            next_panel.get_by_text("No saved notes or reminders.",exact=True).wait_for()
+            assert get(reopened,"assistant/workspace")["items"]==[]
+            assert not new_errors,new_errors
             reopened.close()
             print(width,"actual login, isolated PostgreSQL, plan/confirm/replay, cancel, other-account denial, reopened session and responsive UI passed",flush=True)
         other.close()

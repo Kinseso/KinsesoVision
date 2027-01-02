@@ -1,5 +1,6 @@
 import {views,importBytes,isFormat,matchesFormat,partBytes,partCount,partKey,readOriginal,removeParts,type Format} from "./video-files.ts"
 import {warningPeriod} from "./evidence-alerts.ts"
+import {securityNotice,type SecuritySignal} from "./security-alerts.ts"
 import {searchWindow,type Candidate} from "./interruption-clips.ts"
 import {maxBundleBytes} from "./recovery.ts"
 import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
@@ -12,6 +13,7 @@ import {calculate,catalog,expressPlan} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
 import {validTitle,taskView} from "./assistant.ts"
+import {dueIsValid,validWorkspaceTitle,workspaceView,type WorkspaceItem} from "./assistant-workspace.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
@@ -111,6 +113,15 @@ export async function handle(r: Request, e: Env) {
     );
   const audit = (action: string, i: string) =>
     insert("audit", uid(), { action, resource: i, requestId });
+  const securityAlert=async(signal:SecuritySignal,clipId:string)=>{
+    const notice=securityNotice(signal,clipId,now)
+    // One inbox/audit record per clip and signal, with additional push rate cap.
+    const added=await insert("notifications",notice.id,notice.body).run()
+    if(added.meta.changes){
+      await audit("security."+signal,clipId).run()
+      e.push?.event(t,"security")
+    }
+  }
   const add = async (kind: string, b: Row, i: string = uid()) => {
     const [x] = await e.DB.batch([
       insert(kind, i, b),
@@ -1173,6 +1184,8 @@ export async function handle(r: Request, e: Env) {
         clip: latest || undefined,
         lastSeen: d.lastSeen,
         interruption: true,
+        source:"Camera heartbeat/connection", confidence:"Observed missing signal only",
+        limitation:"Connection loss does not establish theft, impact or an emergency.",
       };
       const result = await e.DB.batch([
         insert("incidents", d.episode, alert),
@@ -1268,7 +1281,9 @@ export async function handle(r: Request, e: Env) {
         now,
       ).all<Row>();
       for (const { id: i } of expired.results) {
-        await removeParts(e.BUCKET,stored(await need("uploads",i)));
+        const record=await need("uploads",i)
+        if(record.status==="Pending"&&record.expires<=now)await securityAlert("upload-expired",i)
+        await removeParts(e.BUCKET,stored(record));
         await e.DB.batch([
           q(
             "DELETE FROM records WHERE tenant=? AND kind IN ('uploads','jobs') AND id=?",
@@ -1338,6 +1353,44 @@ export async function handle(r: Request, e: Env) {
     if(k==="assistant"){
       if(url.search||sub||url.pathname.split("/").length>(a?6:id?5:4))
         fail(400,"Unsupported assistant path");
+      // Explicit, private workspace entries. These are never interpreted as commands.
+      if(id==="workspace"){
+        const kind="assistant_workspace"
+        if(get&&!a)return json({items:(await list(kind)).map(row=>workspaceView(row as WorkspaceItem)),checked:now})
+        if(r.headers.get("origin")!==url.origin)fail(403,"Workspace action requires same-origin confirmation")
+        if(post&&a==="save"){
+          const input=z.object({token:uuid,kind:z.enum(["note","reminder"]),title:z.string().refine(validWorkspaceTitle),due:z.number().optional()}).strict().parse(data)
+          const prior=await read(kind,input.token)
+          if(prior){
+            if(prior.kind!==input.kind||prior.title!==input.title||prior.due!==input.due)fail(409,"Use a new item reference")
+            return json(workspaceView(prior as WorkspaceItem))
+          }
+          if(input.kind==="note"&&input.due!==undefined||input.kind==="reminder"&&(input.due===undefined||!dueIsValid(input.due,now)))fail(400,"Choose a future reminder within one year")
+          // The count and insert occur in one statement to cap the personal workspace.
+          const body={kind:input.kind,title:input.title,status:"open",...(input.due!==undefined?{due:input.due}:{})}
+          const [saved,logged]=await e.DB.batch([
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM records WHERE tenant=? AND kind=?)<100",t,kind,input.token,JSON.stringify(body),now,t,kind),
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=1",t,uid(),JSON.stringify({action:"assistant.workspace.save",resource:input.token,requestId}),now)
+          ])
+          if(saved.meta.changes!==1||logged.meta.changes!==1)fail(409,"Workspace full. Remove an item before saving.")
+          return json(workspaceView({id:input.token,...body,created:now} as WorkspaceItem))
+        }
+        if(post&&["complete","forget"].includes(a)){
+          const input=z.object({id:uuid}).strict().parse(data), item=await need(kind,input.id)
+          if(a==="complete"){
+            if(item.kind!=="reminder")fail(400,"Only reminders can be completed")
+            if(item.status==="done")return json(workspaceView(item as WorkspaceItem))
+            return json(workspaceView(await edit(kind,item,{status:"done"}) as WorkspaceItem))
+          }
+          const [removed,logged]=await e.DB.batch([
+            q("DELETE FROM records WHERE tenant=? AND kind=? AND id=? AND revision=?",t,kind,input.id,item.rev),
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=1",t,uid(),JSON.stringify({action:"assistant.workspace.forget",resource:input.id,requestId}),now)
+          ])
+          if(removed.meta.changes!==1||logged.meta.changes!==1)fail(409,"Item changed. Refresh before continuing.")
+          return json({deleted:true})
+        }
+        fail(404,"Unknown workspace action")
+      }
       if(get&&!id){
         const review=Number(await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='incidents' AND json_extract(body,'$.status')='Review'",t).first<number>("n"))
         const verified=Number(await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND json_extract(body,'$.until')>?",t,now).first<number>("n"))
@@ -1568,6 +1621,7 @@ export async function handle(r: Request, e: Env) {
         if(!bytes||await hash(bytes)!==x.sha256||!matchesFormat(bytes,x.ext)){
           await removeParts(e.BUCKET,stored(x))
           await edit("uploads",x,{status:"Deleted"})
+          if(bytes&&(bytes.byteLength!==x.bytes||await hash(bytes)!==x.sha256))await securityAlert("upload-mismatch",id)
           fail(409,"File verification failed. Keep your original and retry.")
         }
         return json(await edit("uploads",x,{status:"Verified",received:now,verified:Date.now(),
@@ -1651,6 +1705,7 @@ export async function handle(r: Request, e: Env) {
           until: now + (ok ? (e.pilot?7:quota?.days??7) : 1) * 86400000,
           status: ok ? "Verified" : "Quarantined",
         });
+        if (!ok) await securityAlert("upload-mismatch",id)
         if (ok)
           await insert("jobs", id, {
             motion: x.motion,
@@ -1676,7 +1731,7 @@ export async function handle(r: Request, e: Env) {
               status: "Review",
               clip: j.id,
             }),
-            insert("notifications", j.id, { title: "Review possible motion" }),
+            insert("notifications", j.id, { title: "Review possible motion", source:"Frame delta v1", confidence:"Unconfirmed motion suggestion", detail:"Lighting or camera movement can trigger this suggestion. It is not an emergency detector." }),
           ]);
           if(added.meta.changes)e.push?.event(t,"camera")
         }
@@ -1708,6 +1763,7 @@ export async function handle(r: Request, e: Env) {
       const bytes=(await readOriginal(e.BUCKET,stored(record)))??fail(404,"Clip unavailable")
       if(bytes.byteLength!==record.bytes || await hash(bytes)!==record.sha256){
         await audit("integrity-failed",i).run()
+        if(k==="evidence"&&!sub)await securityAlert("stored-mismatch",i)
         return json("Integrity check failed. Playback blocked. Keep the original recording.",409)
       }
       await audit("playback", i).run();
