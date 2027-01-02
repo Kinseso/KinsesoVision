@@ -9,7 +9,7 @@ export function plannerConfig(env:Record<string,string|undefined>):Config{
  const enabled=env.KSEE_MODEL_ENABLED==="true"&&env.KSEE_MODEL===modelName&&!!env.OPENAI_API_KEY
  return enabled?{enabled,key:env.OPENAI_API_KEY}:{enabled:false}
 }
-export function validPrompt(s:string){return s.trim()===s&&s.length>0&&s.length<=160&&!/[\x00-\x1f\x7f]/.test(s)&&!sensitive(s)}
+export function validPrompt(s:string){return s.trim()===s&&s.length>0&&s.length<=160&&!/[\x00-\x1f\x7f]/.test(s)&&!sensitive(s)&&!/\b(?:passport|medical record|nhs number|bank account|social security|national insurance|api key|access token|identity document|patient record)\b/i.test(s)}
 const command=(intent:Intent)=>intent.tool==="check"?"Check my TrustCloud":"Create incident: "+intent.title
 function parseModelResult(response:unknown):PlannerResult{
  // Refusals, incomplete outputs, extra tool messages and unknown fields are never commands.

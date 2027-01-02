@@ -15,6 +15,7 @@ test("KSEE planner is opt-in and deterministic commands never touch provider or 
  assert.deepEqual(await interpret("Please tell me the cloud situation",{enabled:false},impossible,impossible),{source:"unavailable",command:null})
  assert.deepEqual(await interpret("password: example",enabled,impossible,impossible),{source:"unsupported",command:null})
  assert.deepEqual(await interpret("Read x@example.invalid",enabled,impossible,impossible),{source:"unsupported",command:null})
+ assert.deepEqual(await interpret("My passport is X1234567",enabled,impossible,impossible),{source:"unsupported",command:null})
  assert.equal(calls,0)
  assert.equal(dailyMemberLimit,3);assert.equal(dailyGlobalLimit,50)
 })
