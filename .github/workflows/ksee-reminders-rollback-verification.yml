@@ -1,4 +1,4 @@
-name: Verify restored #11 canonical service and removed reminder worker
+name: Verify exact restored main canonical service and removed reminder worker
 on:
   push:
     branches: [release-tools/ksee-background-reminders-gates]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: fdb438e83c6c8471e63f05016f48d3222ad96f86
+          ref: 614c488bf1f05ab313e96cee10f57907ec5db5ee
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in {1..18}; do
-            if node scripts/verify-release.mjs 'fdb438e83c6c8471e63f05016f48d3222ad96f86'; then exit 0; fi
+            if node scripts/verify-release.mjs '614c488bf1f05ab313e96cee10f57907ec5db5ee'; then exit 0; fi
             sleep 20
           done
           exit 1
