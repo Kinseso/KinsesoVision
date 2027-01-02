@@ -1,0 +1,27 @@
+name: One-time security TEST rollback tag
+on:
+  push:
+    branches: [release-tools/ksee-background-reminders-gates]
+    paths: [.github/workflows/security-test-rollback-tag.yml]
+permissions: {}
+jobs:
+  tag:
+    if: github.repository == 'Kinseso/KinsesoVision' && github.ref == 'refs/heads/release-tools/ksee-background-reminders-gates'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create exact immutable baseline tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo='Kinseso/KinsesoVision'
+          expected='8dcb3177046d47f6f74ce87fe60dccf0fdb00f73'
+          tag='rollback/pre-security-test-8dcb317-20270102'
+          current="$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)"
+          test "$current" = "$expected"
+          gh api --method POST "repos/$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$expected" --jq .object.sha
+          test "$(gh api "repos/$repo/git/ref/tags/$tag" --jq .object.sha)" = "$expected"
