@@ -207,6 +207,20 @@ function Home() {
             </a>
           ))}
         </div>
+        <figure className="trust-concept">
+          <figcaption>
+            <span className="eyebrow">CONCEPT ILLUSTRATION</span>
+            <p>AI-generated illustration of the intended TrustCloud workflow, not a screenshot of the live product or a tested hardware setup. Only successfully uploaded and verified clips may remain accessible during their retention period; footage that never uploads may be lost.</p>
+          </figcaption>
+          <img
+            src="/trustcloud/concept-illustration.png"
+            alt="Concept mockup of a laptop evidence vault and mobile screen beside a dashcam, with an arrow to a cloud indicating intended access to previously uploaded evidence after device loss."
+            width={1536}
+            height={1024}
+            loading="lazy"
+            decoding="async"
+          />
+        </figure>
         <Cameras/>
       </section>
     </main>
