@@ -2228,3 +2228,31 @@ test("KSEE workspace saves explicit notes and reminders privately; invalid and f
  assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='assistant_workspace' AND id=?").get(actor,created.id).n,0)
  assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='audit' AND body LIKE ?").get(actor,"%Prefer brief summaries%").n,0)
 })
+
+test("fictional care rehearsal isolates members, revisions, deletion and retention", async t => {
+ const path="care-operations",a="care-example-a",b="care-example-b"
+ const checks=["ready","follow-up","not-reviewed","ready","not-reviewed","follow-up"]
+ const input={accepted:true,shift:"evening",checks,baseRev:null}
+ assert.equal(await call(path,undefined,a),null)
+ assert.equal(await call(path,undefined,b),null)
+ await call(path,input,"",401,"PUT")
+ await call(path,{...input,organisationId:"another"},a,400,"PUT")
+ await call(path,{...input,resident:"sensitive data"},a,400,"PUT")
+ const first=await call(path,input,a,200,"PUT")
+ assert.deepEqual(first.checks,checks)
+ assert.equal(first.shift,"evening")
+ assert.equal(first.expiresAt-first.savedAt,30*86400000)
+ assert.equal(await call(path,undefined,b),null)
+ await call(path,input,a,409,"PUT")
+ await call(path+"?revision="+first.revision,undefined,b,409,"DELETE")
+ const changed=await call(path,{...input,baseRev:first.revision,shift:"night"},a,200,"PUT")
+ assert.equal(changed.shift,"night")
+ assert.ok(changed.revision>first.revision)
+ await call(path+"?revision="+first.revision,undefined,a,409,"DELETE")
+ assert.deepEqual(await call(path+"?revision="+changed.revision,undefined,a,200,"DELETE"),{deleted:true})
+ assert.equal(await call(path,undefined,a),null)
+ const saved=await call(path,input,b,200,"PUT")
+ t.mock.method(Date,"now",()=>saved.expiresAt+1)
+ assert.equal(await call(path,undefined,b),null)
+ assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='care_rehearsal'").get(b).n,0)
+})
