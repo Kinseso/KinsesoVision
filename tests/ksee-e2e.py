@@ -121,10 +121,15 @@ try:
             panel.get_by_text("No saved notes or reminders.",exact=True).wait_for()
             note_title="Synthetic private note "+str(width)
             panel.get_by_label("Private workspace title").fill(note_title)
-            panel.get_by_role("button",name="Save private item").click()
-            panel.get_by_text(note_title,exact=True).wait_for()
+            with page.expect_response(lambda r:r.url==origin+"/api/v1/assistant/workspace/save",timeout=10000) as note_response:
+                panel.get_by_role("button",name="Save private item").click()
+            note_receipt=note_response.value
+            assert note_receipt.ok,("save note",note_receipt.status,note_receipt.text()[:500])
+            note_item=note_receipt.json()["data"]
+            assert note_item["title"]==note_title
+            panel.locator(".kh-task").filter(has_text=note_title).wait_for()
             own=get(owner,"assistant/workspace")["items"]
-            assert len(own)==1 and own[0]["title"]==note_title
+            assert len(own)==1 and own[0]==note_item,("persisted workspace",own,note_item)
             assert get(other,"assistant/workspace")["items"]==[]
             assert action(other,"workspace","forget",{"id":own[0]["id"]}).status==404
             reminder_title="Synthetic private reminder "+str(width)
