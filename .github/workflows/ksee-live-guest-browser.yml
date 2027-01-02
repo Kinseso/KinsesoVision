@@ -47,10 +47,18 @@ jobs:
                   page.set_default_timeout(25000)
                   response=page.goto(base+"/",wait_until="domcontentloaded")
                   assert response.ok and page.url.startswith(base)
+                  # Wait for account session hydration, as in the passing local E2E harness.
+                  page.locator('header a[href="/login"]').first.wait_for()
+                  session=ctx.request.get(base+"/api/auth/session")
+                  assert session.ok and not session.json().get("user"), ("guest session",session.status)
                   page.get_by_role("button",name="Chat with customer support").click()
                   panel=page.get_by_role("dialog",name="Kinseso support")
                   panel.get_by_role("button",name="KSEE tasks",exact=True).click()
-                  panel.get_by_text("signed-in personal member area",exact=False).wait_for()
+                  try:
+                      panel.get_by_text("signed-in personal member area",exact=False).wait_for()
+                  except Exception:
+                      print("Guest panel public text:",panel.inner_text()[:600],flush=True)
+                      raise
                   assert not panel.get_by_role("button",name="Prepare incident").count()
                   assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
                   assert ctx.request.get(base+"/api/v1/assistant").status==401
