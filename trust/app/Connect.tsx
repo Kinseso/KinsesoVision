@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {Smartphone,Wifi,MemoryStick,Nfc,ArrowUpRight,CloudCheck,ChevronRight} from "lucide-react"
 import {connectURL,useTagOnce,type Operation,type DeviceConstructor,type Outcome} from "../lib/connect-tag"
 import s from "./Connect.module.css"
+import CameraOnboarding from "./CameraOnboarding"
 
 const choices=[
  {name:"This phone",icon:Smartphone,tag:"Phone or webcam",title:"Record with this device",
@@ -124,6 +125,7 @@ export default function Connect(){
      <p>{item.note}</p>
     </div>
    </section>:<NFCLink/>}
+   {index===2&&<CameraOnboarding/>}
    <section className={s.proof}><CloudCheck aria-hidden size={31}/><div><h3>Check your cloud copy</h3>
     <p>Keep the original until you have a verified receipt and can play the saved clip in the Vault. If a camera is lost, only previously backed-up footage still in storage can be recovered.</p>
     <a href="/trust/app/evidence#import">Open the Vault</a> · <a href="/trust/app/devices">Manage devices</a>
