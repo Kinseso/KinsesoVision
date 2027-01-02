@@ -271,14 +271,14 @@ export async function handle(r: Request, e: Env) {
       if(get)return json(prior?careView(prior):null)
       if(del){
         const revision=url.searchParams.get("revision")
-        if(!revision||!/^\d{1,12}$/.test(revision)||!prior||Number(revision)!==prior.rev)fail(409,"Refresh the rehearsal before clearing")
+        if(!revision||!/^\d{1,12}$/.test(revision)||!prior||Number(revision)!==prior.rev)return fail(409,"Refresh the rehearsal before clearing")
         const deleted=await q("DELETE FROM records WHERE tenant=? AND kind=? AND id=? AND revision=?",t,kind,recordId,prior.rev).run()
         if(!deleted.meta.changes)fail(409,"Refresh the rehearsal before clearing")
         return json({deleted:true})
       }
       if(m!=="PUT")fail(405,"Unsupported method")
       const parsed=parseCareRequest(data)
-      if(!parsed)fail(400,"Use the fictional rehearsal choices only")
+      if(!parsed)return fail(400,"Use the fictional rehearsal choices only")
       if(parsed.baseRev!==(prior?.rev??null))fail(409,"Refresh the rehearsal before saving")
       const {baseRev,...board}=parsed
       if(prior)await edit(kind,prior,{...board,savedAt:now})
