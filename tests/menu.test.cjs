@@ -1,7 +1,10 @@
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs")
 const ts=require("typescript")
+const display=require("../app/lib/display-preferences.ts"),globalDisplay={}
+const compilerOptions={module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+new Function("exports","require",ts.transpileModule(fs.readFileSync("app/GlobalDisplay.tsx","utf8"),{compilerOptions}).outputText)(globalDisplay,key=>key==="./lib/display-preferences"?display:require(key))
 const directory={}
-new Function("exports","require",ts.transpileModule(fs.readFileSync("app/Directory.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(directory,require)
+new Function("exports","require",ts.transpileModule(fs.readFileSync("app/Directory.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(directory,key=>key==="./GlobalDisplay"?globalDisplay:key==="./lib/display-preferences"?display:require(key))
 const paths=directory.groups.flatMap(([, ,items])=>items.map(([,path])=>path))
 const checks=fs.readFileSync("app/test-centre/page.tsx","utf8")
 test("Directory targets exist and are unique",()=>{

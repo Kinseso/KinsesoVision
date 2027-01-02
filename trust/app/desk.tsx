@@ -60,7 +60,7 @@ const purpose:Record<string,string>={
   evidence:"Back up videos from a memory card, phone or USB drive and check saved clips.",
   incidents:"Review flagged moments against the original footage and add notes to a case.",
   "arrival-id":"Practise a travel checklist with fictional details and control consent for each preview.",
-  gateway:"Review moving and settled-resident tasks, and separately explore sample partner availability. No details are transmitted.",
+  gateway:"Review moving and settled-resident tasks, and separately explore sample partner availability. No personal details are sent to partners.",
   settings:"Manage sharing, privacy and alert preferences for your account."
 }
 const icons = [
@@ -333,9 +333,9 @@ function MemberView({ page: p }: { page: string }) {
                         <a
                           className="notice row"
                           key={x.id}
-                          href={"/trust/app/incidents#case-"+x.id}
+                          href={x.security?"/trust/app/evidence":"/trust/app/incidents#case-"+x.id}
                         >
-                          {x.title} · {time(x.created)}
+                          {x.title} · {time(x.created)}{x.detail&&<small>{x.source} · {x.confidence}. {x.detail}</small>}
                         </a>
                       ))}
                 </>

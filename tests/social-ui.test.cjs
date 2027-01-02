@@ -8,7 +8,8 @@ function load(file,mocks,runtime=process){
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
   }).outputText;
   const exports={};
-  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key==="./lib/accountName"?"../app/lib/accountName.ts":key==="../trust/lib/references"?"../trust/lib/references.ts":key),runtime);
+  const display=key=>key==="./lib/display-preferences"?require("../app/lib/display-preferences.ts"):null;
+  new Function("exports","require","process",code)(exports,key=>mocks[key]??display(key)??(key==="./GlobalDisplay"?load("app/GlobalDisplay.tsx",{}):require(key==="./lib/accountName"?"../app/lib/accountName.ts":key==="../trust/lib/references"?"../trust/lib/references.ts":key)),runtime);
   return exports;
 }
 test("Guest, loading and signed-in menu render separately",()=>{
@@ -272,7 +273,7 @@ test("Handoff includes topic without disclosing earlier questions",()=>{
 test("Shared navigation and floating chat are available without signing in",()=>{
  const session={"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}
  const directory=load("app/Directory.tsx",session)
- const KseeTasks=load("app/support/KseeTasks.tsx",{...session,"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
+ const KseeTasks=load("app/support/KseeTasks.tsx",{...session,"./KseeWorkspace":{__esModule:true,default:load("app/support/KseeWorkspace.tsx",{"../../trust/lib/assistant-workspace":require("../trust/lib/assistant-workspace.ts")}).default},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
  const guestMarkup=renderToStaticMarkup(React.createElement(KseeTasks))
  assert.match(guestMarkup,/signed-in personal member area/)
  assert.match(guestMarkup,/href="\/login"/)
@@ -284,14 +285,15 @@ test("Shared navigation and floating chat are available without signing in",()=>
 })
 test("KSEE action tab renders the real authenticated member UI and excludes privileged sessions",()=>{
  let session={status:"authenticated",data:{user:{id:"owner"}}}
- const TaskPanel=load("app/support/KseeTasks.tsx",{"next-auth/react":{useSession:()=>session},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
+ const TaskPanel=load("app/support/KseeTasks.tsx",{"next-auth/react":{useSession:()=>session},"./KseeWorkspace":{__esModule:true,default:load("app/support/KseeWorkspace.tsx",{"../../trust/lib/assistant-workspace":require("../trust/lib/assistant-workspace.ts")}).default},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
  const html=()=>renderToStaticMarkup(React.createElement(TaskPanel))
  assert.match(html(),/Check my TrustCloud/)
  assert.match(html(),/Prepare incident/)
  assert.match(html(),/KSEE task request/)
+ assert.match(html(),/Private workspace/)
  session={status:"authenticated",data:{user:{id:"owner",staffVerified:true}}}
  assert.match(html(),/switch to Member/)
- assert.doesNotMatch(html(),/Prepare incident/)
+ assert.doesNotMatch(html(),/Prepare incident|Private workspace/)
 })
 test("Insurance compares entered annual and instalment costs in pence and rejects incomplete figures",()=>{
  const {annualCost}=load("app/Insurance.tsx",{})
@@ -413,4 +415,26 @@ test("Order search and customer downloads join test quotes to deliveries without
  const file=JSON.stringify(orderSummary(order))
  for(const value of ["MKT-AA11-6677-BB22-CC33",order.delivery.trackingNumber,"Handover missed","68.99","64.00","4.99","Afternoon"])assert.ok(file.includes(value))
  assert.doesNotMatch(file,/private|secretCode|8888-4111/)
+})
+
+test("two directory instances preserve all 56 links and unique language-aware accessible references",()=>{
+ const {groups}=load("app/Directory.tsx",{})
+ const expected=groups.flatMap(g=>g[2]).map(([,path])=>path)
+ for(const language of ["en","nl","sv","fr","es"]){
+  const {Directory}=load("app/Directory.tsx",{
+   "./GlobalDisplay":{useDisplayPreferences:()=>({prefs:{language,region:"",currency:"GBP"}})},
+   "next-auth/react":{useSession:()=>({status:"unauthenticated"})}
+  })
+  const html=renderToStaticMarkup(React.createElement(React.Fragment,null,React.createElement(Directory,{compact:true}),React.createElement(Directory,{compact:true})))
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+  assert.equal(ids.length,new Set(ids).size,language)
+  const refs=[...html.matchAll(/aria-(?:labelledby|describedby)="([^"]+)"/g)].flatMap(m=>m[1].split(" "))
+  assert.equal(refs.length,2*56*5,language)
+  for(const ref of refs)assert.ok(ids.includes(ref),ref)
+  const serviceLinks=[...html.matchAll(/<a\s[^>]*href="([^"]+)"[^>]*aria-labelledby="[^"]+"[^>]*aria-describedby="[^"]+"/g)].map(m=>m[1].replaceAll("&amp;","&"))
+  assert.deepEqual(serviceLinks,[...expected,...expected],language)
+  assert.equal([...html.matchAll(new RegExp('id="[^"]+-title" lang="'+language+'"','g'))].length,112,language)
+  assert.equal([...html.matchAll(/id="[^"]+-hint" class="kv-hint" lang="en"/g)].length,112)
+  assert.equal([...html.matchAll(/id="[^"]+-pin" class="sr-only" lang="en"/g)].length,112)
+ }
 })
