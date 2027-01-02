@@ -301,3 +301,10 @@ body :is(a,button,input,textarea,select,summary,[tabindex]):focus-visible {
  .kv-welcome .kv-about{order:2}
  .kv-welcome .kv-try{justify-content:center}
 }
+
+/* Keep the display preferences inside the viewport when the sticky header wraps. */
+.kv-display summary{overflow-wrap:anywhere}
+@media(max-width:1020px){
+ .kv-display{position:static}
+ .kv-display>div{left:12px;right:12px;width:auto;max-width:none}
+}
