@@ -4,6 +4,7 @@ import {useEffect,useState} from "react"
 import {BellRing} from "lucide-react"
 import {api} from "./site"
 import styles from "./PushAlerts.module.css"
+import AlertReceiptPreview from "./AlertReceiptPreview"
 
 type Config={publicKey:string;enabled:boolean;watchdog:boolean;devices:{id:string;until:number;calls:boolean;delivery:boolean;security:boolean}[]}
 const scope="/trust/alerts/"
@@ -101,5 +102,6 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
   {!!config?.devices.length&&<button type="button" disabled={busy||offline} onClick={()=>void run("all")}>Disconnect all devices ({config.devices.length})</button>}
   <p role="status">{busy?"Updating…":message}</p>
   <small>Expires after 90 days. Your browser’s push service delivers alerts. Push can be delayed, grouped or missed. Keep the recording device awake. Use a separate alarm for emergencies.</small>
+  <AlertReceiptPreview/>
  </details>
 }

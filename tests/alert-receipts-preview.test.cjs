@@ -1,0 +1,46 @@
+const test=require("node:test")
+const assert=require("node:assert/strict")
+const {initialReceipt,receiptTransition,receiptRows}=require("../trust/lib/alert-receipts-preview.ts")
+const run=(...actions)=>actions.reduce(receiptTransition,{...initialReceipt})
+test("preview separates detected, requested, provider acceptance and explicit owner receipt",()=>{
+ const detected=run()
+ assert.equal(detected.delivery,"not-requested")
+ assert.match(receiptRows(detected)[0].result,/Fictional/)
+ const queued=run("queue")
+ assert.equal(queued.delivery,"queued");assert.equal(queued.queued,true)
+ const accepted=run("queue","provider-accept")
+ assert.equal(accepted.delivery,"provider-accepted")
+ assert.equal(accepted.ownerAcknowledged,false)
+ assert.match(receiptRows(accepted)[2].result,/not proof of device delivery/)
+ assert.equal(receiptRows(accepted)[4].result,"No acknowledgement")
+ const ack=run("queue","provider-accept","acknowledge")
+ assert.equal(ack.ownerAcknowledged,true)
+ assert.equal(ack.viewed,false)
+ assert.match(receiptRows(ack)[4].result,/explicitly confirmed/)
+})
+test("marking viewed alone never acknowledges or establishes delivery",()=>{
+ const viewed=run("view")
+ assert.equal(viewed.viewed,true);assert.equal(viewed.ownerAcknowledged,false)
+ assert.equal(viewed.delivery,"not-requested")
+ assert.equal(run("queue","provider-accept","view").ownerAcknowledged,false)
+ assert.equal(run("queue","view","acknowledge").ownerAcknowledged,false)
+})
+test("cannot confirm receipt, retry, or fabricate provider acceptance on failed, unknown or cancelled paths",()=>{
+ for(const end of ["fail","unknown","cancel"]){
+  const stopped=run("queue",end)
+  for(const action of ["acknowledge","queue","provider-accept","fail","unknown","cancel"]){
+   assert.equal(receiptTransition(stopped,action),stopped)
+  }
+  assert.equal(stopped.ownerAcknowledged,false)
+  assert.match(receiptRows(stopped)[4].result,/No acknowledgement/)
+ }
+ assert.equal(run("provider-accept","acknowledge").delivery,"not-requested")
+ assert.equal(run("cancel","queue").queued,false)
+ assert.equal(run("queue","provider-accept","cancel").delivery,"provider-accepted")
+})
+test("reset clears preview only and actions are idempotent",()=>{
+ assert.deepEqual(run("queue","queue","provider-accept","acknowledge","view","reset"),initialReceipt)
+ const ack=run("queue","provider-accept","acknowledge")
+ assert.equal(receiptTransition(ack,"acknowledge"),ack)
+ assert.deepEqual(initialReceipt,{delivery:"not-requested",queued:false,viewed:false,ownerAcknowledged:false})
+})

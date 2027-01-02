@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {ArrowUpRight,AudioLines,Camera,ChevronDown,Clock3,RefreshCw,Volume2,VolumeX,Wifi,WifiOff} from "lucide-react"
 import {newInterruptions,recordingGap,signalBack,type CameraSignal,type Interruption,type Observation} from "../lib/camera-alerts"
 import PushAlerts from "./PushAlerts"
+import EmergencyAssist from "./EmergencyAssist"
 import EvidenceAlerts from "./EvidenceAlerts"
 import type {Attention} from "../lib/evidence-alerts"
 import styles from "./CameraMonitor.module.css"
@@ -171,5 +172,6 @@ export default function CameraMonitor({monitor,cameras,checking,offline,check}:{
     {monitor&&<PushAlerts enabled={monitor.alerts} offline={offline}/>}
     {monitor?.alerts&&<EvidenceAlerts monitor={monitor} offline={offline}/>}
     {monitor?.alerts&&<History monitor={monitor} offline={offline}/>}
+    <EmergencyAssist/>
   </section>
 }
