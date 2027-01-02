@@ -8,7 +8,7 @@ jobs:
   rollback:
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -19,7 +19,6 @@ jobs:
           expected=fa8137ad5182d86867b71370f27897ab52209625
           tag=rollback/pre-emergency-receipts-fa8137-20270102
           test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$expected"
-          gh api --method POST repos/$repo/git/refs -f ref=refs/tags/$tag -f sha=$expected >/dev/null
           test "$(gh api repos/$repo/git/ref/tags/$tag --jq .object.sha)" = "$expected"
           echo "Verified rollback tag $tag at $expected"
   independent:
@@ -55,7 +54,10 @@ jobs:
             chromium=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
             sudo ln -s "$chromium" /usr/bin/chromium
           fi
-          command -v ffprobe && command -v ffmpeg
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          command -v ffprobe
+          command -v ffmpeg
           python tests/release-browser.py
           python tests/security-browser.py
           # The untouched historical test literal predates the public connect route.
