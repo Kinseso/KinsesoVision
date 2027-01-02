@@ -332,9 +332,9 @@ function MemberView({ page: p }: { page: string }) {
                         <a
                           className="notice row"
                           key={x.id}
-                          href={"/trust/app/incidents#case-"+x.id}
+                          href={x.security?"/trust/app/evidence":"/trust/app/incidents#case-"+x.id}
                         >
-                          {x.title} · {time(x.created)}
+                          {x.title} · {time(x.created)}{x.detail&&<small>{x.source} · {x.confidence}. {x.detail}</small>}
                         </a>
                       ))}
                 </>
