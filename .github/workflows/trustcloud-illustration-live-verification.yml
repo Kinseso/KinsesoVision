@@ -1,0 +1,110 @@
+name: TrustCloud illustration canonical and guest release verification
+on:
+  push:
+    branches: [release-tools/trustcloud-illustration-smoke-20270102]
+    paths: [.github/workflows/trustcloud-illustration-live-verification.yml]
+permissions:
+  contents: read
+jobs:
+  public-health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b51c2659e208a45ef9514e02f405c4d97d9213f6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify matching live revision and health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs 'b51c2659e208a45ef9514e02f405c4d97d9213f6'; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Verify canonical public menu pages
+        run: node scripts/audit-menu.cjs
+
+  public-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b51c2659e208a45ef9514e02f405c4d97d9213f6
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify exact live revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs 'b51c2659e208a45ef9514e02f405c4d97d9213f6'; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Open canonical public homepage on mobile and desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/live-ksee"
+          source "$RUNNER_TEMP/live-ksee/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import hashlib
+          base="https://www.kinsesogroups.co.uk"
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for width in (320,390,1366):
+                  ctx=browser.new_context(viewport={"width":width,"height":844}, service_workers="block", reduced_motion="reduce")
+                  # Read-only guest test: do not send credentials or mutate data.
+                  ctx.route("**/*",lambda route: route.continue_() if route.request.method in ("GET","HEAD") and route.request.url.startswith((base+"/","data:","blob:")) else route.abort())
+                  page=ctx.new_page()
+                  page.set_default_timeout(25000)
+                  response=page.goto(base+"/",wait_until="domcontentloaded")
+                  assert response.ok and page.url.startswith(base)
+                  page.locator('header a[href="/login"]').first.wait_for()
+                  assert not ctx.request.get(base+"/api/auth/session").json().get("user")
+                  page.get_by_role("button",name="Chat with customer support").click()
+                  panel=page.get_by_role("dialog",name="Kinseso support")
+                  panel.get_by_role("button",name="KSEE tasks",exact=True).click()
+                  panel.get_by_text("signed-in personal member area",exact=False).wait_for()
+                  assert not panel.get_by_role("button",name="Prepare incident").count()
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  assert ctx.request.get(base+"/api/v1/assistant").status==401
+                  assert ctx.request.get(base+"/api/v1/assistant/workspace").status==401
+                  assert not panel.get_by_role("button",name="Private workspace").count()
+                  # Existing user-facing guide remains reachable.
+                  panel.get_by_role("button",name="Assistant",exact=True).click()
+                  panel.get_by_text("I’m the Kinseso automated guide.",exact=False).wait_for()
+                  print(width,"official live homepage Chat → KSEE tasks, safe guest sign-in gate and original guide passed",flush=True)
+                  # Confirm exact original illustration, real render and disclosure.
+                  response=page.goto(base+"/trust",wait_until="domcontentloaded")
+                  assert response.ok and page.url.startswith(base)
+                  figure=page.locator("figure.trust-concept")
+                  assert figure.count()==1
+                  assert "not a screenshot of the live product or a tested hardware setup" in figure.inner_text()
+                  assert "footage that never uploads may be lost" in figure.inner_text()
+                  figure.scroll_into_view_if_needed()
+                  page.wait_for_function("document.querySelector('figure.trust-concept img')?.complete && document.querySelector('figure.trust-concept img')?.naturalWidth === 1536")
+                  image=figure.locator("img")
+                  assert image.get_attribute("alt").startswith("Concept mockup")
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  rect=image.bounding_box()
+                  assert rect["width"]<=width+1 and abs(rect["width"]/rect["height"]-1.5)<0.04
+                  asset=ctx.request.get(base+"/trustcloud/concept-illustration.png")
+                  assert asset.status==200
+                  assert hashlib.sha256(asset.body()).hexdigest()=="013132f12be5535c59ba1b7b34db18d3b2407dc72bc70040743a24fb4db22649"
+                  print(width,"live TrustCloud illustration, original image bytes and caption verified",flush=True)
+                  ctx.close()
+              browser.close()
+          PY
