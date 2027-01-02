@@ -29,7 +29,7 @@ export function useDisplayPreferences(){return useContext(Context)}
 export function GlobalDisplayControl(){
  const {prefs,save,ready,temporary}=useDisplayPreferences()
  const example=formatExample(prefs)
- return <details className="relative shrink-0">
+ return <details className="kv-display relative shrink-0">
   <summary className="cursor-pointer flex items-center gap-1 min-h-11 rounded-lg bg-slate-800 px-3 py-2" title="Display language, country and currency">
    <Globe size={17} aria-hidden="true"/><span lang={prefs.language}>{languages[prefs.language]}</span><span>{prefs.currency}</span>
   </summary>
