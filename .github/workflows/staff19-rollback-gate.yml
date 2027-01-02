@@ -1,0 +1,24 @@
+name: Verify staff 19 rollback point
+on:
+  push:
+    branches: [release-tools/ksee-rollback-tag]
+    paths: ['.github/workflows/staff19-rollback-gate.yml']
+permissions: {}
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify unchanged main and record exact rollback tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Kinseso/KinsesoVision
+          expected=1bd1690ee2a3089041679066a93ce9520d003d17
+          tag=rollback/pre-staff19-1bd1690-20270102
+          test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$expected"
+          gh api --method POST repos/$repo/git/refs -f ref=refs/tags/$tag -f sha=$expected >/dev/null
+          test "$(gh api repos/$repo/git/ref/tags/$tag --jq .object.sha)" = "$expected"
