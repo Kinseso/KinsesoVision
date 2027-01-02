@@ -1,0 +1,82 @@
+name: Security TEST exact disposable browser and broad acceptance
+on:
+  push:
+    branches: [release-tools/ksee-background-reminders-gates]
+    paths: [.github/workflows/security-test-local-acceptance.yml]
+permissions:
+  contents: read
+jobs:
+  local-and-broad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4b188221e2eb190535545e11f1f91afe1890f129
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Install browser and media fixture tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/security-browser"
+          source "$RUNNER_TEMP/security-browser/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          browser="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$browser"
+          if ! test -x /usr/bin/chromium; then sudo ln -s "$browser" /usr/bin/chromium; fi
+      - name: Actual member sessions and disposable PostgreSQL browser with exact mock TEST endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/security-browser/bin/activate"
+          # Test harness only: fail hard on external HTTPS transport even if the fixture interception fails.
+          cat >> tests/local-recordings.cjs <<'JS'
+          const https=require("node:https");
+          for(const name of ["request","get"]){
+           const old=https[name];
+           https[name]=function(input,...args){
+            const host=typeof input==="string"||input instanceof URL?new URL(input).hostname:input?.hostname||input?.host;
+            if(!["localhost","127.0.0.1","::1","[::1]"].includes(host))throw Error("External HTTPS transport prohibited in disposable QA")
+            return old.call(this,input,...args)
+           }
+          }
+          JS
+          # Extra negative server-route tests exercise the real authenticated PostgreSQL fixture;
+          # successful browser TEST remains intercepted by the original fixture, never provider transport.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path("tests/background_browser.py")
+          source=p.read_text()
+          anchor=" assert not get(other,'push').json()['data']['devices']"
+          assert source.count(anchor)==1
+          block="""
+           payload={"id":info["devices"][0]["id"],"consent":True}
+           assert post(other,"push/security-test",payload).status==429
+           assert post(owner,"push/security-test",{**payload,"consent":False}).status==400
+           assert post(owner,"push/security-test",payload,origin="https://example.invalid").status==403
+           guest=owner.browser.new_context()
+           try:
+            assert guest.request.post(url+"/api/v1/push/security-test",headers={"origin":url},data=payload).status==401
+           finally:guest.close()
+          """
+          p.write_text(source.replace(anchor,anchor+block))
+          PY
+          pg="$(pg_config --bindir)"
+          tmp="$(mktemp -d)"
+          "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
+          "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
+          trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
+          PUSH_ONLY=yes TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/local-auth.py
+      - name: Broad release-browser checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/security-browser/bin/activate"
+          python tests/release-browser.py
