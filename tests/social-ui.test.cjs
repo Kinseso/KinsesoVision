@@ -8,7 +8,8 @@ function load(file,mocks,runtime=process){
     compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
   }).outputText;
   const exports={};
-  new Function("exports","require","process",code)(exports,key=>mocks[key]??require(key==="./lib/accountName"?"../app/lib/accountName.ts":key==="../trust/lib/references"?"../trust/lib/references.ts":key),runtime);
+  const display=key=>key==="./lib/display-preferences"?require("../app/lib/display-preferences.ts"):null;
+  new Function("exports","require","process",code)(exports,key=>mocks[key]??display(key)??(key==="./GlobalDisplay"?load("app/GlobalDisplay.tsx",{}):require(key==="./lib/accountName"?"../app/lib/accountName.ts":key==="../trust/lib/references"?"../trust/lib/references.ts":key)),runtime);
   return exports;
 }
 test("Guest, loading and signed-in menu render separately",()=>{
