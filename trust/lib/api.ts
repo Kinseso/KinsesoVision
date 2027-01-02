@@ -14,7 +14,7 @@ import { z } from "zod";
 import {validTitle,taskView} from "./assistant.ts"
 import {dueIsValid,validWorkspaceTitle,workspaceView,type WorkspaceItem} from "./assistant-workspace.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
-import {parseCareRequest,careView} from "./care-operations.ts"
+import {parseCareRequest,careView,retentionMs} from "./care-operations.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=partBytes
@@ -262,7 +262,12 @@ export async function handle(r: Request, e: Env) {
       if(id||a||sub)fail(404,"Rehearsal unavailable")
       if(e.ADMIN_ID===t)fail(403,"Switch to your personal member session")
       const kind="care_rehearsal",recordId="board"
-      const prior=await read(kind,recordId)
+      let prior=await read(kind,recordId)
+      // Expired fictional status is erased when this member next uses the rehearsal.
+      if(prior&&typeof prior.savedAt==="number"&&prior.savedAt+retentionMs<=now){
+        await q("DELETE FROM records WHERE tenant=? AND kind=? AND id=? AND revision=?",t,kind,recordId,prior.rev).run()
+        prior=null
+      }
       if(get)return json(prior?careView(prior):null)
       if(del){
         const revision=url.searchParams.get("revision")
