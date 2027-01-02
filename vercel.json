@@ -15,7 +15,7 @@
           "type": "queue/v2beta",
           "topic": "ksee-reminder",
           "retryAfterSeconds": 30,
-          "maxDeliveries": 5,
+          "maxDeliveries": 1,
           "maxConcurrency": 1
         }
       ]

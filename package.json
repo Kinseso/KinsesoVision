@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm test && prisma generate && next build && node scripts/verify-ksee-reminder-bundle.mjs",
+    "build": "npm test && prisma generate && next build && node scripts/verify-ksee-reminder-bundle.mjs && node scripts/ksee-queue-provider-probe.mjs",
     "start": "next start",
     "lint": "next lint",
     "prisma:generate": "prisma generate",

@@ -1,14 +1,11 @@
 import {handleCallback} from "@vercel/queue"
-import {parseReminderTick} from "@/trust/reminders"
-import {siteSecret} from "@/trust/signing"
-import {activeMember} from "@/trust/dispatch"
-import {preview} from "@/trust/storage"
+import {createHash} from "node:crypto"
 export const runtime="nodejs"
 export const maxDuration=60
-// Private Vercel queue consumer. It deliberately has no public HTTP entry point.
+// Disposable preview only. No database, identity or push imports or calls.
 export const POST=handleCallback(async message=>{
- const secret=siteSecret(),tick=secret&&parseReminderTick(secret,message)
- if(!tick||!await activeMember(tick.owner))return
- const response=await preview(new Request("https://www.kinsesogroups.co.uk/api/v1/assistant/workspace"),undefined,{reminder:{kind:"tick",tick}})
- if(!response.ok)throw Error("Reminder checkpoint unavailable")
-},{retry:(_,meta)=>meta.deliveryCount>=5?{acknowledge:true}:{afterSeconds:30}})
+ const env=process.env,d=env.VERCEL_DEPLOYMENT_ID,p=message as {kind?:unknown;nonce?:unknown;deploymentId?:unknown}
+ if(env.VERCEL!=="1"||env.VERCEL_ENV!=="preview"||env.VERCEL_GIT_COMMIT_REF!=="release-tools/ksee-queue-preview-probe-20270102"||env.VERCEL_PROJECT_ID!=="prj_F8tp6Op08r2MXsFltxHWL2fG73fq"||!d||p?.kind!=="ksee-packaging-probe"||p.deploymentId!==d)return
+ const expected=createHash("sha256").update("kinseso-preview-packaging-probe-v1:"+d).digest("hex")
+ if(p.nonce===expected)console.log("KSEE_PREVIEW_PRIVATE_QUEUE_RECEIPT "+expected)
+},{retry:()=>({acknowledge:true})})
