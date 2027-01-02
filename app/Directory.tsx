@@ -2,6 +2,8 @@
 import {Suspense,useState,useEffect} from "react";
 import {usePathname,useSearchParams} from "next/navigation";
 import {useSession} from "next-auth/react";
+import {useDisplayPreferences} from "./GlobalDisplay";
+import {translated} from "./lib/display-preferences";
 import {Star,ArrowUpRight,Search,LayoutGrid,Shield,Users,Wallet,Compass,Briefcase,Info} from "lucide-react";
 export const groups = [
   ["TrustCloud",Shield,[
@@ -171,6 +173,8 @@ export function matchesSearch(text:string,query:string){
  return !query.trim()||!!words&&words.split(" ").every(w=>source.includes(w))
 }
 export function Directory({compact=false,art,intro,welcome}:{welcome?:React.ReactNode,compact?:boolean,intro?:React.ReactNode,art?:React.ReactNode}){
+ const {prefs}=useDisplayPreferences();
+ const tr=(text:string,path?:string)=>translated(prefs.language,text,path);
  const [q,search]=useState("");
  const [current,mark]=useState("")
  useEffect(()=>{
@@ -205,7 +209,7 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
   window.dispatchEvent(new CustomEvent("kv:pins",{detail:{key,paths,temporary}}))
  }
  const shown=groups.map(([name,icon,items])=>({name,icon,items:items.filter(([label,path])=>
-   (!use||serviceInfo[path][0]===use)&&(!category||category===name)&&matchesSearch([name,label,path,aliases[path],serviceInfo[path][1]].join(" "),q))})).filter(g=>g.items.length)
+   (!use||serviceInfo[path][0]===use)&&(!category||category===name)&&matchesSearch([name,tr(name),label,tr(label,path),path,aliases[path],serviceInfo[path][1]].join(" "),q))})).filter(g=>g.items.length)
  const count=shown.reduce((n,g)=>n+g.items.length,0)
  return <section className="kv-dir">
  {!compact&&welcome}
@@ -216,14 +220,14 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
  {!compact&&!q&&!category&&!use&&intro}
  {!!pins.length&&<div className="kv-pinned">
   <div><strong>Shortcuts · {pins.length}/6</strong> <button onClick={()=>save([])}>Clear shortcuts</button></div>
-  <nav aria-label="Pinned services">{pins.map(path=><a key={path} href={path}>{entries.find(x=>x.url===path)?.label}</a>)}</nav>
+  <nav aria-label="Pinned services">{pins.map(path=><a key={path} href={path}><span lang={prefs.language}>{tr(entries.find(x=>x.url===path)?.label||path,path)}</span></a>)}</nav>
  </div>}
  <div className="kv-find" id={compact?undefined:"all-apps"}><Search aria-hidden="true" size={19}/><input type="search" maxLength={150} placeholder="Find an app or service" aria-label="Find an app or service" value={q} onChange={e=>search(e.target.value)} onKeyDown={e=>{
   if(e.key==="Enter"&&!e.nativeEvent.isComposing&&shown.length===1&&shown[0].items.length===1)location.assign(shown[0].items[0][1])
  }}/>{q&&<button type="button" onClick={e=>{e.currentTarget.parentElement?.querySelector("input")?.focus();search("")}}>Clear</button>}</div>
  <div className="kv-filter">
   <select aria-label="Service category" value={category||""} onChange={e=>choose(e.target.value)}>
-   <option value="">All categories</option>{groups.map(([name])=><option key={name}>{name}</option>)}
+   <option value="">All categories</option>{groups.map(([name])=><option key={name} value={name} lang={prefs.language}>{tr(name)}</option>)}
   </select>
   <select aria-label="Service type" value={use||""} onChange={e=>filterUse(e.target.value)}>
    <option value="">All service types</option>{uses.map(kind=><option key={kind} value={kind}>{kind}</option>)}
@@ -236,11 +240,11 @@ export function Directory({compact=false,art,intro,welcome}:{welcome?:React.Reac
   const dropdown=e.currentTarget.closest("details")
   if(dropdown)dropdown.open=false
   window.dispatchEvent(new Event("kinseso:open-chat"))
- }}>Chat with Kinseso</button></div><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20}/>{name}</h2>
- {items.map(([title,path])=><div key={path} className="kv-service"><a aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path} aria-label={title} aria-description={serviceInfo[path].join(". ")}>
-    <span className="kv-entry"><span>{title}</span><span className="kv-hint">{serviceInfo[path][1]}</span></span>
-    <span className="kv-kind" data-kind={serviceInfo[path][0]}>{serviceInfo[path][0]}</span></a>
-  <button type="button" aria-label={"Pin "+title} aria-pressed={pins.includes(path)}
+ }}>Chat with Kinseso</button></div><div className="kv-grid">{shown.map(({name,icon:Icon,items})=><section key={name}><h2><Icon size={20} aria-hidden="true"/><span lang={prefs.language}>{tr(name)}</span></h2>
+ {items.map(([title,path])=><div key={path} className="kv-service"><a aria-current={current===path?"page":undefined} className="aria-[current=page]:bg-teal-900 aria-[current=page]:font-bold" href={path} aria-label={tr(title,path)} lang={prefs.language} aria-description={serviceInfo[path].join(". ")}>
+    <span className="kv-entry"><span>{tr(title,path)}</span><span className="kv-hint" lang="en">{serviceInfo[path][1]}</span></span>
+    <span className="kv-kind" lang="en" data-kind={serviceInfo[path][0]}>{serviceInfo[path][0]}</span></a>
+  <button type="button" aria-label={"Pin / unpin: "+tr(title,path)} aria-pressed={pins.includes(path)}
    disabled={!key||saved.key!==key||pins.length===6&&!pins.includes(path)}
    onClick={()=>save(pins.includes(path)?pins.filter(p=>p!==path):[...pins,path])}>
    <Star aria-hidden="true" size={18} fill={pins.includes(path)?"currentColor":"none"}/>
@@ -252,6 +256,7 @@ export function returnTarget(path:string){
  return groups.some(([, ,items])=>items.some(([,url])=>url===path))||["/matchmaking","/trust/app/billing","/test-centre","/trust/creators?view=profile","/dating?tab=connections"].includes(path)?path:"/"
 }
 export function Launcher(){
+ const {prefs}=useDisplayPreferences();
  useEffect(()=>{
   function remember(e:MouseEvent){
    const a=e.target instanceof Element?e.target.closest("a"):null
@@ -290,5 +295,5 @@ export function Launcher(){
  },[])
  return <><Suspense fallback={null}><ServiceTitle/></Suspense><details className="kv-launch" onBlur={e=>{
   if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
- }}><summary title="All apps (Ctrl+/ or Command+/)" aria-keyshortcuts="Control+/ Meta+/"><LayoutGrid size={18}/> All apps</summary><div><Directory compact/></div></details></>
+ }}><summary title="All apps (Ctrl+/ or Command+/)" aria-keyshortcuts="Control+/ Meta+/"><LayoutGrid size={18} aria-hidden="true"/> <span lang={prefs.language}>{translated(prefs.language,"All apps")}</span></summary><div><Directory compact/></div></details></>
 }
