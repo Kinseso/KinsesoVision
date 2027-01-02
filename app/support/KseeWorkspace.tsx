@@ -57,7 +57,7 @@ export default function KseeWorkspace(){
   })
  }
  function cancelNotice(item:WorkspaceItem){
-  void run(async()=>{await request("/cancel-notification",{id:item.id});await check();say("Background notification cancelled.")})
+  void run(async()=>{await request("/cancel-notification",{id:item.id});const refreshed=await request() as Snapshot;show(refreshed);say(reminderLabel(refreshed.notifications?.jobs.find(j=>j.id===item.id)))})
  }
  return <section aria-label="KSEE private workspace">
   <div className="kh-log" aria-live="polite">
