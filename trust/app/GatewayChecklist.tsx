@@ -18,6 +18,7 @@ export default function GatewayChecklist({items,busy,onToggle}:{items:Status[];b
    <button type="button" aria-pressed={group==="resident"} onClick={()=>choose("resident")}>Already settled</button>
   </div>
   <p role="status">{count} of {tasks.length} reviewed in this list · {total} of {gatewayTasks.length} overall</p>
+  {busy&&<p role="status">Saving your checkmark…</p>}
   <progress aria-label="Life checklist category progress" max={tasks.length} value={count} style={{width:"100%"}}/>
   <ul style={{paddingInlineStart:0,listStyle:"none",marginTop:12}}>
    {tasks.map(task=><li key={task.id} style={{marginBlock:12}}>

@@ -130,11 +130,19 @@ try:
             assert gateway.goto(origin+"/trust/app/gateway",wait_until="domcontentloaded").ok
             checklist=gateway.get_by_role("region",name="Your life checklist")
             checklist.get_by_text("0 of 4 reviewed in this list",exact=False).wait_for()
-            checklist.get_by_label("Arrange accommodation for the move",exact=True).check()
+            moving=checklist.get_by_label("Arrange accommodation for the move",exact=True)
+            with gateway.expect_response(lambda r:r.url==origin+"/api/v1/gateway/checklist" and r.request.method=="PATCH") as save:
+                moving.click()
+            assert save.value.ok, save.value.status
             checklist.get_by_text("1 of 4 reviewed in this list",exact=False).wait_for()
+            assert moving.is_checked()
             checklist.get_by_role("button",name="Already settled").click()
-            checklist.get_by_label("Review emergency contacts and local support options",exact=True).check()
+            resident=checklist.get_by_label("Review emergency contacts and local support options",exact=True)
+            with gateway.expect_response(lambda r:r.url==origin+"/api/v1/gateway/checklist" and r.request.method=="PATCH") as save:
+                resident.click()
+            assert save.value.ok, save.value.status
             checklist.get_by_text("1 of 4 reviewed in this list · 2 of 8 overall",exact=True).wait_for()
+            assert resident.is_checked()
             assert gateway.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             assert all(not row["done"] for row in get(other,"gateway/checklist"))
             assert get(reopened,"gateway/referrals")==[]
@@ -143,8 +151,11 @@ try:
             checklist.get_by_role("button",name="Already settled").click()
             box=checklist.get_by_label("Review emergency contacts and local support options",exact=True)
             assert box.is_checked()
-            box.uncheck()
+            with gateway.expect_response(lambda r:r.url==origin+"/api/v1/gateway/checklist" and r.request.method=="PATCH") as save:
+                box.click()
+            assert save.value.ok, save.value.status
             checklist.get_by_text("0 of 4 reviewed in this list · 1 of 8 overall",exact=True).wait_for()
+            assert not box.is_checked()
             reopened.close()
             print(width,"actual login, isolated PostgreSQL, plan/confirm/replay, cancel, other-account denial, reopened session and responsive UI passed",flush=True)
         other.close()
