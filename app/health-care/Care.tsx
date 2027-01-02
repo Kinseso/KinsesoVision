@@ -90,7 +90,7 @@ export default function Care(){
    <small>HEALTH · ADULT CARE</small>
    <h1>Find care for someone you love</h1>
    <p>Plan visits for Dad, arrange a break for a family carer or compare live-in support. Choose the dates and tick every task you need.</p>
-   <div className="bar"><a href="#care-plan">Plan care</a><a href="#care-files">Open a file or give a quote</a><a href="#journal">Wellbeing journal</a><a href="#care-family-example">Explore fictional care options</a><a href="#care-staffing-example">Fictional staffing examples</a></div>
+   <div className="bar"><a href="#care-plan">Plan care</a><a href="#care-files">Open a file or give a quote</a><a href="#journal">Wellbeing journal</a><a href="#care-family-example">Explore fictional care options</a><a href="#care-staffing-example">Fictional staffing examples</a><a href="/health/staff-shifts">Private staff shifts &amp; timesheet</a></div>
    <p>For planned care only. No emergency response, medical advice or booking. In a UK emergency call 999. Elsewhere use your local emergency number.</p>
   </div>
   <p>Keep names, addresses and medical records out of this planner. Your choices stay on this page until you leave. Save an encrypted private file to return later.</p>
