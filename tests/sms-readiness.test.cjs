@@ -1,0 +1,68 @@
+const test=require("node:test")
+const assert=require("node:assert/strict")
+const {initialSmsLab,smsLab,DEMO_OWNER,DEMO_EVENTS,DEMO_MESSAGE,DEMO_DESTINATION,labBudget}=require("../trust/lib/sms-readiness.ts")
+const apply=(state,type,rest={})=>smsLab(state,{actor:DEMO_OWNER,type,...rest})
+const run=(...actions)=>actions.reduce((s,[type,rest])=>apply(s,type,rest),initialSmsLab())
+const verified=()=>run(["enable"],["verify",{result:"approved"}],["consent"])
+const send=(s,event=DEMO_EVENTS[0],result="carrier-delivered")=>apply(s,"send",{event,result})
+test("disabled by default: no real number, secret, opted-in destination, or send",()=>{
+ const s=initialSmsLab()
+ assert.equal(s.enabled,false); assert.equal(s.verified,false);assert.equal(s.consent,false)
+ assert.equal(send(s).used,0);assert.equal(s.entries.length,0)
+ assert.equal(DEMO_DESTINATION,"fixture-destination");assert.match(DEMO_MESSAGE,/TEST/)
+ assert.doesNotMatch(DEMO_MESSAGE,/[+][0-9]|https?:|[0-9]{6}/)
+})
+test("foreign fictional owner cannot mutate consent, verify, send, or reset",()=>{
+ const s=verified()
+ for(const type of ["enable","disable","reset","verify","consent","revoke","stop","send","advance"])
+  assert.equal(smsLab(s,{actor:"not-owner",type,event:DEMO_EVENTS[0],result:"carrier-delivered"}),s)
+})
+test("verification rejects unknown and failed outcomes and enforces capped attempts",()=>{
+ let s=run(["enable"],["verify",{result:"unknown"}],["verify",{result:"rejected"}])
+ assert.equal(s.verified,false); assert.equal(s.used,2);assert.equal(s.verifyAttempts,2)
+ s=apply(s,"verify",{result:"approved"});assert.equal(s.verified,false);assert.equal(s.used,2)
+ assert.equal(apply(s,"consent").consent,false)
+})
+test("separate permission required after verification; revoke disables delivery and opt-in requires new action",()=>{
+ let s=run(["enable"],["verify",{result:"approved"}])
+ assert.equal(send(s).used,1)
+ s=apply(s,"consent");assert.equal(s.consent,true)
+ s=apply(s,"revoke");assert.equal(s.consent,false);assert.equal(send(s).used,1)
+ s=apply(s,"consent");assert.equal(send(s).used,2)
+})
+test("STOP suppresses fixture across disable/enable, verification and consent; only full fictional reset clears",()=>{
+ let s=apply(verified(),"stop")
+ s=apply(apply(s,"disable"),"enable")
+ assert.equal(apply(s,"consent").consent,false)
+ assert.equal(apply(s,"verify",{result:"approved"}).verified,true)
+ assert.equal(send(s).used,1);assert.equal(s.stopped,true)
+ assert.deepEqual(apply(s,"reset"),initialSmsLab())
+})
+test("mock carrier delivery not human receipt, event dedupe and cooldown prevent repeated spend",()=>{
+ let s=send(verified())
+ assert.equal(s.used,2);assert.equal(s.entries[0].result,"carrier-delivered");assert.match(s.notice,/not evidence/)
+ s=apply(s,"advance")
+ assert.equal(send(s).used,2)
+ s=send(s,DEMO_EVENTS[1]);assert.equal(s.used,3)
+ assert.equal(send(s,DEMO_EVENTS[2]).used,3)
+})
+test("unknown and failure reserve budget, never auto retry, even with another result",()=>{
+ for(const result of ["failed","unknown"]){
+  let s=send(verified(),DEMO_EVENTS[0],result)
+  assert.equal(s.entries[0].result,result);assert.equal(s.used,2)
+  s=apply(s,"advance")
+  assert.equal(send(s).used,2);assert.equal(s.entries.length,1)
+ }
+})
+test("hard mock budget blocks distinct fresh events and does not overspend",()=>{
+ let s=verified()
+ for(const e of DEMO_EVENTS){s=send(s,e);s=apply(s,"advance")}
+ assert.equal(s.used,labBudget);assert.equal(s.entries.length,3)
+ assert.equal(send(s,DEMO_EVENTS[3]).used,labBudget)
+})
+test("malformed fixture event/result never triggers a mock verification or spend",()=>{
+ let s=apply(apply(initialSmsLab(),"enable"),"verify",{result:"invalid"})
+ assert.equal(s.used,0);assert.equal(s.verified,false)
+ s=verified()
+ assert.equal(send(s,"other").used,1);assert.equal(send(s,DEMO_EVENTS[0],"bogus").used,1)
+})

@@ -69,6 +69,7 @@ jobs:
           command -v ffprobe
           chromium=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
           TRUSTCLOUD_SYNTHETIC_BROWSER=yes CHROMIUM_EXECUTABLE="$chromium" python tests/evidence-provenance-browser.py
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes CHROMIUM_EXECUTABLE="$chromium" python tests/sms-readiness-browser.py
           python tests/global-browser.py
           python tests/menu-audit.py
           python tests/menu-audit.py --compact
