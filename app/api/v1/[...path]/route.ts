@@ -12,6 +12,7 @@ async function route(req:Request){
  const session=await getServerSession(authOptions)
  const id=(session?.user as {id?:string})?.id
  if(!id)return fail("Sign in required",401)
+ if(/^\/api\/v1\/assistant(?:\/|$)/.test(new URL(req.url).pathname)&&(session?.user as {staffVerified?:boolean})?.staffVerified===true)return fail("Switch to your personal member session to use KSEE tasks.",403)
  if(req.method!=="GET" && req.headers.get("origin")!==new URL(req.url).origin)return fail("Invalid origin",403)
  const headers=new Headers(req.headers)
  headers.set("oai-authenticated-user-id",id)

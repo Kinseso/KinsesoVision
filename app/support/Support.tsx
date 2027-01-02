@@ -5,6 +5,7 @@ import {MessagesSquare,Minus,X} from "lucide-react"
 import {groups} from "../Directory"
 import {answer,supportDraft,suggestions,sensitive,type Answer} from "./answers"
 import "./support.css"
+import KseeTasks from "./KseeTasks"
 
 const menu:readonly (readonly [string,string])[]=groups.flatMap(group=>Array.from(group[2] as readonly (readonly [string,string])[]))
 type Ticket={id:string,closed:boolean,messages:{text:string,time:number,staff:boolean}[]}
@@ -63,6 +64,7 @@ function Panel({close,request,mini,hide}:{mini:boolean;hide:()=>void;close:()=>v
  const [offset,page]=useState(0)
  const [history,append]=useState<(Answer&{question:string})[]>([]),[draft,edit]=useState(request?"Shopping Call request "+request+" — I need help with ":"")
  const [desk,load]=useState<Desk>(),[human,transfer]=useState(!!request),[selected,select]=useState("")
+ const [agent,ksee]=useState(false)
  const [busy,lock]=useState(false),[note,say]=useState(""),[resolve,finish]=useState(false)
  const nonce=useRef(""),pending=useRef(false),seq=useRef(0)
  const log=useRef<HTMLDivElement>(null)
@@ -99,18 +101,21 @@ function Panel({close,request,mini,hide}:{mini:boolean;hide:()=>void;close:()=>v
   if(a.handoff){nonce.current="";transfer(true);edit(supportDraft(q,history.at(-1),menu));say(a.text);void sync()}else edit("")
  }
  const inbox=human||desk?.staff
+ const acting=agent&&!inbox
  const last=history.at(-1)
  function startHandoff(){
   nonce.current=""
-  transfer(true)
+  ksee(false);transfer(true)
   if(!draft.trim()&&last&&!last.handoff)edit(supportDraft(last.question,last,menu))
   say("Review your message before sending. Earlier chat stays private.")
   void sync()
  }
  return <section hidden={mini} className="kh-panel" role="dialog" aria-label="Kinseso support" onKeyDown={e=>{if(e.key==="Escape")hide()}}>
- <header><strong>{desk?.staff?"Staff inbox":human?"Human support":"Kinseso assistant"}</strong><div><button ref={focus} aria-label="Minimise chat" onClick={hide}><Minus size={19}/></button> <button disabled={busy} aria-label="Close support" onClick={()=>{if(!(draft.trim()||history.length)||confirm("Close chat and clear local questions and drafts? Sent support requests will remain in the inbox."))close()}}><X size={19}/></button></div></header>
- {!desk?.staff&&<div className="kh-tools"><button disabled={busy} aria-pressed={!human} onClick={()=>{transfer(false);say("");edit("");nonce.current=""}}>Assistant</button>
+ <header><strong>{desk?.staff?"Staff inbox":human?"Human support":acting?"KSEE tasks":"Kinseso assistant"}</strong><div><button ref={focus} aria-label="Minimise chat" onClick={hide}><Minus size={19}/></button> <button disabled={busy} aria-label="Close support" onClick={()=>{if(!(draft.trim()||history.length)||confirm("Close chat and clear local questions and drafts? Sent support requests will remain in the inbox."))close()}}><X size={19}/></button></div></header>
+ {!desk?.staff&&<div className="kh-tools"><button disabled={busy} aria-pressed={!human&&!acting} onClick={()=>{ksee(false);transfer(false);say("");edit("");nonce.current=""}}>Assistant</button>
+ <button disabled={busy} aria-pressed={acting} onClick={()=>{ksee(true);transfer(false);say("");edit("");nonce.current=""}}>KSEE tasks</button>
  <button disabled={busy} aria-pressed={human} onClick={startHandoff}>Talk to a person {desk?.tickets.length?"· Inbox":""}</button></div>}
+ {acting?<KseeTasks/>:<>
  {desk?.staff&&(offset>0||desk.more)&&<div className="kh-tools">{[[-20,"Previous"],[20,"Next"]].map(([n,label])=><button key={label} disabled={busy||(n===-20?!offset:!desk.more)} onClick={()=>{page(offset+Number(n));select("");edit("");say("");finish(false)}}>{label}</button>)}</div>}
  {desk?.staff&&<select aria-label="Choose a conversation" disabled={busy} value={selected} onChange={e=>{select(e.target.value);edit("");finish(false);say("");nonce.current=""}}><option value="">Choose a conversation ({desk.tickets.length})</option>{desk.tickets.map(t=><option key={t.id} value={t.id}>{t.closed?"Closed":t.messages.at(-1)?.staff?"Replied":"Waiting"} · {t.id.slice(0,8)} · {t.messages.at(-1)?.text.slice(0,35)}</option>)}</select>}
  <div className="kh-log" ref={log} role="log" aria-live="polite">
@@ -135,5 +140,6 @@ function Panel({close,request,mini,hide}:{mini:boolean;hide:()=>void;close:()=>v
  <button disabled={busy||!draft.trim()||!!inbox&&(!desk||desk.staff&&!ticket)}>{busy?"Saving…":!inbox?"Ask":desk?.staff?"Reply":"Send"}</button>
  </form>
  {inbox&&<button disabled={busy} onClick={()=>{say("");void sync()}}>Refresh inbox</button>}
+ </>}
  </section>
 }

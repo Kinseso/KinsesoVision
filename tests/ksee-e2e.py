@@ -1,0 +1,133 @@
+"""End-to-end KSEE member action against synthetic accounts in a disposable PostgreSQL database.
+No hosted credentials, live customer data, provider calls or external connections.
+Run after npm run build, with a loopback-only qa PostgreSQL cluster on port 55437.
+"""
+import os, secrets, shutil, subprocess, time
+from playwright.sync_api import sync_playwright
+
+if os.getenv("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
+    raise SystemExit("Explicitly disposable loopback PostgreSQL cluster required")
+
+origin="http://localhost:3498"
+db_name="ksee_"+secrets.token_hex(12)
+secret=secrets.token_hex(36)
+pw=secrets.token_hex(18)
+fixture=secrets.token_hex(10)
+env=dict(PATH=os.environ["PATH"],HOME=os.environ["HOME"],NEXTAUTH_URL=origin,NEXTAUTH_SECRET=secret,
+         VERCEL_ENV="development",DATABASE_URL="postgresql://qa@127.0.0.1:55437/"+db_name,
+         QA_ID=fixture,QA_PASSWORD=pw)
+def prisma(*args):
+    subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True)
+prisma("push","--skip-generate")
+for migration in ["configuration","creative-storage","studio","care"]:
+    prisma("execute","--schema","prisma/schema.prisma","--file","scripts/"+migration+".sql")
+seed="""const db=new (require('@prisma/client').PrismaClient)()
+;(async()=>{const password=await require('bcrypt').hash(process.env.QA_PASSWORD,12)
+for(const name of ['Member320','Member390','Member1366','Other']){
+ const id=name+process.env.QA_ID
+ await db.user.create({data:{id,email:id.toLowerCase()+'@example.invalid',name,password}})
+}})().finally(()=>db.$disconnect())"""
+subprocess.run(["node","-e",seed],env=env,check=True)
+del env["QA_PASSWORD"],env["QA_ID"]
+server=subprocess.Popen(["node_modules/.bin/next","start","-H","127.0.0.1","-p","3498"],env=env,
+                        stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
+try:
+    time.sleep(3)
+    with sync_playwright() as pw_driver:
+        executable=os.getenv("CHROMIUM_EXECUTABLE") or shutil.which("chromium")
+        browser=pw_driver.chromium.launch(**({"executable_path":executable} if executable else {}))
+        def make_context(width,name=None):
+            ctx=browser.new_context(viewport={"width":width,"height":844},service_workers="block",has_touch=width<400)
+            ctx.route("**/*",lambda route:route.continue_() if route.request.url.startswith((origin+"/","blob:","data:")) else route.abort())
+            if name:
+                email=(name+fixture).lower()+"@example.invalid"
+                csrf=ctx.request.get(origin+"/api/auth/csrf").json()["csrfToken"]
+                ctx.request.post(origin+"/api/auth/callback/credentials",form=dict(email=email,password=pw,accessMode="member",csrfToken=csrf,json="true"))
+                assert ctx.request.get(origin+"/api/auth/session").json().get("user",{}).get("email")==email
+            return ctx
+        def get(ctx,path):
+            response=ctx.request.get(origin+"/api/v1/"+path)
+            assert response.ok,(path,response.status,response.text()[:500])
+            return response.json()["data"]
+        def action(ctx,task_id,which,body=None):
+            return ctx.request.post(origin+"/api/v1/assistant/"+task_id+"/"+which,headers={"origin":origin},data={} if body is None else body)
+        def panel_for(ctx,name=None):
+            page=ctx.new_page()
+            page.set_default_timeout(22000)
+            errors=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            assert page.goto(origin+"/",wait_until="domcontentloaded").ok
+            if name:page.get_by_text(name,exact=True).first.wait_for()
+            else:page.locator('header a[href="/login"]').first.wait_for()
+            page.get_by_role("button",name="Chat with customer support").click()
+            panel=page.get_by_role("dialog",name="Kinseso support")
+            panel.get_by_role("button",name="KSEE tasks",exact=True).click()
+            return page,panel,errors
+        guest=make_context(320)
+        assert guest.request.get(origin+"/api/v1/assistant").status==401
+        page,panel,errors=panel_for(guest)
+        panel.get_by_text("signed-in personal member area",exact=False).wait_for()
+        assert not panel.get_by_role("button",name="Prepare incident").count()
+        assert not errors,errors
+        guest.close()
+        other=make_context(390,"Other")
+        for width in (320,390,1366):
+            name="Member"+str(width)
+            owner=make_context(width,name)
+            starting=get(owner,"assistant")
+            assert starting["tasks"]==[] and starting["review"]==0 and starting["verified"]==0
+            page,panel,errors=panel_for(owner,name)
+            panel.get_by_text("0 registered cameras",exact=False).wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            title="Synthetic KSEE review "+str(width)
+            field=panel.get_by_label("KSEE task request")
+            field.fill("Create incident: "+title)
+            with page.expect_response(lambda r:r.url==origin+"/api/v1/assistant/plan",timeout=10000) as response_info:
+                panel.get_by_role("button",name="Ask KSEE",exact=True).click()
+            response=response_info.value
+            assert response.ok,("plan", response.status, response.text()[:500])
+            assert response.json()["data"]["title"]==title
+            pending=panel.locator(".kh-task").filter(has_text=title)
+            pending.get_by_text("Awaiting your approval",exact=False).wait_for()
+            tasks=get(owner,"assistant")["tasks"]
+            task=next(item for item in tasks if item["title"]==title)
+            assert task["status"]=="pending" and "incidentId" not in task
+            assert get(owner,"incidents")==[]
+            assert get(other,"assistant")["tasks"]==[]
+            assert action(other,task["id"],"confirm").status==404
+            pending.get_by_role("button",name="Confirm: create case").click()
+            pending.get_by_text("Completed · incident created for review",exact=False).wait_for()
+            saved=get(owner,"assistant")
+            receipt=next(item for item in saved["tasks"] if item["id"]==task["id"])
+            cases=get(owner,"incidents")
+            assert saved["review"]==1 and len(cases)==1 and cases[0]["id"]==receipt["incidentId"]
+            assert cases[0]["title"]==title and cases[0]["status"]=="Review" and "clip" not in cases[0]
+            retry=action(owner,task["id"],"confirm")
+            assert retry.ok and retry.json()["data"]["incidentId"]==receipt["incidentId"]
+            assert len(get(owner,"incidents"))==1 and get(other,"incidents")==[]
+            cancel_title="Cancel sample "+str(width)
+            field.fill("Create incident: "+cancel_title)
+            panel.get_by_role("button",name="Ask KSEE",exact=True).click()
+            cancelled=panel.locator(".kh-task").filter(has_text=cancel_title)
+            cancelled.get_by_text("Awaiting your approval",exact=False).wait_for()
+            cancelled.get_by_role("button",name="Cancel plan").click()
+            cancelled.get_by_text("Cancelled",exact=False).wait_for()
+            cancelled_id=next(item for item in get(owner,"assistant")["tasks"] if item["title"]==cancel_title)["id"]
+            assert action(owner,cancelled_id,"confirm").status==409
+            assert get(owner,"incidents")==cases
+            assert not errors,errors
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            panel.get_by_role("button",name="Assistant",exact=True).click()
+            panel.get_by_text("I’m the Kinseso automated guide.",exact=False).wait_for()
+            owner.close()
+            reopened=make_context(width,name)
+            next_page,next_panel,new_errors=panel_for(reopened,name)
+            next_panel.locator(".kh-task").filter(has_text=title).get_by_text("Completed · incident created for review",exact=False).wait_for()
+            assert get(reopened,"assistant")["review"]==1 and not new_errors,new_errors
+            reopened.close()
+            print(width,"actual login, isolated PostgreSQL, plan/confirm/replay, cancel, other-account denial, reopened session and responsive UI passed",flush=True)
+        other.close()
+        browser.close()
+finally:
+    server.terminate()
+    server.wait(timeout=12)
