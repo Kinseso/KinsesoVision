@@ -11,7 +11,7 @@
   },
   "git": {
     "deploymentEnabled": {
-      "release-tools/ksee-token-pass-preview-20270102": false
+      "release-tools/ksee-token-pass-preview-20270102": true
     }
   }
 }

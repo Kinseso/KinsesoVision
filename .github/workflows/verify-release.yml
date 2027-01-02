@@ -35,11 +35,13 @@ jobs:
           export DATABASE_URL="postgresql://qa@127.0.0.1:55437/postgres"
           node_modules/.bin/prisma validate
           node_modules/.bin/prisma db push --skip-generate
-          for sql in scripts/{billing-migration,configuration,creative-storage,studio}.sql; do
+          for sql in scripts/{billing-migration,configuration,creative-storage,studio,ksee-planner}.sql; do
             if test -f "$sql"; then
               node_modules/.bin/prisma db execute --schema prisma/schema.prisma --file "$sql"
             fi
           done
+          node_modules/.bin/prisma generate
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes node tests/ksee-planner-quota.mjs
       - name: Unit, security and integration tests plus optimized build
         run: npm run build
       - name: Dependency audit
