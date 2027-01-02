@@ -1,0 +1,161 @@
+name: International display preferences mandatory release and responsive accessibility rehearsal
+on:
+  push:
+    branches: [release-tools/global-display-smoke-20270102]
+    paths: [.github/workflows/global-display-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  release-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 19e15f7ddb16a782bcf2b140bb2ef9ebd1ddb817
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Install local browser and media inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/release-browser"
+          source "$RUNNER_TEMP/release-browser/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          browser="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$browser"
+          if ! test -x /usr/bin/chromium; then sudo ln -s "$browser" /usr/bin/chromium; fi
+          python tests/release-browser.py
+
+      - name: Verify locale, currency display, keyboard and GBP checkout separation on responsive screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/release-browser/bin/activate"
+          pg="$(pg_config --bindir)"
+          tmp="$(mktemp -d)"
+          "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
+          "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
+          trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
+          python - <<'PY'
+          import os, secrets, subprocess, time, re, json
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          origin="http://localhost:3498"
+          env=dict(PATH=os.environ["PATH"],HOME=os.environ["HOME"],NEXTAUTH_URL=origin,
+            NEXTAUTH_SECRET=secrets.token_hex(36),VERCEL_ENV="development",
+            VERCEL_GIT_COMMIT_REF="main",DATABASE_URL="postgresql://qa@127.0.0.1:55437/postgres")
+          subprocess.run(["node_modules/.bin/prisma","db","push","--skip-generate"],env=env,check=True)
+          for name in ["configuration","creative-storage","studio","care"]:
+           subprocess.run(["node_modules/.bin/prisma","db","execute","--schema","prisma/schema.prisma","--file","scripts/"+name+".sql"],env=env,check=True)
+          expected=re.findall(r'\["([^"\n]+)","(/[^"\n]+)"\]',Path("app/Directory.tsx").read_text())[:56]
+          paths=[p for _,p in expected]
+          assert len(set(paths))==56
+          server=subprocess.Popen(["node_modules/.bin/next","start","-H","127.0.0.1","-p","3498"],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
+          try:
+           time.sleep(3)
+           with sync_playwright() as driver:
+            browser=driver.chromium.launch(executable_path="/usr/bin/chromium")
+            def fixture(width,limited=False):
+             ctx=browser.new_context(viewport={"width":width,"height":844},service_workers="block",reduced_motion="reduce")
+             ctx.route("**/*",lambda route:route.continue_() if route.request.url.startswith((origin+"/","data:","blob:")) else route.abort())
+             if limited:
+              ctx.add_init_script("""Object.defineProperty(Intl,'DisplayNames',{value:undefined});const NativeNF=Intl.NumberFormat;Intl.NumberFormat=function(locale,options){if(typeof locale==='string'&&locale.startsWith('fr'))throw Error('Unsupported locale');return new NativeNF(locale,options)};""")
+             page=ctx.new_page();page.set_default_timeout(20000)
+             return ctx,page
+            def open_panel(page):
+             summary=page.locator(".kv-display>summary")
+             summary.wait_for()
+             summary.click()
+             page.locator(".kv-display[open]").wait_for()
+             page.get_by_text("Saved in this browser, not in your account.",exact=True).wait_for()
+             return summary,page.locator(".kv-display>div")
+            def prices(page):
+             assert page.goto(origin+"/pricing",wait_until="domcontentloaded").ok
+             vals=re.findall(r"£\d+\.\d{2}",page.locator("main").inner_text())
+             assert vals,"No GBP plan amounts from disposable configuration"
+             assert "Subscription checkout is not yet available." in page.locator("main").inner_text()
+             assert page.locator('main form[action="/api/billing/checkout"]').count()==0
+             return vals
+            for width,lang,region,currency in [(320,"nl","NG","NGN"),(375,"sv","SE","SEK"),(768,"fr","CA","CAD"),(1280,"es","NL","EUR"),(1366,"en","AU","AUD")]:
+             ctx,page=fixture(width)
+             baseline=prices(page) if width==768 else None
+             assert page.goto(origin+"/",wait_until="domcontentloaded").ok
+             summary,panel=open_panel(page)
+             assert summary.bounding_box()["height"]>=44
+             rect=panel.bounding_box()
+             assert rect["x"]>=-1 and rect["x"]+rect["width"]<=width+1
+             assert rect["y"]+rect["height"]<=845
+             selects=panel.locator("select")
+             selects.nth(0).select_option(lang)
+             selects.nth(1).select_option(region)
+             selects.nth(2).select_option(currency)
+             page.wait_for_function("(p)=>JSON.parse(localStorage.getItem('kv.display-preferences.v1')).currency===p",arg=currency)
+             assert page.evaluate("JSON.parse(localStorage.getItem('kv.display-preferences.v1'))")=={"language":lang,"region":region,"currency":currency}
+             assert currency in panel.locator("output").inner_text()
+             assert panel.locator("output span").get_attribute("lang")==lang
+             assert "formatting only" in panel.inner_text() and "not a price or currency conversion" in panel.inner_text()
+             selects.nth(0).focus()
+             page.keyboard.press("Escape")
+             assert not page.locator(".kv-display[open]").count()
+             assert page.evaluate("document.activeElement===document.querySelector('.kv-display>summary')")
+             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+             dir=page.locator(".kv-dir:has(.kv-intro)")
+             assert dir.locator(".kv-service>a").count()==56
+             assert dir.locator(".kv-service>a").evaluate_all("(links)=>links.map(x=>x.getAttribute('href'))")==paths
+             assert dir.locator(".kv-service>a .kv-entry>span:first-child").evaluate_all("(els)=>els.every(x=>x.lang===\""+lang+"\")")
+             assert dir.locator(".kv-hint").evaluate_all("(els)=>els.every(x=>x.lang==='en')")
+             ids=page.locator("[id]").evaluate_all("(els)=>els.map(x=>x.id)")
+             refs=page.locator(".kv-service [aria-labelledby],.kv-service [aria-describedby]").evaluate_all("(els)=>els.flatMap(x=>[x.getAttribute('aria-labelledby'),x.getAttribute('aria-describedby')].filter(Boolean).flatMap(y=>y.split(' ')))")
+             assert refs and all(ids.count(x)==1 for x in refs)
+             # One open header panel at a time; keyboard shortcut focuses launcher search.
+             summary.click()
+             page.keyboard.press("Control+/")
+             launcher=page.locator(".kv-launch[open]")
+             launcher.wait_for()
+             assert not page.locator(".kv-display[open]").count()
+             assert page.evaluate("document.activeElement===document.querySelector('.kv-launch input[type=search]')")
+             page.keyboard.press("Escape")
+             assert not page.locator(".kv-launch[open]").count()
+             assert page.evaluate("document.activeElement===document.querySelector('.kv-launch>summary')")
+             assert page.reload(wait_until="domcontentloaded").ok
+             page.wait_for_function("(p)=>document.querySelector('.kv-display>summary').getAttribute('aria-label').includes(p)",arg=currency)
+             if lang=="fr":
+              find=page.locator(".kv-dir:has(.kv-intro) input[type=search]")
+              find.fill("Place de marché")
+              page.wait_for_function("document.querySelectorAll('.kv-dir:has(.kv-intro) .kv-service>a').length===1")
+              assert dir.locator(".kv-service>a").get_attribute("href")=="/marketplace"
+              find.fill("Marketplace")
+              assert "/marketplace" in dir.locator(".kv-service>a").evaluate_all("(els)=>els.map(x=>x.getAttribute('href'))")
+              assert prices(page)==baseline
+             summary,panel=open_panel(page)
+             panel.get_by_role("button",name="Reset display preferences").click()
+             assert page.evaluate("JSON.parse(localStorage.getItem('kv.display-preferences.v1'))")=={"language":"en","region":"","currency":"GBP"}
+             panel.get_by_role("button",name="Close",exact=True).click()
+             assert page.evaluate("document.activeElement===document.querySelector('.kv-display>summary')")
+             print(width,lang,"all 56 unchanged menu paths, accessible references, display persistence, Escape/focus, no viewport overflow verified",flush=True)
+             ctx.close()
+            # Simulate an older browser with unsupported names and number format for French.
+            ctx,page=fixture(375,True)
+            assert page.goto(origin+"/",wait_until="domcontentloaded").ok
+            summary,panel=open_panel(page)
+            selects=panel.locator("select")
+            selects.nth(0).select_option("fr")
+            selects.nth(1).select_option("NG")
+            selects.nth(2).select_option("NGN")
+            assert panel.locator("option[value=NG]").inner_text()=="Nigeria"
+            assert panel.locator("option[value=NG]").get_attribute("lang")=="en"
+            assert panel.locator("output span").get_attribute("lang")=="en"
+            assert "NGN" in panel.locator("output").inner_text()
+            print("Unsupported Intl fallback retains chosen display currency and English language tag",flush=True)
+            ctx.close();browser.close()
+          finally:
+           server.terminate();server.wait(timeout=12)
+          
+          PY
