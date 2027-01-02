@@ -42,6 +42,7 @@ jobs:
           done
           node_modules/.bin/prisma generate
           TRUSTCLOUD_DISPOSABLE_POSTGRES=yes node tests/ksee-planner-quota.mjs
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python3 tests/billing-e2e.py
       - name: Unit, security and integration tests plus optimized build
         run: npm run build
       - name: Dependency audit

@@ -1,6 +1,7 @@
 import {prisma} from "@/lib/prisma"
 import {defaults,validate,tierKeys,type Settings} from "./business-settings"
 import {stripeConfig,stripeRequest} from "./stripe-billing"
+import {livePriceChangesAllowed} from "../payments/config"
 import type {Tier} from "./entitlements"
 import {createHash} from "node:crypto"
 type Prices=Record<Tier,string>
@@ -15,6 +16,7 @@ export async function syncPrices(before:Awaited<ReturnType<typeof current>>,sett
  const changed=tierKeys.filter(k=>settings.plans[k].pence!==before.settings.plans[k].pence||settings.plans[k].period!==before.settings.plans[k].period)
  if(!changed.length)return before.prices??{}
  const cfg=stripeConfig()
+ if(cfg.isLive&&!livePriceChangesAllowed())throw Error("Live price changes are disabled")
  const prices={...cfg.prices,...before.prices}
  for(const key of changed){
   const old=await stripeRequest("prices/"+prices[key])
