@@ -1,0 +1,34 @@
+name: KSEE mandatory existing release browser rehearsal
+on:
+  push:
+    branches: [release-tools/ksee-browser-smoke]
+    paths: [.github/workflows/ksee-release-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  release-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c749da949f3836d55675715a71b05a87819bdf37
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Install local browser and media inspection tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/release-browser"
+          source "$RUNNER_TEMP/release-browser/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          browser="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$browser"
+          if ! test -x /usr/bin/chromium; then sudo ln -s "$browser" /usr/bin/chromium; fi
+          python tests/release-browser.py
