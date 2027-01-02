@@ -15,7 +15,7 @@ export default function CareOperations(){
   <section className="rounded-xl border border-amber-300/60 p-4">
    <h2>Important boundaries</h2>
    <p>This is not a care record, clinical system, medication tool, resident monitoring, emergency channel, staff rota or formal safety check. Never enter or share real resident, staff or employer information. Use your organisation’s approved procedures and systems for all actual work.</p>
-   <p>Only your personal member account can read or change its saved fictional rehearsal. No employer, team or care manager receives it. A saved rehearsal expires after 30 days and is cleared on your next visit; you can clear it immediately. Platform staff or administrator status does not confer care-provider permissions.</p>
+   <p>Only your personal member account can read or change its saved fictional rehearsal. No employer, team or care manager receives it. A saved rehearsal expires after 30 days and is cleared on your next visit; you can clear it immediately. Clearing removes the board; limited platform operation metadata may remain under the pilot privacy notice. Platform staff or administrator status does not confer care-provider permissions.</p>
   </section>
   {status==="loading"?<p role="status">Checking account…</p>:status!=="authenticated"||!user?.id?<p><a href="/login">Sign in to practise privately</a>.</p>:user.staffVerified||user.adminVerified||user.chiefVerified?<p role="alert">Switch to your personal Member profile to practise. Administrative roles do not grant access.</p>:<Rehearsal key={user.id} owner={user.id}/>}
   <p><a href="/health">Return to the Health Hub</a> · <a href="/trust/privacy">Pilot privacy notice</a></p>
