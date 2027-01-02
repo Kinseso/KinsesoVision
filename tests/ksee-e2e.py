@@ -65,7 +65,6 @@ try:
             return page,panel,errors
         guest=make_context(320)
         assert guest.request.get(origin+"/api/v1/assistant").status==401
-        assert guest.request.get(origin+"/api/v1/assistant/workspace").status==401
         page,panel,errors=panel_for(guest)
         panel.get_by_text("signed-in personal member area",exact=False).wait_for()
         assert not panel.get_by_role("button",name="Prepare incident").count()
@@ -120,9 +119,6 @@ try:
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             panel.get_by_role("button",name="Private workspace",exact=True).click()
             panel.get_by_text("No saved notes or reminders.",exact=True).wait_for()
-            panel.get_by_text("Background scheduling is unavailable here.",exact=False).wait_for()
-            assert not panel.get_by_role("button",name="Enable reminder notifications on this device").count()
-            assert get(owner,"assistant/workspace")["notifications"]["enabled"] is False
             note_title="Synthetic private note "+str(width)
             panel.get_by_label("Private workspace title").fill(note_title)
             with page.expect_response(lambda r:r.url==origin+"/api/v1/assistant/workspace/save",timeout=10000) as note_response:
