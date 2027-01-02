@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 if os.getenv("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
     raise SystemExit("Explicitly disposable loopback PostgreSQL cluster required")
 
-origin="http://127.0.0.1:3498"
+origin="http://localhost:3498"
 db_name="ksee_"+secrets.token_hex(12)
 secret=secrets.token_hex(36)
 pw=secrets.token_hex(18)
@@ -82,7 +82,11 @@ try:
             title="Synthetic KSEE review "+str(width)
             field=panel.get_by_label("KSEE task request")
             field.fill("Create incident: "+title)
-            panel.get_by_role("button",name="Ask KSEE",exact=True).click()
+            with page.expect_response(lambda r:r.url==origin+"/api/v1/assistant/plan",timeout=10000) as response_info:
+                panel.get_by_role("button",name="Ask KSEE",exact=True).click()
+            response=response_info.value
+            assert response.ok,("plan", response.status, response.text()[:500])
+            assert response.json()["data"]["title"]==title
             pending=panel.locator(".kh-task").filter(has_text=title)
             pending.get_by_text("Awaiting your approval",exact=False).wait_for()
             tasks=get(owner,"assistant")["tasks"]
