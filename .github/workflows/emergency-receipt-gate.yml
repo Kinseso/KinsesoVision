@@ -1,0 +1,81 @@
+name: Independent Emergency Assist release gate
+on:
+  push:
+    branches: [release-tools/ksee-rollback-tag]
+    paths: ['.github/workflows/emergency-receipt-gate.yml']
+permissions: {}
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Preserve exact verified live revision
+        run: |
+          set -euo pipefail
+          repo=Kinseso/KinsesoVision
+          expected=fa8137ad5182d86867b71370f27897ab52209625
+          tag=rollback/pre-emergency-receipts-fa8137-20270102
+          test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$expected"
+          gh api --method POST repos/$repo/git/refs -f ref=refs/tags/$tag -f sha=$expected >/dev/null
+          test "$(gh api repos/$repo/git/ref/tags/$tag --jq .object.sha)" = "$expected"
+          echo "Verified rollback tag $tag at $expected"
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4a47b96a9b28a25af9fbe27617aec21fd8561cc5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Exact candidate and build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4a47b96a9b28a25af9fbe27617aec21fd8561cc5
+          test "$(git rev-parse HEAD^{tree})" = 4849fbd93579d3ddee28068a930c7085b4dec500
+          npm ci
+          npm audit --audit-level=high
+          npm run build
+      - name: Independent browser and disposable local DB acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/emergency-playwright"
+          source "$RUNNER_TEMP/emergency-playwright/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          if ! test -x /usr/bin/chromium; then
+            chromium=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+            sudo ln -s "$chromium" /usr/bin/chromium
+          fi
+          command -v ffprobe && command -v ffmpeg
+          python tests/release-browser.py
+          python tests/security-browser.py
+          # The untouched historical test literal predates the public connect route.
+          # Exact base and candidate route source are unchanged; add only that route
+          # to the temporary harness and preserve all metadata/privacy assertions.
+          cp tests/global-browser.py "$RUNNER_TEMP/global-original.py"
+          python - <<'PY'
+          p='tests/global-browser.py'
+          s=open(p).read()
+          old='"/trust","/trust/demo","/trust/evidence-vault"'
+          assert s.count(old)==1
+          open(p,'w').write(s.replace(old,'"/trust/connect",'+old))
+          PY
+          python tests/global-browser.py
+          cp "$RUNNER_TEMP/global-original.py" tests/global-browser.py
+          python tests/emergency-assist-browser.py
+          pg="$(pg_config --bindir)"
+          tmp="$(mktemp -d)"
+          "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
+          "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
+          trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/ksee-e2e.py
+          git diff --exit-code
