@@ -1,0 +1,23 @@
+name: Verify SMS rehearsal rollback tag
+on:
+  push:
+    branches: [release-tools/ksee-rollback-tag]
+    paths: ['.github/workflows/sms21-rollback-gate.yml']
+permissions: {}
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - shell: bash
+        run: |
+          set -euo pipefail
+          repo=Kinseso/KinsesoVision
+          expected=358f721656c328c1d315abefb3d8950cfa46a3d4
+          tag=rollback/pre-sms21-358f721-20270102
+          test "$(gh api repos/$repo/git/ref/heads/main --jq .object.sha)" = "$expected"
+          gh api --method POST repos/$repo/git/refs -f ref=refs/tags/$tag -f sha=$expected >/dev/null
+          test "$(gh api repos/$repo/git/ref/tags/$tag --jq .object.sha)" = "$expected"
