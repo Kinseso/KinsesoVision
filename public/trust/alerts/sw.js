@@ -3,11 +3,11 @@ self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()))
 self.addEventListener("push",event=>{
  let kind
  try{kind=event.data.json().type}catch{}
- if(!["call","delivery","test","camera","security"].includes(kind))return
- const call=kind==="call",delivery=kind==="delivery",security=kind==="security"
- const body=delivery?"Your test delivery has an update.":call?"Incoming invitation. Open Social Hub to respond.":kind==="test"?"Background alerts are connected.":security?"A recording or upload needs review. Open TrustCloud.":"A camera signal or motion suggestion needs review."
- event.waitUntil(self.registration.showNotification(delivery?"Kinseso Logistics":call?"Kinseso Social Hub":"TrustCloud",{
-  body,tag:delivery?"kinseso-delivery":call?"kinseso-call":kind==="test"?"kinseso-test":security?"kinseso-security":"kinseso-camera",data:{call,delivery}
+ if(!["call","delivery","test","camera","security","security-test"].includes(kind))return
+ const call=kind==="call",delivery=kind==="delivery",security=kind==="security",securityTest=kind==="security-test"
+ const body=securityTest?"TEST notification only. This test does not report a security incident or emergency.":delivery?"Your test delivery has an update.":call?"Incoming invitation. Open Social Hub to respond.":kind==="test"?"Background alerts are connected.":security?"A recording or upload needs review. Open TrustCloud.":"A camera signal or motion suggestion needs review."
+ event.waitUntil(self.registration.showNotification(securityTest?"TrustCloud · SECURITY TEST":delivery?"Kinseso Logistics":call?"Kinseso Social Hub":"TrustCloud",{
+  body,tag:securityTest?"kinseso-security-test":delivery?"kinseso-delivery":call?"kinseso-call":kind==="test"?"kinseso-test":security?"kinseso-security":"kinseso-camera",data:{call,delivery}
  }))
 })
 self.addEventListener("notificationclick",event=>{

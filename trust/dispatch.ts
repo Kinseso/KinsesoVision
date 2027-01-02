@@ -17,7 +17,7 @@ export async function notify(secret:string,d:Delivery){
  if(!await activeMember(d.owner))return
  try{
   await sendNotification(d.subscription,JSON.stringify({type:d.type}),{
-   TTL:d.type==="call"?45:300,timeout:5000,urgency:"high",
+   TTL:d.type==="call"?45:d.type==="security-test"?60:300,timeout:5000,urgency:"high",
    vapidDetails:{subject:"https://www.kinsesogroups.co.uk/support",...pair(secret,"browser-alerts")}
   })
  }catch(err:any){
