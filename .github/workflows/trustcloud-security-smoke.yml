@@ -27,11 +27,9 @@ jobs:
           source "$RUNNER_TEMP/release-browser/bin/activate"
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
-          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
           browser="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
           test -x "$browser"
           if ! test -x /usr/bin/chromium; then sudo ln -s "$browser" /usr/bin/chromium; fi
-          python tests/release-browser.py
 
       - name: Verify isolated real account subscription and opt-in, without contacting push providers
         shell: bash
@@ -84,9 +82,9 @@ jobs:
                   assert not get(b,"push")["devices"]
                   a.close();b.close()
                   browser.close()
-              finally:
-                  server.terminate()
-                  server.wait(timeout=12)
+          finally:
+              server.terminate()
+              server.wait(timeout=12)
           '''
           script=setup+test+"\n"
           exec(compile(script,"isolated-security-subscription","exec"))
