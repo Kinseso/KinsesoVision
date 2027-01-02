@@ -1,7 +1,20 @@
 {
   "functions": {
     "app/api/v1/camera-check/route.ts": {
-      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "camera-check" }]
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "camera-check"
+        }
+      ]
+    },
+    "app/api/v1/ksee-reminder/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "ksee-reminder"
+        }
+      ]
     }
   }
 }
