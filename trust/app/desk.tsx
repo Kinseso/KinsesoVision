@@ -11,6 +11,7 @@ import CloseAccount from "./CloseAccount"
 import {useSession} from "next-auth/react"
 import PlanPanel from "./PlanPanel"
 import {organisations} from "../lib/arrival-options"
+import GatewayChecklist from "./GatewayChecklist"
 import SocialLink from "./social-link";
 import { useState, useEffect, useRef } from "react";
 import {useEffectEvent} from "./event";
@@ -59,7 +60,7 @@ const purpose:Record<string,string>={
   evidence:"Back up videos from a memory card, phone or USB drive and check saved clips.",
   incidents:"Review flagged moments against the original footage and add notes to a case.",
   "arrival-id":"Practise a travel checklist with fictional details and control consent for each preview.",
-  gateway:"Check sample partner availability. This preview sends no financial applications.",
+  gateway:"Review moving and settled-resident tasks, and separately explore sample partner availability. No personal details are sent to partners.",
   settings:"Manage sharing, privacy and alert preferences for your account."
 }
 const icons = [
@@ -132,7 +133,7 @@ function MemberView({ page: p }: { page: string }) {
           dashboard: ["notifications"],
           billing: ["billing/plans"],
           "arrival-id": ["arrival-id/profile"],
-          gateway: ["gateway/tasks", "gateway/referrals", "arrival-id/profile"],
+          gateway: ["gateway/checklist", "gateway/tasks", "gateway/referrals", "arrival-id/profile"],
         } as any
       )[p] || []),
     ];
@@ -332,9 +333,9 @@ function MemberView({ page: p }: { page: string }) {
                         <a
                           className="notice row"
                           key={x.id}
-                          href={"/trust/app/incidents#case-"+x.id}
+                          href={x.security?"/trust/app/evidence":"/trust/app/incidents#case-"+x.id}
                         >
-                          {x.title} · {time(x.created)}
+                          {x.title} · {time(x.created)}{x.detail&&<small>{x.source} · {x.confidence}. {x.detail}</small>}
                         </a>
                       ))}
                 </>
@@ -799,11 +800,13 @@ function MemberView({ page: p }: { page: string }) {
                 </section>
               )}
               {p === "gateway" && (
+                <>
+                <GatewayChecklist items={d.checklist} busy={msg==="Working…"} onToggle={(task,done)=>act("gateway/checklist",{task,done},"PATCH")}/>
                 <section className="panel">
-                  <h3>Pre-Arrival Gateway</h3>
+                  <h3>Travel and partner sandbox</h3>
                   <a className="link" href="/arrival-partners">View partner availability and simulated fields</a>
                   <p>
-                    Plan your UK arrival. These steps are a rehearsal. There is
+                    Practise planning a move. These steps are a rehearsal. There is
                     no booking, bank connection or wallet.
                   </p>
                   <ol>
@@ -830,7 +833,7 @@ function MemberView({ page: p }: { page: string }) {
                       when ready.
                     </li>
                   </ol>
-                  <h3>Arrival checklist</h3>
+                  <h3>Legacy arrival checklist (rehearsal)</h3>
                   {[
                     "Check travel documents",
                     "Arrange accommodation",
@@ -879,6 +882,7 @@ function MemberView({ page: p }: { page: string }) {
                     </p>
                   ))}
                 </section>
+                </>
               )}
               {p === "billing" && (
                 <>

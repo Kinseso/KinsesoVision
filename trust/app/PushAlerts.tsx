@@ -5,7 +5,7 @@ import {BellRing} from "lucide-react"
 import {api} from "./site"
 import styles from "./PushAlerts.module.css"
 
-type Config={publicKey:string;enabled:boolean;watchdog:boolean;devices:{id:string;until:number;calls:boolean;delivery:boolean}[]}
+type Config={publicKey:string;enabled:boolean;watchdog:boolean;devices:{id:string;until:number;calls:boolean;delivery:boolean;security:boolean}[]}
 const scope="/trust/alerts/"
 async function device(sub?:PushSubscription|null){
  if(!sub)return ""
@@ -32,7 +32,7 @@ async function existing(){
 
 export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:boolean}){
  const [config,set]=useState<Config>(),[id,identify]=useState(""),[calls,include]=useState(false)
- const [delivery,track]=useState(false)
+ const [delivery,track]=useState(false),[security,protect]=useState(false)
  const [message,show]=useState(""),[busy,wait]=useState(false),[supported,support]=useState(false)
  const current=config?.devices.find(x=>x.id===id)
  useEffect(()=>{
@@ -42,7 +42,7 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
   Promise.all([api("push"),ok?existing().then(device).catch(()=>""):Promise.resolve("")])
     .then(([state,key]:[Config,string])=>{
      if(gone)return
-     set(state);identify(key);include(state.devices.find(x=>x.id===key)?.calls??false);track(state.devices.find(x=>x.id===key)?.delivery??false)
+     set(state);identify(key);include(state.devices.find(x=>x.id===key)?.calls??false);track(state.devices.find(x=>x.id===key)?.delivery??false);protect(state.devices.find(x=>x.id===key)?.security??false)
     }).catch(()=>{if(!gone)show("Unable to load alert devices. Reload to retry.")})
   return ()=>{gone=true}
  },[])
@@ -53,7 +53,7 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
    if(action==="remove"||action==="all"){
     set(await api("push/"+(action==="all"?"all":id),undefined,"DELETE"))
     if(supported&&current)await existing().then(s=>s?.unsubscribe()).catch(()=>{})
-    identify("");include(false);track(false);show(action==="all"?"All devices disconnected.":"This browser is disconnected.")
+    identify("");include(false);track(false);protect(false);show(action==="all"?"All devices disconnected.":"This browser is disconnected.")
    }else if(action==="enable"){
     if(await Notification.requestPermission()!=="granted"){show("Notifications are off. Allow them in your site settings and try again.");return}
     const reg=await registration()
@@ -62,7 +62,7 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
     const previous=sub?.options?.applicationServerKey
     if(sub&&previous&&new Uint8Array(previous).toString()!==key.toString()){await sub.unsubscribe();sub=null}
     sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
-    const state:Config=await api("push",{action,subscription:sub.toJSON(),calls,delivery})
+    const state:Config=await api("push",{action,subscription:sub.toJSON(),calls,delivery,security})
     identify(await device(sub));set(state);show("Device connected. Send a test and check for a notification.")
    }else{
     set(await api("push",{action,id}));show("Test requested. Look for a TrustCloud notification. You can retry in one minute.")
@@ -72,11 +72,12 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
  }
  return <details className={styles.panel}>
   <summary><BellRing size={17} aria-hidden/> Background alerts {current?"· Connected":""}</summary>
-  <p>Get a generic notification when a new camera incident is detected, even after closing this tab. Use a private device. Alerts can appear on the lock screen after sign-out.</p>
+  <p>Get generic notices about a missing camera signal or possible motion. These do not establish a security incident or emergency. Use a private device. Alerts can appear on the lock screen after sign-out.</p>
   {config&&!config.watchdog&&<p>Automatic missing-signal checks are unavailable here. Keep a dashboard open for detection.</p>}
   {!supported?<p>Browser push is unavailable. On iPhone, add this site to your Home Screen and open it there.</p>:
     enabled&&config?.enabled&&<>
      <label><input type="checkbox" checked={calls} disabled={busy} onChange={e=>include(e.target.checked)}/> Include incoming calls from friends</label>
+     <label><input type="checkbox" checked={security} disabled={busy} onChange={e=>protect(e.target.checked)}/> Include upload expiry and recording verification warnings</label>
      <label><input type="checkbox" checked={delivery} disabled={busy} onChange={e=>track(e.target.checked)}/> Include test delivery updates</label>
      <button type="button" disabled={busy||offline} onClick={()=>void run("enable")}>{current?"Save and renew":"Enable background alerts"}</button>
      {current&&<button type="button" disabled={busy||offline} onClick={()=>void run("test")}>Test background alert</button>}

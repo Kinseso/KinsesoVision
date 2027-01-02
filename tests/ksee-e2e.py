@@ -3,7 +3,7 @@ No hosted credentials, live customer data, provider calls or external connection
 Run after npm run build, with a loopback-only qa PostgreSQL cluster on port 55437.
 """
 import os, secrets, shutil, subprocess, time
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 if os.getenv("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
     raise SystemExit("Explicitly disposable loopback PostgreSQL cluster required")
@@ -66,6 +66,7 @@ try:
         guest=make_context(320)
         assert guest.request.get(origin+"/api/v1/assistant").status==401
         assert guest.request.get(origin+"/api/v1/assistant/interpret").status==401
+        assert guest.request.get(origin+"/api/v1/gateway/checklist").status==401
         page,panel,errors=panel_for(guest)
         panel.get_by_text("signed-in personal member area",exact=False).wait_for()
         assert not panel.get_by_role("button",name="Prepare incident").count()
@@ -83,6 +84,7 @@ try:
             assert owner.request.post(route,headers={"origin":origin},data={**payload,"consent":False}).status==400
             result=owner.request.post(route,headers={"origin":origin},data=payload)
             assert result.ok and result.json()["data"]=={"source":"unavailable","command":None}
+            assert owner.request.post(route,headers={"origin":origin},data={"text":"Please create incident for Jane","consent":True}).status==400
             starting=get(owner,"assistant")
             assert starting["tasks"]==[] and starting["review"]==0 and starting["verified"]==0
             page,panel,errors=panel_for(owner,name)
@@ -172,8 +174,43 @@ try:
             next_panel.get_by_text("No saved notes or reminders.",exact=True).wait_for()
             assert get(reopened,"assistant/workspace")["items"]==[]
             assert not new_errors,new_errors
+            # Same real session and disposable DB: country-neutral life checklist.
+            gateway=reopened.new_page()
+            gateway.set_default_timeout(22000)
+            gateway_errors=[]
+            gateway.on("pageerror",lambda error:gateway_errors.append(str(error)))
+            assert gateway.goto(origin+"/trust/app/gateway",wait_until="domcontentloaded").ok
+            checklist=gateway.get_by_role("region",name="Your life checklist")
+            checklist.get_by_text("0 of 4 reviewed in this list",exact=False).wait_for()
+            moving=checklist.get_by_label("Arrange accommodation for the move",exact=True)
+            with gateway.expect_response(lambda r:r.url==origin+"/api/v1/gateway/checklist" and r.request.method=="PATCH") as save:
+                moving.click()
+            assert save.value.ok, save.value.status
+            checklist.get_by_text("1 of 4 reviewed in this list",exact=False).wait_for()
+            assert moving.is_checked()
+            checklist.get_by_role("button",name="Already settled").click()
+            resident=checklist.get_by_label("Review emergency contacts and local support options",exact=True)
+            with gateway.expect_response(lambda r:r.url==origin+"/api/v1/gateway/checklist" and r.request.method=="PATCH") as save:
+                resident.click()
+            assert save.value.ok, save.value.status
+            checklist.get_by_text("1 of 4 reviewed in this list · 2 of 8 overall",exact=True).wait_for()
+            assert resident.is_checked()
+            assert gateway.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+            assert all(not row["done"] for row in get(other,"gateway/checklist"))
+            assert get(reopened,"gateway/referrals")==[]
+            assert get(reopened,"arrival-id/profile") is None
+            gateway.reload()
+            checklist.get_by_role("button",name="Already settled").click()
+            box=checklist.get_by_label("Review emergency contacts and local support options",exact=True)
+            expect(box).to_be_checked()
+            with gateway.expect_response(lambda r:r.url==origin+"/api/v1/gateway/checklist" and r.request.method=="PATCH") as save:
+                box.click()
+            assert save.value.ok, save.value.status
+            checklist.get_by_text("0 of 4 reviewed in this list · 1 of 8 overall",exact=True).wait_for()
+            expect(box).not_to_be_checked()
+            assert not gateway_errors,gateway_errors
             reopened.close()
-            print(width,"actual login, isolated PostgreSQL, plan/confirm/replay, cancel, other-account denial, reopened session and responsive UI passed",flush=True)
+            print(width,"actual login, isolated PostgreSQL, plan/confirm/replay, cancel, other-account denial, reopened session, private workspace, Gateway checklist and responsive UI passed",flush=True)
         other.close()
         browser.close()
 finally:

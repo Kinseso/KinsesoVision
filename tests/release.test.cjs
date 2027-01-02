@@ -111,7 +111,10 @@ test("release audit includes exactly the public menu",()=>{
  const directory={}
  const source=fs.readFileSync("app/Directory.tsx","utf8")
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}})
- new Function("exports","require",compiled.outputText)(directory,require)
+ const display=require("../app/lib/display-preferences.ts"),globalDisplay={}
+ const component=ts.transpileModule(fs.readFileSync("app/GlobalDisplay.tsx","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}})
+ new Function("exports","require",component.outputText)(globalDisplay,key=>key==="./lib/display-preferences"?display:require(key))
+ new Function("exports","require",compiled.outputText)(directory,key=>key==="./GlobalDisplay"?globalDisplay:key==="./lib/display-preferences"?display:require(key))
  const expected=directory.groups.flatMap(([, ,items])=>items.map(([,path])=>path))
  assert.deepEqual(require("../scripts/public-menu.json"),expected)
 })

@@ -261,7 +261,7 @@ test("API journey with real WebM bytes", async (t) => {
         ).status,
         "Confirmed",
       );
-      assert.equal((await call("notifications")).length, 1);
+      assert.equal((await call("notifications")).filter(x=>!x.security).length, 1);
       const j = await call("incidents", { title: "Review" });
       const ref = "incidents/"+j.id;
       await call(ref+"/evidence",{clip:x.id,rev:0,notes:"change"},"a",400);
@@ -2227,4 +2227,68 @@ test("KSEE workspace saves explicit notes and reminders privately; invalid and f
  assert.equal((await call(path,undefined,actor)).items[0].id,scheduled.id)
  assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='assistant_workspace' AND id=?").get(actor,created.id).n,0)
  assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='audit' AND body LIKE ?").get(actor,"%Prefer brief summaries%").n,0)
+})
+
+test("Security warnings are observed, owner-scoped and idempotent",async()=>{
+ const owner="security-alert-owner", stranger="security-alert-stranger"
+ const device=(await call("devices",{label:"synthetic"},owner)).id
+ const {key}=await call("devices/"+device+"/pair",{},owner)
+ const bytes=readFileSync("tests/test.webm"), base={device,key,bytes:bytes.length,capture:Date.now(),motion:0}
+ const start=async(sequence,sha256)=>call("uploads/init",{...base,sequence,sha256},owner)
+ const upload=async(x)=>call("uploads/"+x.id+"/bytes",bytes,owner,200,"PUT",{"x-ticket":x.ticket,"x-device":key,"content-length":String(bytes.length),"content-type":"video/webm"})
+ const events=[]
+ env.push={event:(tenant,type)=>events.push({tenant,type}),watch:()=>{},action:()=>{}}
+ try{
+   const pending=await start(1,await hash(bytes))
+   // Waiting for a file or explicit simulation is not evidence of an emergency.
+   await call("uploads/"+pending.id+"/complete",{key},owner,409)
+   await call("devices/"+device+"/simulate",{event:"Removal"},owner)
+   assert.equal(events.length,0)
+   const expired=JSON.stringify({...pending,expires:Date.now()-1})
+   db.prepare("UPDATE records SET body=? WHERE tenant=? AND kind='uploads' AND id=?").run(expired,owner,pending.id)
+   await call("maintenance",{},owner);await call("maintenance",{},owner)
+   const bad=await start(2,"0".repeat(64));await upload(bad)
+   assert.equal((await call("uploads/"+bad.id+"/complete",{key},owner)).status,"Quarantined")
+   await call("uploads/"+bad.id+"/complete",{key},owner,409)
+   const good=await start(3,await hash(bytes));await upload(good)
+   assert.equal((await call("uploads/"+good.id+"/complete",{key},owner)).status,"Verified")
+   const playback=(await call("evidence/"+good.id+"/playback",{},owner)).url.split("/api/v1/")[1]
+   objects.set("clips/"+good.id,{size:3,arrayBuffer:()=>new Uint8Array([1,2,3]).buffer})
+   await call(playback,undefined,owner,409)
+   await call(playback,undefined,owner,409)
+   await call(playback,undefined,stranger,404)
+   const notices=(await call("notifications",undefined,owner)).filter(n=>n.security)
+   assert.equal(notices.length,3)
+   assert.deepEqual(new Set(notices.map(n=>n.signal)),new Set(["upload-expired","upload-mismatch","stored-mismatch"]))
+   assert.ok(notices.every(n=>n.observed&&n.source&&n.confidence&&n.detail))
+   assert.equal((await call("notifications",undefined,stranger)).length,0)
+   assert.deepEqual(events,Array.from({length:3},()=>({tenant:owner,type:"security"})))
+ }finally{delete env.push}
+})
+
+test("private life checklist has fixed optional tasks, no identity fields or referrals and independent account progress",async()=>{
+ const owner="gateway-life-owner",other="gateway-life-other"
+ await call("gateway/checklist",undefined,"",401)
+ const empty=await call("gateway/checklist",undefined,owner)
+ assert.equal(empty.length,8)
+ assert.equal(empty.every(item=>item.done===false),true)
+ await call("gateway/checklist",{task:"move-housing",done:true},owner,200,"PATCH")
+ await call("gateway/checklist",{task:"resident-contacts",done:true},owner,200,"PATCH")
+ await call("gateway/checklist",{task:"resident-contacts",done:true},owner,200,"PATCH")
+ const saved=await call("gateway/checklist",undefined,owner)
+ assert.deepEqual(saved.filter(item=>item.done).map(item=>item.task),["move-housing","resident-contacts"])
+ assert.deepEqual(await call("gateway/checklist",undefined,other),empty)
+ assert.deepEqual(await call("gateway/referrals",undefined,owner),[])
+ assert.equal(await call("arrival-id/profile",undefined,owner),null)
+ for(const body of [{task:"unknown",done:true},{task:"move-housing",done:"true"},
+    {task:"move-housing",done:true,passport:"synthetic"}, {task:"move-housing",done:true,tenant:other}]){
+   await call("gateway/checklist",body,owner,400,"PATCH")
+ }
+ await call("gateway/checklist",{task:"move-housing",done:false},owner,403,"PATCH",{origin:"https://elsewhere.invalid"})
+ await call("gateway/checklist",{task:"move-housing",done:false},owner,200,"PATCH")
+ assert.deepEqual((await call("gateway/checklist",undefined,owner)).filter(item=>item.done).map(item=>item.task),["resident-contacts"])
+ await call("gateway/checklist",{},owner,405)
+ await call("gateway/checklist/extra",undefined,owner,404)
+ await call("gateway/checklist///extra",undefined,owner,404)
+ assert.deepEqual(await call("gateway/tasks",undefined,owner),[])
 })

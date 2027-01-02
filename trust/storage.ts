@@ -22,6 +22,7 @@ export function prune(d:Delivery){
 }
 export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expired?:Delivery;desktop?:Desktop}){
  const tasks:Array<()=>Promise<void>>=[]
+ const securityTasks:Array<()=>Promise<void>>=[]
  const secret=siteSecret()
  const {settings}=await current()
  const response=await prisma.$transaction(async tx=>{
@@ -81,7 +82,7 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
    const publicPilot=process.env.VERCEL_GIT_COMMIT_REF==="main"&&!resourcesEnabled()
    const plan=publicPilot?pilotAllowance(settings):allowance(settings,tier)
    const push=secret?background(conn,secret,settings.alerts&&!settings.maintenance,
-    d=>tasks.push(()=>notify(secret,d)),
+    d=>(d.type==="security"?securityTasks:tasks).push(()=>notify(secret,d)),
     process.env.VERCEL==="1"?(message,key)=>tasks.push(()=>enqueue(message,key)):undefined):undefined
    const expired=internal?.expired
    if(expired)conn.prepare("DELETE FROM records WHERE tenant=? AND kind='browser' AND id=? AND created=?").run(expired.owner,expired.id,expired.created)
@@ -112,9 +113,11 @@ export async function preview(r:Request,admin?:string,internal?:{tick?:Tick;expi
   }finally{db?.close();rmSync(dir,{recursive:true,force:true})}
  },{timeout:15000})
  // Never contact providers before a successful commit or hold the metadata lock across the network.
- if(response.ok&&tasks.length){
+ // Only security notices based on persisted, server-observed events may dispatch after a 409 verification failure.
+ const committedTasks=response.ok?[...tasks,...securityTasks]:response.status===409?securityTasks:[]
+ if(committedTasks.length){
   const deliver=async()=>{
-   const results=await Promise.allSettled(tasks.map(task=>task()))
+   const results=await Promise.allSettled(committedTasks.map(task=>task()))
    if(results.some(x=>x.status==="rejected"))console.warn("Background dispatch incomplete")
   }
   if(internal)await deliver()

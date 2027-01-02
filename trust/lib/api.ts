@@ -1,5 +1,6 @@
 import {views,importBytes,isFormat,matchesFormat,partBytes,partCount,partKey,readOriginal,removeParts,type Format} from "./video-files.ts"
 import {warningPeriod} from "./evidence-alerts.ts"
+import {securityNotice,type SecuritySignal} from "./security-alerts.ts"
 import {searchWindow,type Candidate} from "./interruption-clips.ts"
 import {maxBundleBytes} from "./recovery.ts"
 import {byCapture,caseClipLimit,caseMomentLimit,validMarkers,validSources,type Source} from "./case-timeline.ts"
@@ -14,6 +15,7 @@ import { z } from "zod";
 import {validTitle,taskView} from "./assistant.ts"
 import {dueIsValid,validWorkspaceTitle,workspaceView,type WorkspaceItem} from "./assistant-workspace.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
+import {gatewayChecklist,gatewayTaskId} from "./gateway-checklist.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=partBytes
@@ -112,6 +114,15 @@ export async function handle(r: Request, e: Env) {
     );
   const audit = (action: string, i: string) =>
     insert("audit", uid(), { action, resource: i, requestId });
+  const securityAlert=async(signal:SecuritySignal,clipId:string)=>{
+    const notice=securityNotice(signal,clipId,now)
+    // One inbox/audit record per clip and signal, with additional push rate cap.
+    const added=await insert("notifications",notice.id,notice.body).run()
+    if(added.meta.changes){
+      await audit("security."+signal,clipId).run()
+      e.push?.event(t,"security")
+    }
+  }
   const add = async (kind: string, b: Row, i: string = uid()) => {
     const [x] = await e.DB.batch([
       insert(kind, i, b),
@@ -1174,6 +1185,8 @@ export async function handle(r: Request, e: Env) {
         clip: latest || undefined,
         lastSeen: d.lastSeen,
         interruption: true,
+        source:"Camera heartbeat/connection", confidence:"Observed missing signal only",
+        limitation:"Connection loss does not establish theft, impact or an emergency.",
       };
       const result = await e.DB.batch([
         insert("incidents", d.episode, alert),
@@ -1269,7 +1282,9 @@ export async function handle(r: Request, e: Env) {
         now,
       ).all<Row>();
       for (const { id: i } of expired.results) {
-        await removeParts(e.BUCKET,stored(await need("uploads",i)));
+        const record=await need("uploads",i)
+        if(record.status==="Pending"&&record.expires<=now)await securityAlert("upload-expired",i)
+        await removeParts(e.BUCKET,stored(record));
         await e.DB.batch([
           q(
             "DELETE FROM records WHERE tenant=? AND kind IN ('uploads','jobs') AND id=?",
@@ -1607,6 +1622,7 @@ export async function handle(r: Request, e: Env) {
         if(!bytes||await hash(bytes)!==x.sha256||!matchesFormat(bytes,x.ext)){
           await removeParts(e.BUCKET,stored(x))
           await edit("uploads",x,{status:"Deleted"})
+          if(bytes&&(bytes.byteLength!==x.bytes||await hash(bytes)!==x.sha256))await securityAlert("upload-mismatch",id)
           fail(409,"File verification failed. Keep your original and retry.")
         }
         return json(await edit("uploads",x,{status:"Verified",received:now,verified:Date.now(),
@@ -1690,6 +1706,7 @@ export async function handle(r: Request, e: Env) {
           until: now + (ok ? (e.pilot?7:quota?.days??7) : 1) * 86400000,
           status: ok ? "Verified" : "Quarantined",
         });
+        if (!ok) await securityAlert("upload-mismatch",id)
         if (ok)
           await insert("jobs", id, {
             motion: x.motion,
@@ -1715,7 +1732,7 @@ export async function handle(r: Request, e: Env) {
               status: "Review",
               clip: j.id,
             }),
-            insert("notifications", j.id, { title: "Review possible motion" }),
+            insert("notifications", j.id, { title: "Review possible motion", source:"Frame delta v1", confidence:"Unconfirmed motion suggestion", detail:"Lighting or camera movement can trigger this suggestion. It is not an emergency detector." }),
           ]);
           if(added.meta.changes)e.push?.event(t,"camera")
         }
@@ -1747,6 +1764,7 @@ export async function handle(r: Request, e: Env) {
       const bytes=(await readOriginal(e.BUCKET,stored(record)))??fail(404,"Clip unavailable")
       if(bytes.byteLength!==record.bytes || await hash(bytes)!==record.sha256){
         await audit("integrity-failed",i).run()
+        if(k==="evidence"&&!sub)await securityAlert("stored-mismatch",i)
         return json("Integrity check failed. Playback blocked. Keep the original recording.",409)
       }
       await audit("playback", i).run();
@@ -2104,6 +2122,20 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "gateway") {
+      // Checklist marks are distinct from the existing synthetic identity/referral
+      // workflows. They never grant consent or verify any documents.
+      if(id==="checklist"){
+        if(url.pathname!=="/api/v1/gateway/checklist")fail(404,"Unknown checklist action")
+        if(get){
+          const rows=await Promise.all(gatewayChecklist([]).map(({task})=>read("life-checklist",task)))
+          return json(gatewayChecklist(rows.flatMap(row=>row?[{id:row.id,done:row.done}]:[])))
+        }
+        if(m!=="PATCH")fail(405,"Unknown checklist action")
+        const input=z.object({task:z.string().refine(gatewayTaskId),done:z.boolean()}).strict().parse(data)
+        const previous=await read("life-checklist",input.task)
+        if((previous?.done===true)!==input.done)await put("life-checklist",input.task,{done:input.done})
+        return json({task:input.task,done:input.done})
+      }
       if(post&&id==="partner-preview"){
         const input=previewRequest.parse(data)
         const grant=await need("consents",input.consent)
