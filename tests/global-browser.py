@@ -79,9 +79,14 @@ try:
                 for path in ["/trust/missing-page","/blog/missing-post","/missing-page"]:
                     assert page.request.get(origin+path).status==404, path
             print('Sitemap, distinct titles, canonical and social metadata passed')
-        assert page.goto(origin+"/map",wait_until="networkidle").ok
+        # The map can retain unrelated background requests. Wait for document and actual planner readiness,
+        # preserving the same bounded timeout and every functional/permission assertion below.
+        assert page.goto(origin+"/map",wait_until="domcontentloaded").ok
         main=page.locator("main").filter(has_text="Route planner").first
         start=main.get_by_label("Starting place",exact=True)
+        start.wait_for(state="visible")
+        main.get_by_label("Destination",exact=True).wait_for(state="visible")
+        main.get_by_role("button",name="Check my location",exact=True).wait_for(state="visible")
         def click(label):main.get_by_role('button',name=label,exact=True).click()
         assert page.evaluate("window.calls")==0
         start.fill("大阪駅")
