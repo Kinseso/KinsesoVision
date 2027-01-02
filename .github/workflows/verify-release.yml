@@ -35,7 +35,7 @@ jobs:
           export DATABASE_URL="postgresql://qa@127.0.0.1:55437/postgres"
           node_modules/.bin/prisma validate
           node_modules/.bin/prisma db push --skip-generate
-          for sql in scripts/{billing-migration,configuration,creative-storage,studio,ksee-planner}.sql; do
+          for sql in scripts/{billing-migration,configuration,creative-storage,studio,ksee-planner,staff-shifts}.sql; do
             if test -f "$sql"; then
               node_modules/.bin/prisma db execute --schema prisma/schema.prisma --file "$sql"
             fi
@@ -71,6 +71,8 @@ jobs:
           trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
           TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/ksee-e2e.py
           TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/care-operations-e2e.py
+          TRUSTCLOUD_SYNTHETIC_BROWSER=yes python tests/staff-shifts-browser.py
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/staff-shifts-e2e.py
   production:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

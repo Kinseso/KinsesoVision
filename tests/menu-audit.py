@@ -11,7 +11,7 @@ height=568 if compact else 850
 regional={"locale":"de-DE","timezone_id":"Asia/Kolkata"} if compact else {}
 failures=[]
 paths=json.load(open('scripts/public-menu.json'))
-extra=['/','/test-centre','/login','/register','/access','/admin','/blog/first-clip','/blog/recording-check','/blog/compare-cover','/blog/first-order','/trust/arrival-id','/trust/gateway','/trust/app/billing','/trust/app','/trust','/health/care-operations']
+extra=['/','/test-centre','/login','/register','/access','/admin','/blog/first-clip','/blog/recording-check','/blog/compare-cover','/blog/first-order','/trust/arrival-id','/trust/gateway','/trust/app/billing','/trust/app','/trust','/health/care-operations','/health/staff-shifts']
 async def run():
  async with async_playwright() as pw:
   proxy=os.getenv('HTTPS_PROXY') if live else None
@@ -29,7 +29,7 @@ async def run():
    errors=set()
    out={'path':path}
    def private_request(req):
-    if req.url.startswith(host+'/api/v1/') and urlsplit(req.url).path.split('/')[3] in {'account','maintenance','jobs','incidents','local','creators','devices','notifications','shop','care-operations','care-staffing'}:
+    if req.url.startswith(host+'/api/v1/') and urlsplit(req.url).path.split('/')[3] in {'account','maintenance','jobs','incidents','local','creators','devices','notifications','shop','care-operations','care-staffing','staff-shifts'}:
      errors.add("private request "+urlsplit(req.url).path)
    page.on("request",private_request)
    page.on("pageerror",lambda e:errors.add('js:'+str(e)[:90]))

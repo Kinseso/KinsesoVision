@@ -1,0 +1,14 @@
+.ledger{display:grid;gap:16px;min-width:0}
+.ledger form,.ledger .entry,.ledger .interval{min-width:0;border:1px solid #45647d;border-radius:12px;padding:14px;display:grid;gap:12px}
+.ledger .grid,.ledger .point{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.ledger :is(input,select,label){min-width:0;width:100%}
+.ledger .toggle{display:flex;align-items:center;gap:10px;min-height:44px}
+.ledger .toggle input{width:24px;min-height:24px;flex:none}
+.ledger .buttons{display:flex;flex-wrap:wrap;gap:10px}
+.ledger :is(button,summary,.export){min-height:44px;white-space:normal}
+.ledger .export{display:inline-flex;align-items:center;text-decoration:underline;overflow-wrap:anywhere}
+.ledger [role=alert]{color:#ffcf9d}
+.ledger .entry{overflow-wrap:anywhere}
+.ledger dt{font-weight:600}
+.ledger dd{margin:0}
+.ledger summary{cursor:pointer}

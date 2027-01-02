@@ -11,6 +11,7 @@ async function route(req:Request){
  }
  // The specific care route performs its own stricter personal-member gate.
  if(/^\/api\/v1\/care-operations(?:\/|$)/.test(new URL(req.url).pathname))return fail("Care rehearsal endpoint unavailable",404)
+ if(/^\/api\/v1\/staff-shifts(?:\/|$)/.test(new URL(req.url).pathname))return fail("Staff shift endpoint unavailable",404)
  const session=await getServerSession(authOptions)
  const id=(session?.user as {id?:string})?.id
  if(!id)return fail("Sign in required",401)
