@@ -1,0 +1,31 @@
+name: KSEE workspace canonical release verification
+on:
+  push:
+    branches: [release-tools/ksee-workspace-smoke]
+    paths: [.github/workflows/ksee-workspace-canonical-verification.yml]
+permissions:
+  contents: read
+jobs:
+  public-health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 084434d52ef659e9cb7815eccae2f41c28f42f62
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify matching live revision and health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs '084434d52ef659e9cb7815eccae2f41c28f42f62'; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Verify canonical public menu pages
+        run: node scripts/audit-menu.cjs
