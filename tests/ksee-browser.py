@@ -19,6 +19,7 @@ try:
             page.set_default_timeout(18000)
             tasks=[]
             writes=[]
+            interpretations=[]
             def gate(route):
                 req=route.request
                 if not req.url.startswith(origin+"/"):return route.abort()
@@ -28,6 +29,11 @@ try:
                     return route.fulfill(json={"tickets":[],"count":0,"staff":False,"ready":True,"ref":"","signedIn":True})
                 if req.url==origin+"/api/v1/assistant":
                     return route.fulfill(json={"data":{"checked":1770000000000,"usage":1000000,"workspaceBytes":96000000,"cameras":2,"review":sum(t["status"]=="completed" for t in tasks),"verified":3,"tasks":tasks}})
+                if req.url==origin+"/api/v1/assistant/interpret":
+                    if req.method=="GET":return route.fulfill(json={"data":{"enabled":True}})
+                    assert req.method=="POST" and req.post_data_json=={"text":"Can you prepare a sample review?","consent":True}
+                    interpretations.append("interpret")
+                    return route.fulfill(json={"data":{"source":"model","command":"Create incident: sample review"}})
                 if req.url==origin+"/api/v1/assistant/plan" and req.method=="POST":
                     data=req.post_data_json
                     assert set(data)=={"tool","title","token"} and data["tool"]=="incident-create"
@@ -58,7 +64,15 @@ try:
             panel.get_by_text("2 registered cameras",exact=False).wait_for()
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             field=panel.get_by_label("KSEE task request")
-            field.fill("Create incident: Sample test")
+            field.fill("Can you prepare a sample review?")
+            page.once("dialog",lambda dialog:dialog.dismiss())
+            panel.get_by_role("button",name="Interpret with AI").click()
+            assert interpretations==[] and writes==[]
+            page.once("dialog",lambda dialog:dialog.accept())
+            panel.get_by_role("button",name="Interpret with AI").click()
+            panel.get_by_text("Suggested command.",exact=False).wait_for()
+            assert field.input_value()=="Create incident: sample review"
+            assert writes==[] and interpretations==["interpret"]
             panel.get_by_role("button",name="Ask KSEE").click()
             panel.get_by_text("Awaiting your approval",exact=False).wait_for()
             assert writes==["plan"]

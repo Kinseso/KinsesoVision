@@ -153,3 +153,11 @@ model BillingWebhookEvent {
   id String @id
   receivedAt DateTime @default(now())
 }
+
+// Bounded KSEE planner usage only; no prompts, outputs, credentials or account contents.
+model KseePlannerQuota {
+  day     String
+  subject String
+  count   Int @default(0)
+  @@id([day, subject])
+}

@@ -65,6 +65,7 @@ try:
             return page,panel,errors
         guest=make_context(320)
         assert guest.request.get(origin+"/api/v1/assistant").status==401
+        assert guest.request.get(origin+"/api/v1/assistant/interpret").status==401
         assert guest.request.get(origin+"/api/v1/gateway/checklist").status==401
         page,panel,errors=panel_for(guest)
         panel.get_by_text("signed-in personal member area",exact=False).wait_for()
@@ -75,6 +76,15 @@ try:
         for width in (320,390,1366):
             name="Member"+str(width)
             owner=make_context(width,name)
+            assert get(owner,"assistant/interpret")["enabled"] is False
+            route=origin+"/api/v1/assistant/interpret"
+            payload={"text":"Please interpret the cloud status","consent":True}
+            assert owner.request.post(route,data=payload).status==403
+            assert owner.request.post(route,headers={"origin":origin},data={**payload,"owner":"other"}).status==400
+            assert owner.request.post(route,headers={"origin":origin},data={**payload,"consent":False}).status==400
+            result=owner.request.post(route,headers={"origin":origin},data=payload)
+            assert result.ok and result.json()["data"]=={"source":"unavailable","command":None}
+            assert owner.request.post(route,headers={"origin":origin},data={"text":"Please create incident for Jane","consent":True}).status==400
             starting=get(owner,"assistant")
             assert starting["tasks"]==[] and starting["review"]==0 and starting["verified"]==0
             page,panel,errors=panel_for(owner,name)
