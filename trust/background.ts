@@ -3,7 +3,7 @@ import type {DatabaseSync} from "node:sqlite"
 import {decrypt,encrypt,pair} from "./signing.ts"
 
 export type Subscription={endpoint:string;keys:{auth:string;p256dh:string}}
-export type Signal="test"|"call"|"camera"|"delivery"|"security"
+export type Signal="security-test"|"test"|"call"|"camera"|"delivery"|"security"
 export type Tick={owner:string;device:string;episode:string;issued:number}
 export type Delivery={owner:string;subscription:Subscription;type:Signal;id:string;created:number}
 const digest=(s:string)=>createHash("sha256").update(s).digest("hex")
@@ -41,19 +41,20 @@ export function background(db:DatabaseSync,secret:string,enabled:boolean,deliver
  const read=(owner:string,kind:string,id:string)=>db.prepare("SELECT body,created FROM records WHERE tenant=? AND kind=? AND id=?").get(owner,kind,id) as Row|undefined
  function send(owner:string,type:Signal,id?:string){
   if(!allowed(owner))return 0
-  const last=read(owner,"push-rate",type)
+  const rate=type==="security-test"?"test":type
+  const last=read(owner,"push-rate",rate)
   if(last&&now-last.created<(type==="camera"?15000:60000))return 0
   let sent=0
   for(const row of rows(owner)){
    if(id&&row.id!==id)continue
    try{
     const data=decrypt(secret,"browser/"+owner,JSON.parse(row.body).box)
-    if((type==="call"&&!data.calls)||(type==="delivery"&&!data.delivery)||(type==="security"&&data.security!==true))continue
+    if((type==="call"&&!data.calls)||(type==="delivery"&&!data.delivery)||((type==="security"||type==="security-test")&&data.security!==true))continue
     deliver({owner,type,id:row.id,created:row.created,subscription:subscription(data.sub)})
     sent++
    }catch{/* Unreadable registrations expire or can be removed and replaced. */}
   }
-  if(sent)save(owner,"push-rate",type,{})
+  if(sent)save(owner,"push-rate",rate,{})
   return sent
  }
  return {
@@ -65,6 +66,15 @@ export function background(db:DatabaseSync,secret:string,enabled:boolean,deliver
     if(id==="all")db.prepare("DELETE FROM records WHERE tenant=? AND kind='browser'").run(owner)
     else db.prepare("DELETE FROM records WHERE tenant=? AND kind='browser' AND id=?").run(owner,id)
     return state()
+   }
+   if(method==="POST"&&id==="security-test"){
+    if(!allowed(owner))return fail(403,"Enable alerts in settings first.")
+    if(!data||Object.keys(data).length!==2||data.consent!==true||
+       typeof data.id!=="string"||!(/^[a-f0-9]{64}$/).test(data.id))
+      return fail(400,"Confirm the test for your current connected device.")
+    if(!send(owner,"security-test",data.id))
+      return fail(429,"Check your saved security alert preference and device, or retry in a minute.")
+    return {requested:true}
    }
    if(method!=="POST"||id)return fail(405,"Invalid action.")
    if(!allowed(owner))return fail(403,"Enable alerts in settings first.")

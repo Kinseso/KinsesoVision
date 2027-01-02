@@ -46,8 +46,13 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
     }).catch(()=>{if(!gone)show("Unable to load alert devices. Reload to retry.")})
   return ()=>{gone=true}
  },[])
- async function run(action:"enable"|"test"|"remove"|"all"){
+ async function run(action:"enable"|"test"|"security-test"|"remove"|"all"){
   if(!config||busy)return
+  if(action==="security-test"){
+   if(!supported||offline||!current?.security)return
+   if(Notification.permission!=="granted"){show("Allow notifications on this device first.");return}
+   if(!window.confirm("Send one clearly labeled TEST security notification to this device? It may appear on your lock screen. No incident or emergency will be created."))return
+  }
   wait(true);show("")
   try{
    if(action==="remove"||action==="all"){
@@ -64,6 +69,11 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
     sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
     const state:Config=await api("push",{action,subscription:sub.toJSON(),calls,delivery,security})
     identify(await device(sub));set(state);show("Device connected. Send a test and check for a notification.")
+   }else if(action==="security-test"){
+    // Re-check the actual current browser before sending; do not choose another device.
+    if(await existing().then(device)!==id)throw Error("Reconnect this browser before sending a test.")
+    await api("push/security-test",{id,consent:true})
+    show("Security TEST requested. Check this device for TrustCloud · SECURITY TEST. Delivery is not confirmed. You can retry in one minute.")
    }else{
     set(await api("push",{action,id}));show("Test requested. Look for a TrustCloud notification. You can retry in one minute.")
    }
@@ -81,6 +91,10 @@ export default function PushAlerts({enabled,offline}:{enabled:boolean;offline:bo
      <label><input type="checkbox" checked={delivery} disabled={busy} onChange={e=>track(e.target.checked)}/> Include test delivery updates</label>
      <button type="button" disabled={busy||offline} onClick={()=>void run("enable")}>{current?"Save and renew":"Enable background alerts"}</button>
      {current&&<button type="button" disabled={busy||offline} onClick={()=>void run("test")}>Test background alert</button>}
+     {current?.security&&<>
+      <p>This test uses the saved security-alert preference for this browser only. It checks notification transport, not detection of a security incident.</p>
+      <button type="button" disabled={busy||offline||!security} onClick={()=>void run("security-test")}>Send test security notification</button>
+     </>}
     </>}
   {current&&<><p>Connected until {new Date(current.until).toLocaleDateString("en-GB")}</p>
    <button type="button" disabled={busy||offline} onClick={()=>void run("remove")}>Disconnect this device</button></>}

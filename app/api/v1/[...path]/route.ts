@@ -14,6 +14,10 @@ async function route(req:Request){
  if(!id)return fail("Sign in required",401)
  if(/^\/api\/v1\/assistant(?:\/|$)/.test(new URL(req.url).pathname)&&(session?.user as {staffVerified?:boolean})?.staffVerified===true)return fail("Switch to your personal member session to use KSEE tasks.",403)
  if(/^\/api\/v1\/gateway\/checklist(?:\/|$)/.test(new URL(req.url).pathname)&&(session?.user as {staffVerified?:boolean})?.staffVerified===true)return fail("Switch to your personal member session to use the life checklist.",403)
+ if(/^\/api\/v1\/push\/security-test(?:\/|$)/.test(new URL(req.url).pathname)&&
+    ((session?.user as {staffVerified?:boolean})?.staffVerified===true||
+     (session?.user as {adminVerified?:boolean})?.adminVerified===true||
+     (session?.user as {chiefVerified?:boolean})?.chiefVerified===true))return fail("Switch to your personal member session to test security alerts.",403)
  if(req.method!=="GET" && req.headers.get("origin")!==new URL(req.url).origin)return fail("Invalid origin",403)
  const headers=new Headers(req.headers)
  headers.set("oai-authenticated-user-id",id)
