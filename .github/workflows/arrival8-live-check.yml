@@ -1,0 +1,118 @@
+name: "TrustArrival #8 canonical live acceptance"
+on:
+  push:
+    branches: [release-tools/ksee-rollback-tag]
+    paths: [.github/workflows/arrival8-live-check.yml]
+permissions:
+  contents: read
+jobs:
+  canonical:
+    if: github.repository == 'Kinseso/KinsesoVision' && github.ref == 'refs/heads/release-tools/ksee-rollback-tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2374313e135fbf517499a1960d4ea118b648a290
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Exact live release, security and both domain aliases
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs '2374313e135fbf517499a1960d4ea118b648a290'; then break; fi
+            if [ "$attempt" = 18 ]; then exit 1; fi
+            sleep 20
+          done
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          for(const host of ["www.kinsesogroups.co.uk","kinsesogroups.co.uk"]){
+            let url=new URL("https://"+host+"/api/v1/release"),r;
+            for(let i=0;i<4;i++){
+              assert.ok(["www.kinsesogroups.co.uk","kinsesogroups.co.uk"].includes(url.hostname));
+              assert.equal(url.protocol,"https:");
+              r=await fetch(url,{redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(15000)});
+              if(![301,302,303,307,308].includes(r.status))break;
+              url=new URL(r.headers.get("location"),url);
+            }
+            assert.equal(r.status,200,host);
+            assert.equal((await r.json()).revision,"2374313e135f",host);
+            console.log(host,"verified canonical release 2374313e135f");
+          }
+          JS
+      - name: Run original public menu audit using a temporary import compatibility loader
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Directory's header-only provider is imported from its own folder,
+          # while audit-menu's dynamic evaluation binds require to scripts/.
+          # Stub only the unused UI hook and resolve the real preferences module.
+          # Do not replace/alter groups, route checks or process exit statuses.
+          cat > "$RUNNER_TEMP/audit-loader.cjs" <<'JS'
+          const Module=require("node:module"),path=require("node:path");
+          const old=Module._load;
+          Module._load=function(name,parent,isMain){
+            if(parent?.filename?.endsWith("/scripts/audit-menu.cjs")){
+              if(name==="./GlobalDisplay")return {useDisplayPreferences(){throw Error("Unexpected UI hook during static menu extraction")}};
+              if(name==="./lib/display-preferences")return old.call(this,path.resolve(process.cwd(),"app/lib/display-preferences.ts"),parent,isMain);
+            }
+            return old.call(this,name,parent,isMain);
+          };
+          JS
+          node --require "$RUNNER_TEMP/audit-loader.cjs" scripts/audit-menu.cjs | tee "$RUNNER_TEMP/menu-audit.jsonl"
+          python - "$RUNNER_TEMP/menu-audit.jsonl" <<'PY'
+          import json,sys
+          rows=[json.loads(line) for line in open(sys.argv[1]) if line.startswith("{")]
+          assert len(rows)==56 and all(x["ok"] for x in rows),rows
+          print("56/56 original public menu audit routes passed")
+          PY
+      - name: Live signed-out guest and display preferences at mobile and desktop widths
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/arrival-live"
+          source "$RUNNER_TEMP/arrival-live/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright,expect
+          base="https://www.kinsesogroups.co.uk"
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              for width in (320,390,1366):
+                  ctx=b.new_context(viewport={"width":width,"height":844},service_workers="block",reduced_motion="reduce")
+                  ctx.route("**/*",lambda route:route.continue_() if route.request.method in ("GET","HEAD") and route.request.url.startswith((base+"/","data:","blob:")) else route.abort())
+                  page=ctx.new_page()
+                  page.set_default_timeout(25000)
+                  assert page.goto(base+"/",wait_until="domcontentloaded").ok
+                  page.locator('header a[href="/login"]').first.wait_for()
+                  session=ctx.request.get(base+"/api/auth/session")
+                  assert session.ok and not session.json().get("user")
+                  display=page.locator("details.kv-display")
+                  display.locator("summary").click()
+                  display.get_by_label("Language / Taal",exact=False).select_option("es")
+                  display.get_by_label("Display country or region").select_option("NG")
+                  display.get_by_label("Display currency").select_option("NGN")
+                  display.get_by_role("button",name="Close",exact=True).click()
+                  expect(display.locator("summary")).to_have_text("ES · NGN")
+                  page.reload()
+                  expect(display.locator("summary")).to_have_text("ES · NGN")
+                  page.locator('header a[href="/login"]').first.wait_for()
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  page.get_by_role("button",name="Chat with customer support").click()
+                  panel=page.get_by_role("dialog",name="Kinseso support")
+                  panel.get_by_role("button",name="KSEE tasks",exact=True).click()
+                  panel.get_by_text("signed-in personal member area",exact=False).wait_for()
+                  assert ctx.request.get(base+"/api/v1/gateway/checklist").status==401
+                  assert page.goto(base+"/trust/app/gateway",wait_until="domcontentloaded").ok
+                  page.get_by_text("Sign in to open your private workspace.",exact=True).wait_for()
+                  assert not page.get_by_role("region",name="Your life checklist").count()
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  print(width,"live guest checklist denial, KSEE sign-in and language/currency persistence passed",flush=True)
+                  ctx.close()
+              b.close()
+          PY
