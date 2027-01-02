@@ -224,6 +224,31 @@ h1 {
 .tools .eyebrow {
   justify-content: center;
 }
+.trust-concept {
+  width: min(100%, 940px);
+  margin: 36px auto;
+  overflow: hidden;
+  border: 1px solid #dae5e8;
+  border-radius: 18px;
+  background: #f3f8fa;
+  text-align: left;
+}
+.trust-concept figcaption {
+  padding: clamp(16px, 3vw, 28px);
+}
+.trust-concept .eyebrow {
+  display: block;
+  line-height: 1.4;
+}
+.trust-concept figcaption p {
+  margin: 8px 0 0;
+  max-width: 76ch;
+}
+.trust-concept img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 h2 {
   font-size: clamp(32px, 3vw, 48px);
   letter-spacing: -0.045em;
