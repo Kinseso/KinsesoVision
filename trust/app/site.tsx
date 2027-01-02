@@ -61,7 +61,7 @@ const other = [
   [
     "gateway",
     "Gateway",
-    "Organise your arrival checklist and simulate partner referrals. No bank accounts are opened and no information is sent to partners.",
+    "Review your private checklist for planning a move or settled life, and separately simulate partner referrals. No bank accounts are opened and no information is sent to partners.",
   ],
   [
     "about",

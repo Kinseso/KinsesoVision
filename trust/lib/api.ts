@@ -13,6 +13,7 @@ import { keys } from "./rights.ts";
 import { z } from "zod";
 import {validTitle,taskView} from "./assistant.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
+import {gatewayChecklist,gatewayTaskId} from "./gateway-checklist.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
 export const clipBytes=partBytes
@@ -2065,6 +2066,20 @@ export async function handle(r: Request, e: Env) {
       }
     }
     if (k === "gateway") {
+      // Checklist marks are distinct from the existing synthetic identity/referral
+      // workflows. They never grant consent or verify any documents.
+      if(id==="checklist"){
+        if(a||sub)fail(404,"Unknown checklist action")
+        if(get){
+          const rows=await Promise.all(gatewayChecklist([]).map(({task})=>read("life-checklist",task)))
+          return json(gatewayChecklist(rows.flatMap(row=>row?[{id:row.id,done:row.done}]:[])))
+        }
+        if(m!=="PATCH")fail(405,"Unknown checklist action")
+        const input=z.object({task:z.string().refine(gatewayTaskId),done:z.boolean()}).strict().parse(data)
+        const previous=await read("life-checklist",input.task)
+        if((previous?.done===true)!==input.done)await put("life-checklist",input.task,{done:input.done})
+        return json({task:input.task,done:input.done})
+      }
       if(post&&id==="partner-preview"){
         const input=previewRequest.parse(data)
         const grant=await need("consents",input.consent)

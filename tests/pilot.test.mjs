@@ -2193,3 +2193,29 @@ test("KSEE plans are private, require explicit confirmation and replay one incid
  await confirm(late.id,cancelActor,409)
  assert.equal((await call("incidents",undefined,cancelActor)).length,0)
 })
+
+test("private life checklist has fixed optional tasks, no identity fields or referrals and independent account progress",async()=>{
+ const owner="gateway-life-owner",other="gateway-life-other"
+ await call("gateway/checklist",undefined,"",401)
+ const empty=await call("gateway/checklist",undefined,owner)
+ assert.equal(empty.length,8)
+ assert.equal(empty.every(item=>item.done===false),true)
+ await call("gateway/checklist",{task:"move-housing",done:true},owner,200,"PATCH")
+ await call("gateway/checklist",{task:"resident-contacts",done:true},owner,200,"PATCH")
+ await call("gateway/checklist",{task:"resident-contacts",done:true},owner,200,"PATCH")
+ const saved=await call("gateway/checklist",undefined,owner)
+ assert.deepEqual(saved.filter(item=>item.done).map(item=>item.task),["move-housing","resident-contacts"])
+ assert.deepEqual(await call("gateway/checklist",undefined,other),empty)
+ assert.deepEqual(await call("gateway/referrals",undefined,owner),[])
+ assert.equal(await call("arrival-id/profile",undefined,owner),null)
+ for(const body of [{task:"unknown",done:true},{task:"move-housing",done:"true"},
+    {task:"move-housing",done:true,passport:"synthetic"}, {task:"move-housing",done:true,tenant:other}]){
+   await call("gateway/checklist",body,owner,400,"PATCH")
+ }
+ await call("gateway/checklist",{task:"move-housing",done:false},owner,403,"PATCH",{origin:"https://elsewhere.invalid"})
+ await call("gateway/checklist",{task:"move-housing",done:false},owner,200,"PATCH")
+ assert.deepEqual((await call("gateway/checklist",undefined,owner)).filter(item=>item.done).map(item=>item.task),["resident-contacts"])
+ await call("gateway/checklist",{},owner,405)
+ await call("gateway/checklist/extra",undefined,owner,404)
+ assert.deepEqual(await call("gateway/tasks",undefined,owner),[])
+})
