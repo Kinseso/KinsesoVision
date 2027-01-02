@@ -368,6 +368,8 @@ const groups:Record<string,readonly [string,string,string,string]>={
  "Business & AI":["Zakelijk en AI","Företag och AI","Entreprise et IA","Empresas e IA"],
  "About Kinseso":["Over Kinseso","Om Kinseso","À propos de Kinseso","Acerca de Kinseso"],
  "All apps":["Alle apps","Alla appar","Toutes les applications","Todas las aplicaciones"],
+ "Marketplace":["Marktplaats","Marknadsplats","Place de marché","Mercado"],
+ "Social Hub":["Social Hub","Social Hub","Social Hub","Social Hub"],
  "Browser":["Browser","Webbläsare","Navigateur","Navegador"],
  "Payments":["Betalingen","Betalningar","Paiements","Pagos"],
  "Crypto":["Crypto","Krypto","Crypto","Cripto"]
