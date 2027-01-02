@@ -272,7 +272,7 @@ test("Handoff includes topic without disclosing earlier questions",()=>{
 test("Shared navigation and floating chat are available without signing in",()=>{
  const session={"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}
  const directory=load("app/Directory.tsx",session)
- const KseeTasks=load("app/support/KseeTasks.tsx",{...session,"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
+ const KseeTasks=load("app/support/KseeTasks.tsx",{...session,"./KseeWorkspace":{__esModule:true,default:load("app/support/KseeWorkspace.tsx",{"../../trust/lib/assistant-workspace":require("../trust/lib/assistant-workspace.ts")}).default},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
  const guestMarkup=renderToStaticMarkup(React.createElement(KseeTasks))
  assert.match(guestMarkup,/signed-in personal member area/)
  assert.match(guestMarkup,/href="\/login"/)
@@ -284,14 +284,15 @@ test("Shared navigation and floating chat are available without signing in",()=>
 })
 test("KSEE action tab renders the real authenticated member UI and excludes privileged sessions",()=>{
  let session={status:"authenticated",data:{user:{id:"owner"}}}
- const TaskPanel=load("app/support/KseeTasks.tsx",{"next-auth/react":{useSession:()=>session},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
+ const TaskPanel=load("app/support/KseeTasks.tsx",{"next-auth/react":{useSession:()=>session},"./KseeWorkspace":{__esModule:true,default:load("app/support/KseeWorkspace.tsx",{"../../trust/lib/assistant-workspace":require("../trust/lib/assistant-workspace.ts")}).default},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
  const html=()=>renderToStaticMarkup(React.createElement(TaskPanel))
  assert.match(html(),/Check my TrustCloud/)
  assert.match(html(),/Prepare incident/)
  assert.match(html(),/KSEE task request/)
+ assert.match(html(),/Private workspace/)
  session={status:"authenticated",data:{user:{id:"owner",staffVerified:true}}}
  assert.match(html(),/switch to Member/)
- assert.doesNotMatch(html(),/Prepare incident/)
+ assert.doesNotMatch(html(),/Prepare incident|Private workspace/)
 })
 test("Insurance compares entered annual and instalment costs in pence and rejects incomplete figures",()=>{
  const {annualCost}=load("app/Insurance.tsx",{})
