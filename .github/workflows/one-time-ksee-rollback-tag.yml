@@ -1,0 +1,31 @@
+# One-time release safeguard. Not part of the release branch.
+name: Preserve pre-KSEE rollback tag
+on:
+  push:
+    branches: [release-tools/ksee-rollback-tag]
+    paths: [.github/workflows/one-time-ksee-rollback-tag.yml]
+permissions: {}
+jobs:
+  preserve:
+    if: github.repository == 'Kinseso/KinsesoVision' && github.ref == 'refs/heads/release-tools/ksee-rollback-tag' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Verify exact existing live main and preserve its commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo='Kinseso/KinsesoVision'
+          expected='3f407e6320e454acc5675a7056467be6693a7cb6'
+          tag='rollback/pre-ksee-3f407e6-20270102'
+          main="$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)"
+          test "$main" = "$expected"
+          gh api "repos/$repo/git/ref/heads/$tag" --jq .object.sha | grep -Fx "$expected"
+          # Non-force creation. Never alter an existing ref or main.
+          gh api --method POST "repos/$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$expected" --jq '.object.sha' | grep -Fx "$expected"
+          gh api "repos/$repo/git/ref/tags/$tag" --jq .object.sha | grep -Fx "$expected"
+          echo 'Verified exact remote rollback tag.'
