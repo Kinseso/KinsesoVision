@@ -13,6 +13,7 @@ import {calculate,catalog,expressPlan} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
 import {validTitle,taskView} from "./assistant.ts"
+import {dueIsValid,validWorkspaceTitle,workspaceView,type WorkspaceItem} from "./assistant-workspace.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
@@ -1352,6 +1353,44 @@ export async function handle(r: Request, e: Env) {
     if(k==="assistant"){
       if(url.search||sub||url.pathname.split("/").length>(a?6:id?5:4))
         fail(400,"Unsupported assistant path");
+      // Explicit, private workspace entries. These are never interpreted as commands.
+      if(id==="workspace"){
+        const kind="assistant_workspace"
+        if(get&&!a)return json({items:(await list(kind)).map(row=>workspaceView(row as WorkspaceItem)),checked:now})
+        if(r.headers.get("origin")!==url.origin)fail(403,"Workspace action requires same-origin confirmation")
+        if(post&&a==="save"){
+          const input=z.object({token:uuid,kind:z.enum(["note","reminder"]),title:z.string().refine(validWorkspaceTitle),due:z.number().optional()}).strict().parse(data)
+          const prior=await read(kind,input.token)
+          if(prior){
+            if(prior.kind!==input.kind||prior.title!==input.title||prior.due!==input.due)fail(409,"Use a new item reference")
+            return json(workspaceView(prior as WorkspaceItem))
+          }
+          if(input.kind==="note"&&input.due!==undefined||input.kind==="reminder"&&(input.due===undefined||!dueIsValid(input.due,now)))fail(400,"Choose a future reminder within one year")
+          // The count and insert occur in one statement to cap the personal workspace.
+          const body={kind:input.kind,title:input.title,status:"open",...(input.due!==undefined?{due:input.due}:{})}
+          const [saved,logged]=await e.DB.batch([
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM records WHERE tenant=? AND kind=?)<100",t,kind,input.token,JSON.stringify(body),now,t,kind),
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=1",t,uid(),JSON.stringify({action:"assistant.workspace.save",resource:input.token,requestId}),now)
+          ])
+          if(saved.meta.changes!==1||logged.meta.changes!==1)fail(409,"Workspace full. Remove an item before saving.")
+          return json(workspaceView({id:input.token,...body,created:now} as WorkspaceItem))
+        }
+        if(post&&["complete","forget"].includes(a)){
+          const input=z.object({id:uuid}).strict().parse(data), item=await need(kind,input.id)
+          if(a==="complete"){
+            if(item.kind!=="reminder")fail(400,"Only reminders can be completed")
+            if(item.status==="done")return json(workspaceView(item as WorkspaceItem))
+            return json(workspaceView(await edit(kind,item,{status:"done"}) as WorkspaceItem))
+          }
+          const [removed,logged]=await e.DB.batch([
+            q("DELETE FROM records WHERE tenant=? AND kind=? AND id=? AND revision=?",t,kind,input.id,item.rev),
+            q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=1",t,uid(),JSON.stringify({action:"assistant.workspace.forget",resource:input.id,requestId}),now)
+          ])
+          if(removed.meta.changes!==1||logged.meta.changes!==1)fail(409,"Item changed. Refresh before continuing.")
+          return json({deleted:true})
+        }
+        fail(404,"Unknown workspace action")
+      }
       if(get&&!id){
         const review=Number(await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='incidents' AND json_extract(body,'$.status')='Review'",t).first<number>("n"))
         const verified=Number(await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND json_extract(body,'$.until')>?",t,now).first<number>("n"))
