@@ -1,0 +1,30 @@
+name: KSEE private queue offline exact builds
+on:
+  push:
+    branches: [release-tools/ksee-background-reminders-gates]
+    paths: [.github/workflows/ksee-private-queue-build-check.yml]
+permissions:
+  contents: read
+jobs:
+  offline-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [37982662929fc94124699f33d85a76c2493a2172, 4c068cfcde35edcfa5e1c58958ca1e42ade6335c]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify full tests, Next type compilation and private queue bundle, no provider calls
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset VERCEL VERCEL_ENV VERCEL_OIDC_TOKEN VERCEL_DEPLOYMENT_ID KSEE_REMINDER_DELIVERY_ENABLED DATABASE_URL
+          npm run build
