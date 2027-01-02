@@ -1,0 +1,73 @@
+name: Exact KSEE Token Pass offline verification
+on:
+  push:
+    branches: [release-tools/ksee-background-reminders-gates]
+    paths: [.github/workflows/ksee-token-pass-offline-gates.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    # Playwright 1.56 explicitly supports this runner OS.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ad91432a899baf29f3a774f0557586be1c18d11
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify schema and rehearse additive migrations in an empty local database
+        shell: bash
+        run: |
+          # Use the GitHub runner's PostgreSQL in an isolated, loopback-only cluster.
+          pg="$(pg_config --bindir)"
+          tmp="$(mktemp -d)"
+          "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
+          "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
+          trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
+          export DATABASE_URL="postgresql://qa@127.0.0.1:55437/postgres"
+          node_modules/.bin/prisma validate
+          node_modules/.bin/prisma db push --skip-generate
+          for sql in scripts/{billing-migration,configuration,creative-storage,studio,ksee-planner}.sql; do
+            if test -f "$sql"; then
+              node_modules/.bin/prisma db execute --schema prisma/schema.prisma --file "$sql"
+            fi
+          done
+          node_modules/.bin/prisma generate
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes node tests/ksee-planner-quota.mjs
+      - name: Unit, security and integration tests plus optimized build
+        run: npm run build
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      - name: Verify KSEE responsive UI and real disposable-account task execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ksee-playwright"
+          source "$RUNNER_TEMP/ksee-playwright/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python tests/ksee-browser.py
+          pg="$(pg_config --bindir)"
+          tmp="$(mktemp -d)"
+          "$pg/initdb" -D "$tmp/db" -U qa --auth-local=trust --auth-host=trust --no-locale -E UTF8
+          "$pg/pg_ctl" -D "$tmp/db" -l "$tmp/server.log" -o "-p 55437 -h 127.0.0.1 -k $tmp" -w start
+          trap '"$pg/pg_ctl" -D "$tmp/db" -w stop' EXIT
+          TRUSTCLOUD_DISPOSABLE_POSTGRES=yes python tests/ksee-e2e.py
+      - name: Broad release-browser and media checks on exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/ksee-playwright/bin/activate"
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          browser="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$browser"
+          if ! test -x /usr/bin/chromium; then sudo ln -s "$browser" /usr/bin/chromium; fi
+          python tests/release-browser.py
+      - name: Verify current canonical revision and all 56 menus
+        run: |
+          node scripts/verify-release.mjs '2374313e135fbf517499a1960d4ea118b648a290'
+          node scripts/audit-menu.cjs
