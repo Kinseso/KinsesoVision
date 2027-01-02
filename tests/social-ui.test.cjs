@@ -272,10 +272,23 @@ test("Handoff includes topic without disclosing earlier questions",()=>{
 test("Shared navigation and floating chat are available without signing in",()=>{
  const session={"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}
  const directory=load("app/Directory.tsx",session)
- const Support=load("app/support/Support.tsx",{...session,"../Directory":directory,"./answers":require("../app/support/answers.ts"),"./support.css":{}}).default
+ const KseeTasks=load("app/support/KseeTasks.tsx",{...session,"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
+ assert.match(renderToStaticMarkup(React.createElement(KseeTasks)),/Sign in to your personal account/)
+ const Support=load("app/support/Support.tsx",{...session,"../Directory":directory,"./answers":require("../app/support/answers.ts"),"./support.css":{},"./KseeTasks":{default:KseeTasks,__esModule:true}}).default
  assert.match(fs.readFileSync("app/layout.tsx","utf8"),/<Support\s*\/>/)
  assert.match(renderToStaticMarkup(React.createElement(Support)),/Chat with customer support/)
  for(const compact of [true,false])assert.match(renderToStaticMarkup(React.createElement(directory.Directory,{compact})),/Chat with Kinseso/)
+})
+test("KSEE action tab renders the real authenticated member UI and excludes privileged sessions",()=>{
+ let session={status:"authenticated",data:{user:{id:"owner"}}}
+ const TaskPanel=load("app/support/KseeTasks.tsx",{"next-auth/react":{useSession:()=>session},"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
+ const html=()=>renderToStaticMarkup(React.createElement(TaskPanel))
+ assert.match(html(),/Check my TrustCloud/)
+ assert.match(html(),/Prepare incident/)
+ assert.match(html(),/KSEE task request/)
+ session={status:"authenticated",data:{user:{id:"owner",staffVerified:true}}}
+ assert.match(html(),/switch to Member/)
+ assert.doesNotMatch(html(),/Prepare incident/)
 })
 test("Insurance compares entered annual and instalment costs in pence and rejects incomplete figures",()=>{
  const {annualCost}=load("app/Insurance.tsx",{})
