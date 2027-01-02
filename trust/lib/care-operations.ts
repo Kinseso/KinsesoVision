@@ -9,10 +9,11 @@ export const tasks=[
  {id:"training",label:"Sample staff training reminder"},
  {id:"rota",label:"Sample rota-cover query"}
 ] as const
+export const retentionMs=30*24*60*60*1000
 export type Shift=typeof shifts[number]
 export type Status=typeof statuses[number]
 export type Board={accepted:true;shift:Shift;checks:Status[]}
-export type SavedBoard=Board&{revision:number;savedAt:number}
+export type SavedBoard=Board&{revision:number;savedAt:number;expiresAt:number}
 export type SaveRequest=Board&{baseRev:number|null}
 export function blank():Board{return {accepted:true,shift:"day",checks:tasks.map(()=> "not-reviewed")}}
 function record(value:unknown):Record<string,unknown>|null {
@@ -37,7 +38,7 @@ export function careView(value:unknown):SavedBoard|null{
  const v=record(value)
  if(!v||!rev(v.rev)||!rev(v.savedAt))return null
  const b=validBoard(v)
- return b?{...b,revision:v.rev,savedAt:v.savedAt}:null
+ return b?{...b,revision:v.rev,savedAt:v.savedAt,expiresAt:v.savedAt+retentionMs}:null
 }
 export function summarize(checks:Status[]){
  return {
