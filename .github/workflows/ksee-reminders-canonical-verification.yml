@@ -1,0 +1,33 @@
+name: KSEE reminders canonical release verification
+on:
+  push:
+    branches: [release-tools/ksee-background-reminders-gates]
+    paths: [.github/workflows/ksee-reminders-canonical-verification.yml]
+permissions:
+  contents: read
+jobs:
+  public-health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c85fa31a71162df03b244abbb672e27233a14eda
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify shipped queue trigger registration
+        run: node -e 'const c=require("./vercel.json"); if (!c.functions["app/api/v1/ksee-reminder/route.ts"].experimentalTriggers.some(t=>t.type==="queue/v2beta"&&t.topic==="ksee-reminder")) process.exit(1); console.log("Exact release config declares the ksee-reminder queue consumer")'
+      - name: Verify matching live revision and health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs 'c85fa31a71162df03b244abbb672e27233a14eda'; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Verify canonical public menu pages
+        run: node scripts/audit-menu.cjs
