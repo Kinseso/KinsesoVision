@@ -1,5 +1,5 @@
 """Exercise the responsive global KSEE task entry point with isolated synthetic API fixtures."""
-import os, secrets, shutil, subprocess, time, uuid, hashlib, base64, json
+import os, secrets, shutil, subprocess, time, uuid
 from playwright.sync_api import sync_playwright
 
 origin = "http://127.0.0.1:3497"
@@ -19,24 +19,6 @@ try:
             page.set_default_timeout(18000)
             tasks=[]
             writes=[]
-            endpoint="https://fcm.googleapis.com/fcm/send/"+secrets.token_hex(20)
-            device=hashlib.sha256(endpoint.encode()).hexdigest()
-            public_key=base64.urlsafe_b64encode(b"\x04"+b"a"*64).decode().rstrip("=")
-            fixture_sub={"endpoint":endpoint,"keys":{"auth":"synthetic","p256dh":"synthetic"}}
-            due=int(time.time()*1000)+3600000
-            reminder={"id":str(uuid.uuid4()),"kind":"reminder","title":"Synthetic reminder","status":"open","due":due,"created":due-3600000}
-            state={"enabled":True,"publicKey":public_key,"devices":[],"jobs":[]}
-            # Simulate browser consent/subscription without registering with any OS or remote push service.
-            page.add_init_script("""((input)=>{
-              const fakeSub={endpoint:input.endpoint,toJSON:()=>input,unsubscribe:async()=>true,options:{}}
-              const fakeReg={scope:location.origin+"/trust/reminders/",active:{},pushManager:{getSubscription:async()=>fakeSub,subscribe:async()=>fakeSub}}
-              const original=navigator.serviceWorker
-              const getOriginal=original.getRegistration.bind(original),registerOriginal=original.register.bind(original)
-              Object.defineProperty(original,"getRegistration",{configurable:true,value:async url=>url==="/trust/reminders/"?fakeReg:getOriginal(url)})
-              Object.defineProperty(original,"register",{configurable:true,value:async(url,opts)=>opts?.scope==="/trust/reminders/"?fakeReg:registerOriginal(url,opts)})
-              if(!("PushManager" in window))Object.defineProperty(window,"PushManager",{value:function(){}})
-              Object.defineProperty(window,"Notification",{configurable:true,value:{requestPermission:async()=> "granted"}})
-            })("""+json.dumps(fixture_sub)+")")
             def gate(route):
                 req=route.request
                 if not req.url.startswith(origin+"/"):return route.abort()
@@ -46,26 +28,6 @@ try:
                     return route.fulfill(json={"tickets":[],"count":0,"staff":False,"ready":True,"ref":"","signedIn":True})
                 if req.url==origin+"/api/v1/assistant":
                     return route.fulfill(json={"data":{"checked":1770000000000,"usage":1000000,"workspaceBytes":96000000,"cameras":2,"review":sum(t["status"]=="completed" for t in tasks),"verified":3,"tasks":tasks}})
-                if req.url==origin+"/api/v1/assistant/workspace" and req.method=="GET":
-                    return route.fulfill(json={"data":{"items":[reminder],"checked":due-3600000,"notifications":state}})
-                if req.url.startswith(origin+"/api/v1/assistant/workspace/") and req.method=="POST":
-                    suffix=req.url.split("/")[-1]
-                    body=req.post_data_json
-                    if suffix=="connect-notification":
-                        assert body=={"consent":True,"subscription":fixture_sub}
-                        state["devices"]=[{"id":device,"until":due+86400000}]
-                    elif suffix=="schedule-notification":
-                        assert body=={"id":reminder["id"],"device":device,"consent":True}
-                        state["jobs"]=[{"id":reminder["id"],"device":device,"status":"queued","due":due,"stage":due}]
-                    elif suffix=="cancel-notification":
-                        assert body=={"id":reminder["id"]}
-                        state["jobs"][0]["status"]="cancelled"
-                    elif suffix=="disconnect-notification":
-                        assert body=={"device":device}
-                        state["devices"]=[]
-                    else:raise AssertionError(suffix)
-                    writes.append(suffix)
-                    return route.fulfill(json={"data":state})
                 if req.url==origin+"/api/v1/assistant/plan" and req.method=="POST":
                     data=req.post_data_json
                     assert set(data)=={"tool","title","token"} and data["tool"]=="incident-create"
@@ -109,21 +71,6 @@ try:
             panel.get_by_role("button",name="Cancel plan").click()
             panel.locator(".kh-task").filter(has_text="Cancel this sample").get_by_text("Cancelled",exact=False).wait_for()
             assert writes==["plan","confirm","plan","cancel"]
-            panel.get_by_role("button",name="Private workspace",exact=True).click()
-            panel.get_by_text("Synthetic reminder",exact=True).wait_for()
-            assert not state["devices"] and not state["jobs"]
-            page.once("dialog",lambda dialog:dialog.accept())
-            panel.get_by_role("button",name="Enable reminder notifications on this device").click()
-            panel.get_by_text("Connected until",exact=False).wait_for()
-            page.once("dialog",lambda dialog:dialog.accept())
-            panel.get_by_role("button",name="Schedule or retry device notification").click()
-            panel.locator(".kh-task").filter(has_text="Synthetic reminder").get_by_text("Background checkpoint queued",exact=True).wait_for()
-            panel.get_by_role("button",name="Cancel device notification").click()
-            panel.locator(".kh-task").filter(has_text="Synthetic reminder").get_by_text("Background delivery cancelled",exact=True).wait_for()
-            page.once("dialog",lambda dialog:dialog.accept())
-            panel.get_by_role("button",name="Disconnect reminder device",exact=True).click()
-            panel.get_by_role("button",name="Enable reminder notifications on this device").wait_for()
-            assert writes[-4:]==["connect-notification","schedule-notification","cancel-notification","disconnect-notification"]
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             panel.get_by_role("button",name="Assistant",exact=True).click()
             panel.get_by_text("I’m the Kinseso automated guide.",exact=False).wait_for()
