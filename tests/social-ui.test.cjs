@@ -273,7 +273,10 @@ test("Shared navigation and floating chat are available without signing in",()=>
  const session={"next-auth/react":{useSession:()=>({status:"unauthenticated"})}}
  const directory=load("app/Directory.tsx",session)
  const KseeTasks=load("app/support/KseeTasks.tsx",{...session,"../../trust/lib/assistant":require("../trust/lib/assistant.ts")}).default
- assert.match(renderToStaticMarkup(React.createElement(KseeTasks)),/Sign in to your personal account/)
+ const guestMarkup=renderToStaticMarkup(React.createElement(KseeTasks))
+ assert.match(guestMarkup,/signed-in personal member area/)
+ assert.match(guestMarkup,/href="\/login"/)
+ assert.doesNotMatch(guestMarkup,/Prepare incident/)
  const Support=load("app/support/Support.tsx",{...session,"../Directory":directory,"./answers":require("../app/support/answers.ts"),"./support.css":{},"./KseeTasks":{default:KseeTasks,__esModule:true}}).default
  assert.match(fs.readFileSync("app/layout.tsx","utf8"),/<Support\s*\/>/)
  assert.match(renderToStaticMarkup(React.createElement(Support)),/Chat with customer support/)
