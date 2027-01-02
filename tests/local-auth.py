@@ -9,6 +9,7 @@ url="http://localhost:3456"
 env=dict(PATH=os.environ["PATH"],HOME=os.environ["HOME"],VERCEL_ENV='preview',VERCEL_GIT_COMMIT_REF='trustcloud-development',KINSESO_BILLING_MODE='test',KINSESO_BILLING_SANDBOX='true',KINSESO_BILLING_ORIGIN=url,NEXTAUTH_URL=url,TRUST_PREVIEW_SECRET=secrets.token_hex(36),DATABASE_URL="postgresql://"+"qa"+"@127.0.0.1:55437/qa_"+secrets.token_hex(12))
 if os.environ.get("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
  raise SystemExit("Requires an explicitly disposable local cluster")
+env["TRUSTCLOUD_DISPOSABLE_POSTGRES"]="yes"
 def prisma(*args):
  subprocess.run(["node_modules/.bin/prisma","db",*args],env=env,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 prisma("push","--skip-generate")

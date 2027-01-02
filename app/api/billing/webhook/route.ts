@@ -29,11 +29,14 @@ export async function POST(req:Request){
  if(typeof checkout?.id==="string"&&typeof checkout?.customer==="string")await prisma.billingAccount.updateMany({where:{checkoutSessionId:checkout.id,stripeCustomerId:checkout.customer,stripeSubscriptionId:null,trialUsedAt:null},data:{checkoutSessionId:null,checkoutReservedAt:null}})
  return NextResponse.json({received:true})
  }
- const paid=event.type==="invoice.paid"
- if(!paid&&!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
+ // An invoice failure/action/finalization can arrive independently of subscription.updated.
+ // Resolve the subscription through the invoice, then re-read canonical Stripe state.
+ // A late failure must not overwrite a later paid invoice; an unpaid current period never extends access.
+ const invoiceEvent=["invoice.paid","invoice.payment_failed","invoice.payment_action_required","invoice.finalization_failed"].includes(event.type)
+ if(!invoiceEvent&&!["customer.subscription.created","customer.subscription.updated","customer.subscription.deleted"].includes(event.type))return NextResponse.json({received:true})
  const obj=event.data?.object
- const id=paid?(obj?.parent?.subscription_details?.subscription??obj?.subscription):obj?.id
- if(paid&&!id)return NextResponse.json({received:true})
+ const id=invoiceEvent?(obj?.parent?.subscription_details?.subscription??obj?.subscription):obj?.id
+ if(invoiceEvent&&!id)return NextResponse.json({received:true})
  if(typeof id!=="string"||!/^sub_[a-zA-Z0-9]+$/.test(id))return new Response("Invalid subscription",{status:400})
  // Serialize the canonical read as well as the write. A slow earlier
  // delivery must never overwrite a newer payment or cancellation.

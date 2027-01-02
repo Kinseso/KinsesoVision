@@ -46,9 +46,9 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  }
  const {POST}=load("app/api/billing/webhook/route.ts",deps)
  const {hasPaidAccess}=load("app/lib/billing-access.ts",deps)
- async function deliver(id,live=false,key=secret){
-  const type=id==="renew"?"invoice.paid":sub.status==="canceled"?"customer.subscription.deleted":"customer.subscription.updated"
-  const body=JSON.stringify({id,livemode:live,type,data:{object:id==="renew"?{parent:{subscription_details:{subscription:"sub_test"}}}:{id:"sub_test"}}})
+ async function deliver(id,live=false,key=secret,invoiceType=null,object=null){
+  const type=invoiceType??(id==="renew"?"invoice.paid":sub.status==="canceled"?"customer.subscription.deleted":"customer.subscription.updated")
+  const body=JSON.stringify({id,livemode:live,type,data:{object:object??(type.startsWith("invoice.")?{parent:{subscription_details:{subscription:"sub_test"}}}:{id:"sub_test"})}})
   const sig=createHmac("sha256",key).update(start+"."+body).digest("hex")
   return (await POST(new Request("http://localhost/api/billing/webhook",{
    method:"POST",body,headers:{"stripe-signature":"t="+start+",v1="+sig}
@@ -92,13 +92,48 @@ test("signed subscription lifecycle supports legacy and item period ends",async(
  assert.equal(account.accessUntil.getTime(),item.current_period_end*1000)
  assert.equal(hasPaidAccess(account),true)
  assert.equal(hasPaidAccess(account,account.accessUntil),false)
+ // A failed invoice can arrive before subscription.updated; re-read, don't extend
+ // a previously paid period until matching paid evidence exists.
+ const approved=account.accessUntil.getTime()
+ item.current_period_end+=86400
+ line.period.end=item.current_period_end
+ sub.latest_invoice={...inv,subscription:undefined,parent:{subscription_details:{subscription:sub.id}},status:"open",amount_paid:0,amount_remaining:499}
+ assert.equal(await deliver("invoice_failure",false,secret,"invoice.payment_failed",{subscription:"sub_test"}),200)
+ assert.equal(account.accessUntil.getTime(),approved)
+ assert.equal(hasPaidAccess(account,new Date(approved)),false)
+ assert.equal(await deliver("invoice_failure",false,secret,"invoice.payment_failed",{subscription:"sub_test"}),200)
+ assert.equal(account.accessUntil.getTime(),approved)
+ assert.equal(await deliver("invoice_action",false,secret,"invoice.payment_action_required"),200)
+ assert.equal(await deliver("invoice_finalization",false,secret,"invoice.finalization_failed"),200)
+ assert.equal(account.accessUntil.getTime(),approved)
+ sub.status="past_due"
+ assert.equal(await deliver("invoice_delinquent",false,secret,"invoice.payment_failed"),200)
+ assert.equal(hasPaidAccess(account),false)
+ sub.status="active"
+ assert.equal(await deliver("invoice_recovery_pending",false,secret,"invoice.payment_action_required"),200)
+ assert.equal(hasPaidAccess(account),false)
+ sub.latest_invoice={...inv,subscription:undefined,parent:{subscription_details:{subscription:sub.id}}}
+ assert.equal(await deliver("invoice_recovery_paid",false,secret,"invoice.paid"),200)
+ assert.equal(account.accessUntil.getTime(),item.current_period_end*1000)
+ assert.equal(hasPaidAccess(account),true)
+ assert.equal(await deliver("old_failure",false,secret,"invoice.payment_failed"),200)
+ assert.equal(account.accessUntil.getTime(),item.current_period_end*1000)
+ assert.equal(hasPaidAccess(account),true)
  sub.status="canceled"
  assert.equal(await deliver("cancel"),200)
  assert.equal(hasPaidAccess(account),false)
  sub.status="active"
  assert.equal(await deliver("late"),200)
  assert.equal(account.status,"canceled")
- assert.equal(seen.size,15)
+ assert.equal(seen.size,22)
+ // A terminal cancellation stays terminal even when a historical invoice message arrives.
+ assert.equal(await deliver("late_failure",false,secret,"invoice.payment_failed",{subscription:"sub_test"}),200)
+ assert.equal(account.status,"canceled")
+ assert.equal(hasPaidAccess(account),false)
+ // Standalone invoices do not map to a subscription or alter the ledger.
+ const before=seen.size
+ assert.equal(await deliver("standalone",false,secret,"invoice.finalization_failed",{id:"in_other"}),200)
+ assert.equal(seen.size,before)
 })
 
 test("subscription estimates exclude expired, trial, past due and unknown plans",()=>{
@@ -164,7 +199,7 @@ test("price change creates a separate GBP recurring price without mutating the o
  const before={settings:settings.defaults(),revision:1,prices:{essential:"price_old"}}
  const calls=[]
  const {syncPrices}=load("app/lib/config-store.ts",{
-  "@/lib/prisma":{},"./business-settings":settings,
+  "@/lib/prisma":{},"./business-settings":settings,"../payments/config":require("../app/payments/config.ts"),
   "./stripe-billing":{stripeConfig:()=>({isLive:false,prices:{essential:"price_old"}}),stripeRequest:async(path,body,key)=>{
    calls.push(path)
    if(!body)return {product:"prod_1",currency:"gbp",livemode:false}
@@ -178,6 +213,24 @@ test("price change creates a separate GBP recurring price without mutating the o
  assert.equal((await syncPrices(before,next)).essential,"price_new")
  assert.deepEqual(calls,["prices/price_old","prices"])
  assert.equal(before.prices.essential,"price_old")
+})
+
+test("independent live catalog hold prevents Price requests while ordinary non-price config changes remain possible",async()=>{
+ const settings=require("../app/lib/business-settings.ts")
+ const before={settings:settings.defaults(true),revision:1,prices:{essential:"price_live_fixture"}}
+ let requests=0
+ const {syncPrices}=load("app/lib/config-store.ts",{
+  "@/lib/prisma":{},"./business-settings":settings,"../payments/config":require("../app/payments/config.ts"),
+  "./stripe-billing":{stripeConfig:()=>({isLive:true,prices:{essential:"price_live_fixture"}}),stripeRequest:async()=>{requests++;throw Error("Unexpected provider call")}}
+ })
+ assert.equal(require("../app/payments/config.ts").livePriceChangesAllowed(),false)
+ const next=settings.defaults(true)
+ next.alerts=false
+ assert.deepEqual(await syncPrices(before,next),before.prices)
+ next.plans.essential.pence=599
+ await assert.rejects(syncPrices(before,next),/Live price changes are disabled/)
+ assert.equal(requests,0)
+ assert.equal(before.prices.essential,"price_live_fixture")
 })
 
 test("portal keeps billing management available while blocking unapproved plan changes",async()=>{
