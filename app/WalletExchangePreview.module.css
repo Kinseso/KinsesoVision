@@ -1,0 +1,22 @@
+.preview{background:#0d2032;border:1px solid #54768b;border-radius:14px;padding:14px;margin:16px 0;color:#e8f6fa;min-width:0;overflow-wrap:anywhere;line-height:1.6}
+.preview summary{min-height:44px;cursor:pointer;color:#90eee6;font-weight:700}
+.preview h2{font-size:1.12rem;margin:16px 0 8px;font-weight:700}
+.preview h3{font-size:1rem;font-weight:700}
+.preview p{margin:10px 0}
+.rows{display:grid;gap:4px;margin:10px 0}
+.rows>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 2px;border-top:1px solid #30556c}
+.rows dt{font-weight:600;color:#9ff4e9}
+.rows dd{margin:0;min-width:0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:10px;border:1px solid #54768b;padding:12px;border-radius:10px;min-width:0}
+.fields legend{font-weight:700;padding:0 4px}
+.fields label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fields input,.fields select,.preview button{background:#132f42;color:#e8f6fa;border:1px solid #548698;border-radius:9px;min-height:44px;max-width:100%;padding:8px 10px;white-space:normal;font:inherit}
+.preview button{cursor:pointer;font-weight:700}
+.preview button:disabled{opacity:.65;cursor:not-allowed}
+.preview button:focus-visible,.preview summary:focus-visible,.fields input:focus-visible,.fields select:focus-visible,.preview a:focus-visible{outline:3px solid white;outline-offset:3px}
+.quote{padding:12px;margin:12px 0;border:1px solid #527f94;border-radius:10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions button{flex:1 1 14rem}
+.lesson{border-top:1px solid #30556c;margin-top:14px;padding-top:8px}
+.preview a{color:#9ff4e9;text-decoration:underline}
+@media(max-width:440px){.rows>div{grid-template-columns:1fr;gap:2px}.preview{padding:10px}.fields{padding:8px}}

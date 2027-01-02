@@ -1,6 +1,7 @@
 "use client"
 import {useState,useMemo,useRef} from "react"
 import {series,forecast} from "./model"
+import BusinessPerformance from "./BusinessPerformance"
 import {ChartNoAxesCombined} from "lucide-react"
 const sample="Week,Orders\n1,32\n2,36\n3,35\n4,42\n5,40\n6,46\n7,49\n8,53"
 const panel="bg-slate-900 rounded-3xl border border-slate-700 p-5 space-y-4 min-w-0"
@@ -64,6 +65,7 @@ export default function Analysis(){
    <p>Explore a sales or operations trend, compare two forecasting methods and test a scenario. All calculations run on this device. Use fictional or aggregated figures without personal details.</p>
    <div className="flex flex-wrap gap-5 text-teal-200 underline"><a href="/analytics">Group a CSV by category</a><a href="/academy">Learn at Kinseso Academy</a></div>
   </header>
+  <BusinessPerformance/>
   <div className="grid lg:grid-cols-[20rem_1fr] items-start gap-5">
    <section className={panel}>
     <h2 className="text-xl font-bold">{text===sample?"Sample · weekly orders":"Local data"}</h2>

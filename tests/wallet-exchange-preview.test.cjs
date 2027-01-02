@@ -1,0 +1,61 @@
+const test=require("node:test")
+const assert=require("node:assert/strict")
+const {parseTrainingAmount,formatTrainingUnits,trainingQuote,trainingTransition,initialTraining,defaultTrainingDraft}=require("../app/lib/wallet-exchange-preview.ts")
+const draft=changes=>({...defaultTrainingDraft,...changes})
+const review=(state,changes)=>trainingTransition(state,{type:"review",draft:draft(changes)})
+test("bounded decimal math rejects invalid, fractional, zero, unsafe inputs",()=>{
+ for(const raw of ["","0","0.0000","-1","+1","1e2"," 1","1 ",".1","1.","1.00001","10000.0001","10001","999999999","NaN","Infinity"])assert.equal(parseTrainingAmount(raw),null,raw)
+ assert.equal(parseTrainingAmount("0.0001"),1)
+ assert.equal(parseTrainingAmount("10000"),100000000)
+ assert.equal(formatTrainingUnits(1),"0.0001")
+ assert.equal(formatTrainingUnits(20550),"2.0550")
+ assert.throws(()=>formatTrainingUnits(-1))
+ assert.throws(()=>formatTrainingUnits(NaN))
+})
+test("review only supports known training chains, matching asset and fictional recipient",()=>{
+ const balances=initialTraining().balances
+ for(const changes of [{chain:"mainnet"},{chain:"__proto__"},{asset:"ETH"},{asset:"D-BTC"},{recipient:"DEMO-B"},{recipient:"0x0000000000000000000000000000000000000000"},{recipient:""},{amount:"0"}]){
+  assert.equal(trainingQuote(draft(changes),balances).ok,false,JSON.stringify(changes))
+ }
+ const r=trainingQuote(draft({chain:"bitcoin-style",asset:"D-BTC",recipient:"DEMO-B",amount:"0.01"}),balances)
+ assert.equal(r.ok,true);assert.equal(r.quote.feeAsset,"D-BTC");assert.equal(r.quote.fee,1);assert.equal(r.quote.remaining["D-BTC"],399)
+})
+test("asset and fee currency remain separate and native fee cannot overdraw",()=>{
+ const balances=initialTraining().balances
+ const q=trainingQuote(draft({asset:"D-USD",amount:"10.5000"}),balances)
+ assert.equal(q.ok,true);assert.equal(q.quote.feeAsset,"D-ETH");assert.equal(q.quote.fee,50)
+ assert.equal(q.quote.remaining["D-USD"],1150000);assert.equal(q.quote.remaining["D-ETH"],24950)
+ assert.equal(balances["D-ETH"],25000)
+ const insufficientGas=trainingQuote(draft({asset:"D-USD",amount:"1"}),{...balances,"D-ETH":49})
+ assert.equal(insufficientGas.ok,false);assert.match(insufficientGas.error,/fee/)
+ const insufficientNative=trainingQuote(draft({amount:"2.5000"}),balances)
+ assert.equal(insufficientNative.ok,false);assert.match(insufficientNative.error,/fee/)
+ assert.equal(trainingQuote(draft({amount:"2.4950"}),balances).quote.remaining["D-ETH"],0)
+ assert.equal(trainingQuote(draft({amount:"3"}),balances).ok,false)
+ assert.equal(trainingQuote(draft({amount:"0.1"}),{...balances,"D-ETH":1.5}).ok,false)
+})
+test("review and cancel do not debit; explicit confirm is exact and at most once",()=>{
+ const first=initialTraining()
+ const pending=review(first,{asset:"D-USD",amount:"10"})
+ assert.deepEqual(pending.balances,first.balances)
+ assert.equal(pending.pending.units,100000)
+ assert.equal(review(pending,{amount:"2"}),pending)
+ const cancelled=trainingTransition(pending,{type:"cancel"})
+ assert.deepEqual(cancelled.balances,first.balances)
+ assert.equal(cancelled.pending,null);assert.equal(cancelled.last,null)
+ assert.equal(trainingTransition(cancelled,{type:"confirm"}),cancelled)
+ const confirmed=trainingTransition(pending,{type:"confirm"})
+ assert.equal(confirmed.balances["D-USD"],1155000);assert.equal(confirmed.balances["D-ETH"],24950)
+ assert.equal(confirmed.pending,null)
+ assert.equal(trainingTransition(confirmed,{type:"confirm"}),confirmed)
+ assert.match(confirmed.notice,/No transaction/)
+ assert.deepEqual(trainingTransition(confirmed,{type:"reset"}),initialTraining())
+})
+test("confirm rechecks current fictional balance and rejects changed fee currency",()=>{
+ const pending=review(initialTraining(),{})
+ const stale={...pending,balances:{...pending.balances,"D-ETH":100}}
+ const denied=trainingTransition(stale,{type:"confirm"})
+ assert.equal(denied.pending,null);assert.equal(denied.last,null);assert.equal(denied.balances["D-ETH"],100)
+ const wrongFee={...pending,pending:{...pending.pending,feeAsset:"D-BTC"}}
+ assert.deepEqual(trainingTransition(wrongFee,{type:"confirm"}).balances,pending.balances)
+})

@@ -1,0 +1,101 @@
+"""Only synthetic local development data; block all external requests and real API actions."""
+import os,secrets,subprocess,time,csv,io,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+if len(sys.argv)!=1 or os.getenv('TRUSTCLOUD_SYNTHETIC_BROWSER')!='yes':
+ raise SystemExit('Explicit local synthetic browser required; no live mode')
+if not Path('.next/BUILD_ID').is_file():raise SystemExit('Build exact local candidate first')
+origin='http://localhost:3481'
+server=subprocess.Popen(['node_modules/.bin/next','start','-H','127.0.0.1','-p','3481'],env=dict(PATH=os.environ['PATH'],HOME=os.environ['HOME'],NEXTAUTH_URL=origin,NEXTAUTH_SECRET=secrets.token_hex(36),VERCEL_ENV='development',DATABASE_URL='postgresql://fixture:fixture@127.0.0.1:65431/no_remote_access'),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def guard(r,member=False):
+ req=r.request
+ if not req.url.startswith(origin+'/') or req.method!='GET':return r.abort()
+ if req.url==origin+'/api/auth/session':
+  return r.fulfill(json={'user':{'name':'Synthetic fixture','id':'synthetic-only','email':'fixture@example.invalid'},'expires':'2099-01-01T00:00:00.000Z'} if member else {})
+ if req.url.startswith(origin+'/api/v1/support'):
+  return r.fulfill(json={'tickets':[],'staff':False,'signedIn':member,'ready':True,'count':0})
+ if req.url.startswith(origin+'/api/v1/'):return r.abort()
+ return r.continue_()
+try:
+ time.sleep(3)
+ with sync_playwright() as pw:
+  executable=os.getenv('CHROMIUM_EXECUTABLE')
+  browser=pw.chromium.launch(**({'executable_path':executable} if executable else {}),args=['--no-sandbox','--disable-dev-shm-usage'])
+  for width in (320,390,1366):
+   p=browser.new_page(viewport=dict(width=width,height=850),service_workers='block',accept_downloads=True)
+   p.set_default_timeout(18000);p.route('**/*',lambda r:guard(r))
+   res=p.goto(origin+'/business-analysis',wait_until='networkidle')
+   assert res.ok and 'Business performance dashboard' in res.text()
+   box=p.get_by_role('region',name='Business performance dashboard')
+   box.get_by_text('GBP 42500.00',exact=True).wait_for()
+   p.get_by_role('heading',name='Why this estimate?').wait_for()
+   p.context.set_offline(True)
+   seen=[];p.on('request',lambda req:seen.append(req.url))
+   before=p.evaluate('JSON.stringify([localStorage,sessionStorage])')
+   label=box.get_by_label('Display currency (label only, no conversion)')
+   label.focus();p.keyboard.press('ArrowDown')
+   box.get_by_text('USD 42500.00',exact=True).wait_for()
+   assert 'USD 12600.00' in box.inner_text()
+   with p.expect_download() as dl:box.get_by_role('button',name='Download performance CSV').click()
+   rows=list(csv.reader(io.StringIO(Path(dl.value.path()).read_text())))
+   assert len(rows)==4 and rows[1][1]=='USD' and rows[1][2]=='12000.00'
+   field=box.get_by_label('Performance CSV (aggregated periods)');field.fill('malformed')
+   assert box.get_by_role('alert').is_visible()
+   assert not box.get_by_role('button',name='Download performance CSV').count()
+   box.get_by_role('button',name='Restore fictional performance sample').click()
+   sample=field.input_value();field.fill(sample.split('\n')[0]+'\n1,0,1,2,0,0,0,0,0')
+   box.get_by_text('Break-even sales not available',exact=True).wait_for()
+   field.fill(sample.replace('5000,13000','4999,13000'))
+   box.get_by_text('Cash opening balances do not match',exact=False).wait_for()
+   box.get_by_role('button',name='Restore fictional performance sample').click()
+   p.get_by_text('Latest actual',exact=True).wait_for()
+   p.get_by_role('slider').fill('15')
+   assert '15%' in p.get_by_role('slider').evaluate('el=>el.parentElement.textContent')
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   assert before==p.evaluate('JSON.stringify([localStorage,sessionStorage])') and not seen,seen
+   p.close()
+   print(width,'business SSR/keyboard/currency/CSV/malformed/cash/forecast/offline passed',flush=True)
+   guest=browser.new_page(viewport=dict(width=width,height=850),service_workers='block')
+   guest.route('**/*',lambda r:guard(r))
+   assert guest.goto(origin+'/crypto',wait_until='networkidle').ok
+   guest.get_by_text('Sign in to open your practice portfolio',exact=True).wait_for()
+   assert not guest.get_by_text('Kinseso Wallet & Exchange readiness · practice only',exact=True).count()
+   guest.close()
+   p=browser.new_page(viewport=dict(width=width,height=850),service_workers='block')
+   p.set_default_timeout(18000);p.route('**/*',lambda r:guard(r,True))
+   assert p.goto(origin+'/crypto',wait_until='networkidle').ok
+   p.get_by_role('button',name='Coinbase GBP prices').wait_for()
+   assert p.get_by_role('button',name='Kraken bid and ask').is_visible()
+   p.get_by_text('Ethereum wallet · read only',exact=True).click()
+   assert p.get_by_role('button',name='Connect or refresh').is_visible()
+   p.get_by_text('Ethereum wallet · read only',exact=True).click()
+   paper=p.frame_locator('#paper')
+   paper.get_by_role('button',name='Review order').wait_for()
+   box=p.locator('details').filter(has=p.locator('summary',has_text='Kinseso Wallet & Exchange readiness · practice only'))
+   box.locator('summary').first.focus();p.keyboard.press('Enter')
+   box.get_by_text('2.5000 D-ETH',exact=True).wait_for()
+   p.context.set_offline(True);seen=[];p.on('request',lambda req:seen.append(req.url))
+   before=p.evaluate('JSON.stringify([localStorage,sessionStorage])')
+   box.get_by_label('Training network').select_option('bitcoin-style')
+   box.get_by_role('button',name='Review practice send').click()
+   box.get_by_text('The fictional asset does not match the selected network.',exact=True).wait_for()
+   box.get_by_label('Training network').select_option('ethereum-style')
+   box.get_by_role('button',name='Review practice send').click()
+   review=box.get_by_role('region',name='Fictional transaction review')
+   review.get_by_role('button',name='Cancel review').click()
+   box.get_by_text('2.5000 D-ETH',exact=True).wait_for()
+   box.get_by_role('button',name='Review practice send').click()
+   review.get_by_role('button',name='Confirm practice only').click()
+   box.get_by_text('2.3950 D-ETH',exact=True).wait_for()
+   box.get_by_role('button',name='Reset fictional balances').click()
+   box.get_by_text('2.5000 D-ETH',exact=True).wait_for()
+   assert box.get_by_text('Real exchange / custody',exact=True).is_visible()
+   assert box.get_by_text('Not available',exact=True).count()>=2
+   assert not box.get_by_label('Recovery phrase').count()
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   assert before==p.evaluate('JSON.stringify([localStorage,sessionStorage])') and not seen,seen
+   assert paper.get_by_role('button',name='Review order').is_visible()
+   p.close()
+   print(width,'crypto guest/private, existing read-only wallet and paper trade controls, mismatch/cancel/confirm/reset, offline privacy passed',flush=True)
+  browser.close()
+finally:server.terminate();server.wait(timeout=10)

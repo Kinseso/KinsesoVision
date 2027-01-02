@@ -1,0 +1,13 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {sample,columns,parsePerformance,calculatePerformance,breakEven,exportPerformance,decimal}=require('../app/business-analysis/performance.ts')
+const row=(amounts)=>columns.join(',')+'\n1,'+amounts.join(',')
+test('exact integer money, margins, budget direction and cash reconciliation',()=>{
+ const r=calculatePerformance(parsePerformance(row(['100.01','30.02','20.03','110','60','-2.01','12.34','4.56'])))
+ assert.equal(r.latest.gross,6999);assert.equal(r.latest.operating,4996);assert.equal(r.latest.revenueVariance,-999);assert.equal(r.latest.costVariance,995);assert.equal(r.latest.cashFlow,778);assert.equal(r.latest.close,577)
+ assert.equal(decimal(-1),'-0.01')
+})
+test('sample cash continuity and totals',()=>{const r=calculatePerformance(parsePerformance(sample));assert.deepEqual(r.gaps,[]);assert.equal(r.latest.close,1260000);assert.equal(r.totals.revenue,4250000)})
+test('missing, formula injection, malformed period and precision rejected',()=>{for(const bad of ['=SUM(1)','1e3','1.001','','-1','100000000.01','+12'])assert.throws(()=>parsePerformance(row([bad,0,0,0,0,0,0,0])));assert.throws(()=>parsePerformance(sample.replace('\n2,','\n4,')))})
+test('zero revenue margins missing and break-even exact ceiling',()=>{const r=calculatePerformance(parsePerformance(row([0,1,2,0,0,0,0,0])));assert.equal(r.grossMargin,null);assert.equal(r.latest.operatingMargin,null);assert.equal(breakEven(0,1,2),null);assert.equal(breakEven(100,100,2),null);assert.equal(breakEven(300,100,101),152)})
+test('cash discontinuity is flagged, not silently chained',()=>{const r=calculatePerformance(parsePerformance(sample.replace('5000,13000','4999,13000')));assert.deepEqual(r.gaps,[2,3])})
+test('CSV fixed headers and numeric values only, no arbitrary currency text',()=>{const r=calculatePerformance(parsePerformance(sample));const csv=exportPerformance(r.periods,'GBP');assert.match(csv,/\r\n1,GBP,12000\.00/);assert.throws(()=>exportPerformance(r.periods,'=SUM(1)'));assert.equal(csv.split('\r\n').length,4)})
