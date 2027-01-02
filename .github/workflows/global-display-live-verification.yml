@@ -1,0 +1,128 @@
+name: International display preferences canonical and guest verification
+on:
+  push:
+    branches: [release-tools/global-display-smoke-20270102]
+    paths: [.github/workflows/global-display-live-verification.yml]
+permissions:
+  contents: read
+jobs:
+  public-health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a7b40f50878c24c89bab6749dc53e54abf065148
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify matching live revision and health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs 'a7b40f50878c24c89bab6749dc53e54abf065148'; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Verify canonical public menu pages
+        run: node scripts/audit-menu.cjs
+
+  public-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a7b40f50878c24c89bab6749dc53e54abf065148
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify exact live revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if node scripts/verify-release.mjs 'a7b40f50878c24c89bab6749dc53e54abf065148'; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Open canonical public homepage on mobile and desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/live-ksee"
+          source "$RUNNER_TEMP/live-ksee/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import hashlib,re
+          from pathlib import Path
+          paths=[p for _,p in re.findall(r'\["([^"\n]+)","(/[^"\n]+)"\]',Path("app/Directory.tsx").read_text())[:56]]
+          assert len(set(paths))==56
+          base="https://www.kinsesogroups.co.uk"
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for width in (320,390,1366):
+                  ctx=browser.new_context(viewport={"width":width,"height":844}, service_workers="block", reduced_motion="reduce")
+                  # Read-only guest test: do not send credentials or mutate data.
+                  ctx.route("**/*",lambda route: route.continue_() if route.request.method in ("GET","HEAD") and route.request.url.startswith((base+"/","data:","blob:")) else route.abort())
+                  page=ctx.new_page()
+                  page.set_default_timeout(25000)
+                  response=page.goto(base+"/",wait_until="domcontentloaded")
+                  assert response.ok and page.url.startswith(base)
+                  page.locator('header a[href="/login"]').first.wait_for()
+                  assert not ctx.request.get(base+"/api/auth/session").json().get("user")
+                  page.get_by_role("button",name="Chat with customer support").click()
+                  panel=page.get_by_role("dialog",name="Kinseso support")
+                  panel.get_by_role("button",name="KSEE tasks",exact=True).click()
+                  panel.get_by_text("signed-in personal member area",exact=False).wait_for()
+                  assert not panel.get_by_role("button",name="Prepare incident").count()
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  assert ctx.request.get(base+"/api/v1/assistant").status==401
+                  assert ctx.request.get(base+"/api/v1/assistant/workspace").status==401
+                  assert not panel.get_by_role("button",name="Private workspace").count()
+                  # Existing user-facing guide remains reachable.
+                  panel.get_by_role("button",name="Assistant",exact=True).click()
+                  panel.get_by_text("I’m the Kinseso automated guide.",exact=False).wait_for()
+                  print(width,"official live homepage Chat → KSEE tasks, safe guest sign-in gate and original guide passed",flush=True)
+                  # Guest account and actual payment state must not be changed by local display preferences.
+                  assert ctx.request.get(base+"/api/v1/push").status==401
+                  worker=ctx.request.get(base+"/trust/alerts/sw.js")
+                  assert worker.status==200 and hashlib.sha256(worker.body()).hexdigest()==hashlib.sha256(Path("public/trust/alerts/sw.js").read_bytes()).hexdigest()
+                  response=page.goto(base+"/pricing",wait_until="domcontentloaded")
+                  assert response.ok
+                  before=re.findall(r"£\d+\.\d{2}",page.locator("main").inner_text())
+                  assert page.locator('main form[action="/api/billing/checkout"]').count()==0
+                  assert page.goto(base+"/",wait_until="domcontentloaded").ok
+                  summary=page.locator(".kv-display>summary")
+                  summary.click()
+                  page.get_by_text("Saved in this browser, not in your account.",exact=True).wait_for()
+                  pane=page.locator(".kv-display>div")
+                  lang={320:"nl",390:"sv",1366:"fr"}[width]
+                  pane.locator("select").nth(0).select_option(lang)
+                  pane.locator("select").nth(1).select_option("NG")
+                  pane.locator("select").nth(2).select_option("NGN")
+                  assert "NGN" in pane.locator("output").inner_text()
+                  assert pane.locator("output span").get_attribute("lang")==lang
+                  assert "not a price or currency conversion" in pane.inner_text()
+                  pane.locator("select").nth(0).focus()
+                  page.keyboard.press("Escape")
+                  assert not page.locator(".kv-display[open]").count()
+                  assert page.evaluate("document.activeElement===document.querySelector('.kv-display>summary')")
+                  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  links=page.locator(".kv-dir:has(.kv-intro) .kv-service>a")
+                  assert links.count()==56 and links.evaluate_all("(els)=>els.map(x=>x.getAttribute('href'))")==paths
+                  assert page.goto(base+"/pricing",wait_until="domcontentloaded").ok
+                  assert re.findall(r"£\d+\.\d{2}",page.locator("main").inner_text())==before
+                  assert page.locator('main form[action="/api/billing/checkout"]').count()==0
+                  assert page.goto(base+"/trust",wait_until="domcontentloaded").ok
+                  assert page.locator("figure.trust-concept").count()==1
+                  print(width,"canonical display preferences, unchanged 56 menu URLs, GBP prices and guest security verified",flush=True)
+                  ctx.close()
+              browser.close()
+          PY
