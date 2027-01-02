@@ -52,7 +52,7 @@ export default function KseeWorkspace(){
   </div>
   <div className="kh-tools"><button type="button" disabled={busy} onClick={()=>void run(check)}>Refresh workspace</button></div>
   {message&&<p role="status">{message}</p>}
-  <form onSubmit={e=>{e.preventDefault();save()}}>
+  <form className="kh-workspace-form" onSubmit={e=>{e.preventDefault();save()}}>
    <label>Item type <select value={kind} disabled={busy} onChange={e=>setKind(e.target.value==="reminder"?"reminder":"note")}><option value="note">Private note</option><option value="reminder">Reminder</option></select></label>
    <textarea rows={2} value={title} maxLength={120} aria-label="Private workspace title" onChange={e=>setTitle(e.target.value)} disabled={busy} placeholder="e.g. Prefer brief summaries"/>
    {kind==="reminder"&&<label>Due (local time) <input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)} required disabled={busy}/></label>}
