@@ -9,13 +9,14 @@ const mb=(bytes:number)=>new Intl.NumberFormat(undefined,{maximumFractionDigits:
 
 export default function KseeTasks(){
  const {data}=useSession()
- const user=data?.user as {id?:string;staffVerified?:boolean}|undefined
- return <KseeMemberTasks key={user?.id&&!user.staffVerified?user.id:"guest"} />
+ const user=data?.user as {id?:string;staffVerified?:boolean;adminVerified?:boolean}|undefined
+ return <KseeMemberTasks key={user?.id&&!user.staffVerified&&!user.adminVerified?user.id:"guest"} />
 }
 function KseeMemberTasks(){
  const {data,status}=useSession()
- const user=data?.user as {id?:string;staffVerified?:boolean}|undefined
+ const user=data?.user as {id?:string;staffVerified?:boolean;adminVerified?:boolean}|undefined
  const [workspace,openWorkspace]=useState(false)
+ const [modelEnabled,enableModel]=useState(false)
  const [snapshot,show]=useState<AssistantSnapshot>(),[draft,edit]=useState(""),[note,say]=useState(""),[busy,lock]=useState(false)
  const inFlight=useRef(false),nonce=useRef<{title:string,token:string}|undefined>(undefined)
  async function request(suffix="",body?:object){
@@ -38,13 +39,19 @@ function KseeMemberTasks(){
   show(result)
  }
  async function run(work:()=>Promise<void>){
-  if(inFlight.current||!user?.id||user.staffVerified)return
+  if(inFlight.current||!user?.id||user.staffVerified||user.adminVerified)return
   inFlight.current=true;lock(true);say("")
   try{await work()}catch(error){
    say(error instanceof Error&&error.name!=="TimeoutError"?error.message:"Connection interrupted. Refresh before retrying.")
   }finally{lock(false);inFlight.current=false}
  }
- useEffect(()=>{if(user?.id&&!user.staffVerified)void run(check)},[user?.id,user?.staffVerified])
+ useEffect(()=>{
+  if(!user?.id||user.staffVerified||user.adminVerified)return
+  void run(check)
+  let cancelled=false
+  request("/interpret").then(value=>{if(!cancelled)enableModel(value?.enabled===true)}).catch(()=>{})
+  return ()=>{cancelled=true}
+ },[user?.id,user?.staffVerified,user?.adminVerified])
  function ask(){
   const intent=assistantIntent(draft)
   if(!intent){say("Try “Check my TrustCloud” or “Create incident: [brief title]”. No private identifiers or codes.");return}
@@ -58,6 +65,16 @@ function KseeMemberTasks(){
    merge(task);edit("");nonce.current=undefined;say("Plan saved. Review it before confirming.")
   })
  }
+ function interpretRequest(){
+  if(!modelEnabled||!draft.trim())return
+  if(!window.confirm("Send only this generic request to Vercel Token Pass (GLM Flash) to suggest a supported KSEE command? Do not include names, details, identifiers or evidence. Nothing executes automatically.\n\n"+draft.trim()))return
+  void run(async()=>{
+   const proposal=await request("/interpret",{text:draft.trim(),consent:true}) as {command?:unknown;source?:string}
+   if(typeof proposal.command==="string"&&assistantIntent(proposal.command)){
+    edit(proposal.command);say("Suggested command. Review the text and select Ask KSEE to proceed. Nothing has been performed.")
+   }else say(proposal.source==="limit"?"Today's optional AI allowance has been used. You can still use local commands.":"No supported command suggested, or AI is unavailable. Use local commands or ask human support.")
+  })
+ }
  function decide(task:AssistantTask,action:"confirm"|"cancel"){
   void run(async()=>{
    const receipt=await request("/"+encodeURIComponent(task.id)+"/"+action,{}) as AssistantTask
@@ -67,7 +84,7 @@ function KseeMemberTasks(){
   })
  }
  if(status==="loading")return <p role="status">Checking your account…</p>
- if(!user?.id||user.staffVerified)return <div className="kh-log"><p>KSEE tasks work only in your signed-in personal member area. <a href="/login">Sign in</a> or switch to Member from your account menu.</p></div>
+ if(!user?.id||user.staffVerified||user.adminVerified)return <div className="kh-log"><p>KSEE tasks work only in your signed-in personal member area. <a href="/login">Sign in</a> or switch to Member from your account menu.</p></div>
  return <>
   <div className="kh-tools"><button type="button" aria-pressed={!workspace} onClick={()=>openWorkspace(false)}>TrustCloud tasks</button><button type="button" aria-pressed={workspace} onClick={()=>openWorkspace(true)}>Private workspace</button></div>
   {workspace?<KseeWorkspace/>:<>
@@ -84,7 +101,8 @@ function KseeMemberTasks(){
    </>}
   </div>
   <div className="kh-tools"><button disabled={busy} onClick={()=>void run(check)}>Check my TrustCloud</button><button disabled={busy} onClick={()=>edit("Create incident: ")}>Prepare incident</button></div>
-  <small>Tasks are private account records. No external AI model, knowledge of other accounts or background work is used in this beta.</small>
+  <small>Tasks are private account records. Local commands do not use an external model. Optional AI interpretation uses only short generic non-sensitive wording through Vercel Token Pass. Use local commands for private titles. Suggestions never execute automatically.</small>
+  {modelEnabled&&<div className="kh-tools"><button type="button" disabled={busy||!draft.trim()} onClick={interpretRequest}>Interpret with AI</button></div>}
   {note&&<div role="status">{note}</div>}
   <form onSubmit={e=>{e.preventDefault();ask()}}>
    <textarea rows={2} value={draft} maxLength={160} disabled={busy} aria-label="KSEE task request" placeholder="Check my TrustCloud" onChange={e=>edit(e.target.value)}/>
