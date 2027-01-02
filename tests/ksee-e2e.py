@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 if os.getenv("TRUSTCLOUD_DISPOSABLE_POSTGRES")!="yes":
     raise SystemExit("Explicitly disposable loopback PostgreSQL cluster required")
 
-origin="http://127.0.0.1:3498"
+origin="http://localhost:3498"
 db_name="ksee_"+secrets.token_hex(12)
 secret=secrets.token_hex(36)
 pw=secrets.token_hex(18)
@@ -82,7 +82,11 @@ try:
             title="Synthetic KSEE review "+str(width)
             field=panel.get_by_label("KSEE task request")
             field.fill("Create incident: "+title)
-            panel.get_by_role("button",name="Ask KSEE",exact=True).click()
+            with page.expect_response(lambda r:r.url==origin+"/api/v1/assistant/plan",timeout=10000) as response_info:
+                panel.get_by_role("button",name="Ask KSEE",exact=True).click()
+            response=response_info.value
+            assert response.ok,("plan", response.status, response.text()[:500])
+            assert response.json()["data"]["title"]==title
             pending=panel.locator(".kh-task").filter(has_text=title)
             pending.get_by_text("Awaiting your approval",exact=False).wait_for()
             tasks=get(owner,"assistant")["tasks"]
@@ -123,6 +127,18 @@ try:
             assert len(own)==1 and own[0]["title"]==note_title
             assert get(other,"assistant/workspace")["items"]==[]
             assert action(other,"workspace","forget",{"id":own[0]["id"]}).status==404
+            reminder_title="Synthetic private reminder "+str(width)
+            panel.get_by_label("Item type").select_option("reminder")
+            panel.get_by_label("Private workspace title").fill(reminder_title)
+            due=page.evaluate("""()=>{const d=new Date(Date.now()+3600000);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}""")
+            panel.get_by_label("Due (local time)").fill(due)
+            panel.get_by_role("button",name="Save private item").click()
+            reminder=panel.locator(".kh-task").filter(has_text=reminder_title)
+            reminder.get_by_text("Upcoming reminder",exact=False).wait_for()
+            assert next(item for item in get(owner,"assistant/workspace")["items"] if item["title"]==reminder_title)["status"]=="open"
+            reminder.get_by_role("button",name="Mark complete").click()
+            reminder.get_by_text("Reminder completed",exact=False).wait_for()
+
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             panel.get_by_role("button",name="Assistant",exact=True).click()
             panel.get_by_text("I’m the Kinseso automated guide.",exact=False).wait_for()
@@ -134,7 +150,11 @@ try:
             next_panel.get_by_role("button",name="Private workspace",exact=True).click()
             next_panel.get_by_text(note_title,exact=True).wait_for()
             next_page.once("dialog",lambda dialog:dialog.accept())
-            next_panel.get_by_role("button",name="Remove item").click()
+            next_panel.locator(".kh-task").filter(has_text=reminder_title).get_by_text("Reminder completed",exact=False).wait_for()
+            next_panel.locator(".kh-task").filter(has_text=note_title).get_by_role("button",name="Remove item").click()
+            next_panel.get_by_text(note_title,exact=True).wait_for(state="detached")
+            next_page.once("dialog",lambda dialog:dialog.accept())
+            next_panel.locator(".kh-task").filter(has_text=reminder_title).get_by_role("button",name="Remove item").click()
             next_panel.get_by_text("No saved notes or reminders.",exact=True).wait_for()
             assert get(reopened,"assistant/workspace")["items"]==[]
             assert not new_errors,new_errors
