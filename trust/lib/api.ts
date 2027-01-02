@@ -11,6 +11,7 @@ import {compareFees} from "../../app/lib/crypto-demo.ts"
 import {calculate,catalog,expressPlan} from "./catalog.ts"
 import { keys } from "./rights.ts";
 import { z } from "zod";
+import {validTitle,taskView} from "./assistant.ts"
 import {previewRequest,previewFor} from "./arrival-sandbox.ts"
 export const workspaceBytes=96_000_000
 export const sharedBytes=256_000_000
@@ -239,7 +240,7 @@ export async function handle(r: Request, e: Env) {
         "INSERT INTO limits VALUES(?,1) ON CONFLICT(actor) DO UPDATE SET n=n+1 RETURNING n",
         t + ":" + k + ":" + Math.floor(now / 60000),
       ).first<number>("n");
-      if (Number(n) > (k === "contact" ? 4 : k === "uploads" ? 400 : 150))
+      if (Number(n) > (k === "contact" ? 4 : k === "assistant" ? 12 : k === "uploads" ? 400 : 150))
         fail(429, "Please try later");
     }
     const data =
@@ -1331,6 +1332,53 @@ export async function handle(r: Request, e: Env) {
       const result=await q("SELECT count(*) AS incidents,sum(CASE WHEN json_extract(body,'$.status')='Confirmed' THEN 1 ELSE 0 END) AS confirmed FROM records WHERE tenant=? AND kind='incidents'",t).first()
       const trend=quota?.analytics==="advanced"?(await q("SELECT date(created/1000,'unixepoch') AS day,count(*) AS clips,sum(json_extract(body,'$.bytes')) AS bytes FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND created>=? GROUP BY day ORDER BY day DESC",t,now-30*86400000).all()).results:undefined
       return json({cameras:await cameraCount(),bytes:await reserved(),result,trend})
+    }
+    // KSEE's first tool registry is intentionally closed: one owned, read-only
+    // summary and one user-reviewed incident action. No external/model calls.
+    if(k==="assistant"){
+      if(url.search||sub||url.pathname.split("/").length>(a?6:id?5:4))
+        fail(400,"Unsupported assistant path");
+      if(get&&!id){
+        const review=Number(await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='incidents' AND json_extract(body,'$.status')='Review'",t).first<number>("n"))
+        const verified=Number(await q("SELECT count(*) AS n FROM records WHERE tenant=? AND kind='uploads' AND json_extract(body,'$.status')='Verified' AND json_extract(body,'$.until')>?",t,now).first<number>("n"))
+        return json({checked:now,usage:await reserved(),workspaceBytes:capacity,cameras:await cameraCount(),review,verified,
+          tasks:(await list("assistant_tasks")).slice(0,10).map(task=>taskView(task as Parameters<typeof taskView>[0],now))})
+      }
+      if(!post||r.headers.get("origin")!==url.origin)fail(403,"Assistant action requires a same-origin confirmation")
+      if(id==="plan"&&!a){
+        const input=z.object({token:uuid,tool:z.literal("incident-create"),title:z.string().refine(validTitle)}).strict().parse(data)
+        const prior=await read("assistant_tasks",input.token)
+        if(prior){
+          if(prior.title!==input.title||prior.tool!==input.tool)fail(409,"Use a new task reference")
+          return json(taskView(prior as Parameters<typeof taskView>[0],now))
+        }
+        const task=await add("assistant_tasks",{tool:input.tool,title:input.title,status:"pending",expires:now+15*60000,incidentId:uid()},input.token)
+        return json(taskView({...task,created:now} as Parameters<typeof taskView>[0],now))
+      }
+      if(!["confirm","cancel"].includes(a))fail(404,"Unknown assistant action")
+      z.object({}).strict().parse(data)
+      const taskId=uuid.parse(id),task=await need("assistant_tasks",taskId)
+      if(task.tool!=="incident-create")fail(409,"Unsupported task")
+      const view=()=>taskView(task as Parameters<typeof taskView>[0],now)
+      // A duplicate confirmation returns the original receipt, never a second incident.
+      if(task.status==="completed"&&a==="confirm")return json(view())
+      if(task.status==="cancelled"&&a==="cancel")return json(view())
+      if(view().status!=="pending")fail(409,"Task is no longer awaiting confirmation")
+      if(a==="cancel")return json(taskView(await edit("assistant_tasks",task,{status:"cancelled"}) as Parameters<typeof taskView>[0],now))
+      const incidentId=uuid.parse(task.incidentId),title=z.string().refine(validTitle).parse(task.title)
+      const saved={...task,status:"completed"}
+      // All three changes succeed as a batch or the task remains pending. The
+      // client cannot supply the target owner, linked evidence, case status or action.
+      const [created,changed,logged]=await e.DB.batch([
+        q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'incidents',?,?,? WHERE EXISTS(SELECT 1 FROM records WHERE tenant=? AND kind='assistant_tasks' AND id=? AND revision=?)",
+          t,incidentId,JSON.stringify({title,status:"Review",reviewer:"Account owner",severity:"Medium"}),now,t,taskId,task.rev),
+        q("UPDATE records SET body=?,revision=revision+1 WHERE tenant=? AND kind='assistant_tasks' AND id=? AND revision=? AND changes()=1",
+          JSON.stringify(saved),t,taskId,task.rev),
+        q("INSERT INTO records(tenant,kind,id,body,created) SELECT ?,'audit',?,?,? WHERE changes()=1",
+          t,uid(),JSON.stringify({action:"assistant.incident-create",resource:incidentId,task:taskId,requestId}),now)
+      ])
+      if(created.meta.changes!==1||changed.meta.changes!==1||logged.meta.changes!==1)fail(409,"Task changed. Refresh before continuing.")
+      return json(taskView(saved as Parameters<typeof taskView>[0],now))
     }
     if (k === "account" && get){
       const usage=await reserved()
