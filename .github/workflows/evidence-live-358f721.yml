@@ -1,0 +1,71 @@
+name: Evidence production guest acceptance
+on:
+  push:
+    branches: [release-tools/ksee-rollback-tag]
+    paths: ['.github/workflows/evidence-live-358f721.yml']
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 358f721656c328c1d315abefb3d8950cfa46a3d4
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify exact production revision and canonical boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "358f721656c328c1d315abefb3d8950cfa46a3d4"
+          test "$(git rev-parse HEAD^{tree})" = "26cca814167c480577db42a150fdf72cbb8c1755"
+          for attempt in {1..15}; do
+            if node scripts/verify-release.mjs "358f721656c328c1d315abefb3d8950cfa46a3d4"; then break; fi
+            test "$attempt" -lt 15
+            sleep 20
+          done
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          for (const host of ['kinsesogroups.co.uk','www.kinsesogroups.co.uk']) {
+            const r=await fetch('https://'+host+'/api/v1/release',{cache:'no-store'});
+            assert.equal(r.status,200);
+            const txt=await r.text();
+            assert(txt.includes('358f721656c3'));
+            console.log(host+' exact revision verified');
+          }
+          JS
+      - name: Read-only live guest menu and evidence boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/evidence-playwright"
+          source "$RUNNER_TEMP/evidence-playwright/bin/activate"
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          chromium=$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')
+          export CHROMIUM_EXECUTABLE="$chromium"
+          python tests/menu-audit.py --live
+          python tests/menu-audit.py --live --compact
+          python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          host='https://www.kinsesogroups.co.uk'
+          with sync_playwright() as pw:
+            b=pw.chromium.launch(executable_path=os.environ['CHROMIUM_EXECUTABLE'])
+            for w in (320,390,1366):
+              c=b.new_context(viewport={'width':w,'height':850},service_workers='block')
+              c.route('**/*',lambda r:r.continue_() if r.request.method=='GET' and r.request.url.startswith((host+'/','data:','blob:')) else r.abort())
+              p=c.new_page()
+              assert p.goto(host+'/trust/app/evidence',wait_until='domcontentloaded').ok
+              p.get_by_text('Sign in to open your private workspace.',exact=True).wait_for()
+              assert not p.get_by_role('region',name='Synthetic recovery readiness rehearsal').count()
+              assert p.request.get(host+'/api/v1/evidence/11111111-1111-4111-8111-111111111111').status==401
+              assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+              print(w,'guest evidence boundary and API denial passed')
+              c.close()
+            b.close()
+          PY
